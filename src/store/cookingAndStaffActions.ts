@@ -114,7 +114,10 @@ export function createCookingAndStaffActions(
       }
 
       const now = Date.now();
-      const cookMs = computeEffectiveCookTimeMs(recipe, stove.itemId, s.staff);
+      const isTutorialFirstBatch = s.tutorialStep === 1 && s.stats.totalBatchesCooked === 0;
+      const cookMs = isTutorialFirstBatch
+        ? 5_000
+        : computeEffectiveCookTimeMs(recipe, stove.itemId, s.staff);
       const servings = computeBatchServings(recipe, s.recipeMastery);
 
       setState({
@@ -140,7 +143,11 @@ export function createCookingAndStaffActions(
       });
       soundEngine.playSfx('cook_start');
       pushFloatingText(stove.gx, stove.gy, `-${recipe.ingredientCost} Xu`, '#EA580C');
-      showToast(`Đang nấu ${recipe.name} (${servings} đĩa)!`);
+      showToast(
+        isTutorialFirstBatch
+          ? `⚡ Tăng tốc hướng dẫn! ${recipe.name} sẽ chín sau 5 giây!`
+          : `Đang nấu ${recipe.name} (${servings} đĩa)!`
+      );
     },
 
     serveStoveToCounter(stoveUid: string): void {
@@ -189,11 +196,14 @@ export function createCookingAndStaffActions(
       soundEngine.playSfx(
         isFirstCook || hitFiveStarFirstTime || lvRes.leveledUp ? 'fanfare' : 'dish_ready'
       );
+      const nextTutorialStep =
+        s.tutorialStep === 1 || s.tutorialStep === 2 ? 3 : s.tutorialStep;
       setState({
         level: lvRes.level,
         exp: lvRes.exp,
         zingStars: s.zingStars + gainedStars,
         selectedStoveUid: null,
+        tutorialStep: nextTutorialStep,
         stats: {
           ...s.stats,
           totalBatchesCooked: s.stats.totalBatchesCooked + 1,

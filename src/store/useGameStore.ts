@@ -2,45 +2,26 @@ import { useSyncExternalStore } from 'react';
 import { AUTO_SAVE_INTERVAL_MS, getExpRequiredForLevel } from '../constants/balance';
 import { soundEngine } from '../engine/audio';
 import type {
-  AudioSettings,
-  BuildDraft,
-  ConsumableId,
-  FloatingText,
-  FloorHazard,
-  GridSize,
-  JournalEntry,
-  NeighborDailyState,
-  OfflineReport,
-  OwnerProfile,
-  PlacedFurniture,
-  PlayerStats,
-  RecipeMastery,
-  StaffMember,
-  VipOrder,
+  AppScreen, AudioSettings, BuildDraft, ChibiAppearance, ConsumableId,
+  FloatingText, FloorHazard, GridPos, GridSize, JournalEntry,
+  NeighborDailyState, OfflineReport, OwnerProfile, PlacedFurniture,
+  PlayerStats, RecipeMastery, StaffMember, TutorialStep, VipOrder,
 } from '../types/game';
 import { createBuildAndSimActions } from './buildAndSimActions';
 import { createCookingAndStaffActions } from './cookingAndStaffActions';
 import { createNeighborActions } from './neighborActions';
+import { exportSavePayloadToJson, validateAndParseImportedSave } from './saveExportImport';
 import {
-  exportSavePayloadToJson,
-  validateAndParseImportedSave,
-} from './saveExportImport';
-import {
-  applyPersistedPayloadToState,
-  canPlaceFurnitureAt,
-  computeLuxuryScore,
-  createFreshGameState,
-  extractPersistedPayload,
-  loadInitialGameState,
-  persistGameState,
-  SAVE_KEY,
+  applyPersistedPayloadToState, canPlaceFurnitureAt, computeLuxuryScore,
+  createFreshGameState, extractPersistedPayload, loadInitialGameState,
+  persistGameState, SAVE_KEY,
 } from './storeHelpers';
 import { createVipAndAchievementActions } from './vipAndAchievementActions';
 
 export { canPlaceFurnitureAt, computeLuxuryScore };
 
 // ============================================================================
-// STORE TRUNG TÂM HOÀN CHỈNH (GĐ1 + GĐ2 + GĐ3: 200 MÓN, SHOP 130, 10 BẠN AI, VIP, 60 THÀNH TỰU)
+// STORE TRUNG TÂM V2.0 (TITLE SCREEN, KHỞI ĐẦU LV.1, TUTORIAL 5 BƯỚC & TOÀN BỘ GAME)
 // ============================================================================
 
 export type ActiveModalId =
@@ -57,6 +38,10 @@ export type ActiveModalId =
   | 'offline_summary';
 
 export interface GameStoreState {
+  appScreen: AppScreen;
+  isCreateModalOpen: boolean;
+  isPlayerInitialized: boolean;
+  tutorialStep: TutorialStep;
   restaurantName: string;
   level: number;
   exp: number;
@@ -89,6 +74,7 @@ export interface GameStoreState {
   buildMode: boolean;
   selectedPlacedUid: string | null;
   selectedStoveUid: string | null;
+  hoveredTile: GridPos | null;
   draft: BuildDraft;
   activeModal: ActiveModalId;
   toastMessage: string | null;
@@ -117,7 +103,7 @@ function showToast(msg: string): void {
   setState({ toastMessage: msg }, true);
   toastTimeoutId = window.setTimeout(() => {
     setState({ toastMessage: null }, true);
-  }, 3000);
+  }, 3200);
 }
 
 const cookingStaffActions = createCookingAndStaffActions(() => state, setState, showToast);
@@ -147,6 +133,99 @@ export const gameActions = {
   ...buildSimActions,
   showToast,
 
+  openCreateRestaurantModal(): void {
+    soundEngine.unlock();
+    setState({ isCreateModalOpen: true }, true);
+  },
+
+  closeCreateRestaurantModal(): void {
+    setState({ isCreateModalOpen: false }, true);
+  },
+
+  startNewRestaurant(
+    restaurantNameInput: string,
+    ownerNameInput: string,
+    appearance: ChibiAppearance
+  ): void {
+    const restName = restaurantNameInput.trim() || 'Bếp Nhỏ Phố Cổ';
+    const ownerName = ownerNameInput.trim() || 'Chủ Quán Trẻ';
+    const fresh = createFreshGameState(Date.now());
+    const prevAudio = state.audio;
+    soundEngine.unlock();
+    soundEngine.syncSettings(prevAudio);
+
+    state = {
+      ...fresh,
+      audio: prevAudio,
+      appScreen: 'playing',
+      isCreateModalOpen: false,
+      isPlayerInitialized: true,
+      tutorialStep: 1,
+      restaurantName: restName,
+      owner: {
+        name: ownerName,
+        appearance,
+      },
+    };
+    persistGameState(state);
+    notifyAll();
+    soundEngine.playSfx('fanfare');
+    showToast(`Khai trương "${restName}" hồng phát! Bắt đầu từ Cấp 1 nhé!`);
+  },
+
+  continueSavedRestaurant(): void {
+    if (!state.isPlayerInitialized) {
+      setState({ isCreateModalOpen: true }, true);
+      return;
+    }
+    soundEngine.unlock();
+    setState(
+      {
+        appScreen: 'playing',
+        isCreateModalOpen: false,
+        activeModal: state.offlineReport ? 'offline_summary' : 'none',
+      },
+      true
+    );
+  },
+
+  returnToTitleScreen(): void {
+    persistGameState(state);
+    setState({ appScreen: 'title', activeModal: 'none', buildMode: false }, true);
+  },
+
+  skipTutorial(): void {
+    if (state.tutorialStep === 'done') return;
+    setState({
+      tutorialStep: 'done',
+      buildMode: false,
+      draft: { ...state.draft, mode: 'none', itemId: null, placedUid: null, touchAnchored: false },
+    });
+    showToast('Đã bỏ qua hướng dẫn tân thủ. Chúc bạn kinh doanh phát tài!');
+  },
+
+  completeTutorialAndClaimGift(): void {
+    if (state.tutorialStep === 'done') return;
+    soundEngine.playSfx('fanfare');
+    setState({
+      tutorialStep: 'done',
+      coins: state.coins + 500,
+      zingStars: state.zingStars + 3,
+      consumables: {
+        ...state.consumables,
+        spice_speed: (state.consumables.spice_speed ?? 0) + 1,
+      },
+    });
+    showToast('Nhận Quà Khai Trương: +500 Xu, +3 Zing Sao & +1 Gia vị tăng tốc!');
+  },
+
+  setHoveredTile(tile: GridPos | null): void {
+    const cur = state.hoveredTile;
+    if (cur?.gx === tile?.gx && cur?.gy === tile?.gy) return;
+    state = { ...state, hoveredTile: tile };
+    notifyAll();
+  },
+
   setActiveModal(modal: ActiveModalId): void {
     if (modal === 'journal') {
       neighborActions.markAllJournalRead();
@@ -164,6 +243,7 @@ export const gameActions = {
   },
 
   toggleQuickMute(): void {
+    soundEngine.unlock();
     const anyOn = state.audio.bgmEnabled || state.audio.sfxEnabled;
     const nextAudio: AudioSettings = {
       ...state.audio,
@@ -186,8 +266,15 @@ export const gameActions = {
       showToast(res.error);
       return false;
     }
+    soundEngine.unlock();
     const restored = applyPersistedPayloadToState(res.data, Date.now(), false);
-    state = { ...restored, activeModal: 'none' };
+    state = {
+      ...restored,
+      isPlayerInitialized: true,
+      appScreen: 'playing',
+      isCreateModalOpen: false,
+      activeModal: 'none',
+    };
     persistGameState(state);
     notifyAll();
     soundEngine.playSfx('fanfare');
@@ -198,25 +285,32 @@ export const gameActions = {
   resetRestaurantToNew(): void {
     try {
       localStorage.removeItem(SAVE_KEY);
-      localStorage.removeItem('nha_hang_vui_ve_hd_save_v2');
-      localStorage.removeItem('nha_hang_vui_ve_hd_save_v1');
     } catch {
       // ignore
     }
-    state = createFreshGameState(Date.now());
-    persistGameState(state);
+    const prevAudio = state.audio;
+    state = {
+      ...createFreshGameState(Date.now()),
+      audio: prevAudio,
+      appScreen: 'title',
+      isCreateModalOpen: true,
+    };
     notifyAll();
-    showToast('Đã khởi tạo lại nhà hàng mới tinh từ Cấp 8!');
+    showToast('Hãy đặt tên cho quán mới tinh từ Cấp 1!');
   },
 };
 
 if (typeof window !== 'undefined') {
   window.setInterval(() => {
-    gameActions.tickRealtimeOneSecond();
+    if (state.appScreen === 'playing' && state.isPlayerInitialized) {
+      gameActions.tickRealtimeOneSecond();
+    }
   }, 1000);
 
   window.setInterval(() => {
-    persistGameState(state);
+    if (state.appScreen === 'playing' && state.isPlayerInitialized) {
+      persistGameState(state);
+    }
   }, AUTO_SAVE_INTERVAL_MS);
 }
 

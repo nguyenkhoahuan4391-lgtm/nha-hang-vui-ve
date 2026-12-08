@@ -6,7 +6,7 @@ import { CONSUMABLE_ITEMS, SHOP_ITEM_MAP, SHOP_ITEMS } from '../src/data/shopIte
 import { createInitialStaffRoster } from '../src/data/staffCandidates';
 import { generateDailyVipOrders } from '../src/data/vipOrders';
 import { validateAndParseImportedSave } from '../src/store/saveExportImport';
-import { canPlaceFurnitureAt } from '../src/store/storeHelpers';
+import { canPlaceFurnitureAt, createFreshGameState } from '../src/store/storeHelpers';
 import type { FurnitureCategory, PlacedFurniture, ThemeId } from '../src/types/game';
 
 // ============================================================================
@@ -160,6 +160,19 @@ function runFinalValidation(): void {
   // 8. Kiểm tra trình nạp Save JSON chống sập trước dữ liệu hỏng
   assert(!validateAndParseImportedSave('not-json{{{').ok, 'Save hỏng phải bị chặn');
   assert(!validateAndParseImportedSave('{"game":"WrongGame"}').ok, 'Save khác game phải bị chặn');
+
+  // 9. Kiểm tra Khởi đầu v2.0 từ Con Số 0 (Màn hình Chào + Level 1 + 0 Nhân viên thuê sẵn + 0 Rác)
+  const fresh = createFreshGameState();
+  assert(fresh.appScreen === 'title', 'Khởi động phải ở Màn hình Chào (title)');
+  assert(fresh.isPlayerInitialized === false, 'Khởi động chưa có Save phải có isPlayerInitialized=false');
+  assert(fresh.tutorialStep === 1, 'Tutorial phải bắt đầu ở Bước 1');
+  assert(fresh.level === 1 && fresh.exp === 0, 'Phải bắt đầu từ đúng Level 1, 0 EXP');
+  assert(fresh.coins === 1_500 && fresh.zingStars === 5 && fresh.popularity === 20, 'Sai vốn Level 1');
+  assert(fresh.gridSize === 8 && fresh.floorHazards.length === 0, 'Mặt bằng Lv.1 phải là 8x8 không có rác/gián');
+  assert(fresh.staff.length === 10 && fresh.staff.every((s) => !s.hired), 'Lv.1 chưa được thuê sẵn nhân viên');
+  assert(fresh.furniture.length === 6, `Nội thất Lv.1 phải có đúng 6 món cơ bản, hiện có ${fresh.furniture.length}`);
+  const initCounters = fresh.furniture.filter((f) => SHOP_ITEM_MAP.get(f.itemId)?.category === 'counter');
+  assert(initCounters.length === 1 && (initCounters[0].counterState?.servingsRemaining ?? 0) === 0, 'Quầy Lv.1 phải trống');
 
   process.stdout.write(
     [

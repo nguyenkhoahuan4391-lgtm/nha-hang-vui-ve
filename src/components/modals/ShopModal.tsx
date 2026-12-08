@@ -221,6 +221,7 @@ export const ShopModal: React.FC = () => {
 
                     <button
                       type="button"
+                      data-tutorial={item.id === 'chair_vn_wood' ? 'shop-place-starter' : undefined}
                       disabled={locked || !canAfford || isEquipped}
                       onClick={() => gameActions.startPlaceFromCatalog(item.id)}
                       className={`min-h-9 px-3 rounded-xl border text-xs font-extrabold ${

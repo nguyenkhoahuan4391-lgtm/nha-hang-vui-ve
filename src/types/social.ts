@@ -7,8 +7,12 @@ import type {
 } from './game';
 
 // ============================================================================
-// KIỂU DỮ LIỆU GIAI ĐOẠN 3: 10 HÀNG XÓM AI, RÁC/GIÁN, TIỆC VIP, 60 THÀNH TỰU & AUDIO
+// KIỂU DỮ LIỆU GIAI ĐOẠN 3 & V2.0: MÀN HÌNH CHÀO, TUTORIAL, HÀNG XÓM AI, VIP & AUDIO
 // ============================================================================
+
+export type AppScreen = 'title' | 'playing';
+
+export type TutorialStep = 1 | 2 | 3 | 4 | 5 | 'done';
 
 export type FloorHazardKind = 'trash' | 'roach';
 

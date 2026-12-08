@@ -95,13 +95,16 @@ export function createSimTickActions(
       const tbl = s.furniture.find((f) => f.uid === tableUid);
       if (!tbl || (tbl.dirtyPlates ?? 0) <= 0) return;
       const lvRes = applyExpAndLevelUp(s.level, s.exp, 1);
+      const nextTut = s.tutorialStep === 3 ? 4 : s.tutorialStep;
+      soundEngine.playSfx('sweep_trash');
       setState(
         {
           level: lvRes.level,
           exp: lvRes.exp,
+          tutorialStep: nextTut,
           furniture: s.furniture.map((f) => (f.uid === tableUid ? { ...f, dirtyPlates: 0 } : f)),
         },
-        true
+        nextTut === s.tutorialStep
       );
       pushFloatingText(gx, gy, '+1 EXP', '#0EA5E9');
     },
@@ -114,6 +117,7 @@ export function createSimTickActions(
 
     tickRealtimeOneSecond(): void {
       const s = getState();
+      if (s.appScreen !== 'playing' || !s.isPlayerInitialized) return;
       const now = Date.now();
       const stoveTick = tickStovesByClock(s.furniture, now);
       const nextStaff = tickStaffStamina(s.staff, 1);
@@ -123,20 +127,38 @@ export function createSimTickActions(
         soundEngine.playSfx('dish_ready');
       }
 
+      const hasReadyStove = stoveTick.furniture.some((f) => f.stoveState?.status === 'ready');
+      const nextTut = s.tutorialStep === 1 && hasReadyStove ? 2 : s.tutorialStep;
+
       if (
         stoveTick.changed ||
         aliveFloats.length !== s.floatingTexts.length ||
-        nextStaff !== s.staff
+        nextStaff !== s.staff ||
+        nextTut !== s.tutorialStep
       ) {
         setState(
-          { furniture: stoveTick.furniture, staff: nextStaff, floatingTexts: aliveFloats },
-          true
+          {
+            furniture: stoveTick.furniture,
+            staff: nextStaff,
+            floatingTexts: aliveFloats,
+            tutorialStep: nextTut,
+          },
+          nextTut === s.tutorialStep
         );
       }
 
-      // Định kỳ hàng xóm AI ghé thăm tặng quà / dọn giúp hoặc trêu lại quán mình
+      // Chỉ kích hoạt hàng xóm AI ghé thăm sau khi đã hoàn thành Tutorial & quán đang bán hàng
       tickCounter++;
-      if (tickCounter % 75 === 0 && !s.visitingNeighborId && onTriggerNeighborEvent) {
+      const hasCounterFood = stoveTick.furniture.some(
+        (f) => (f.counterState?.servingsRemaining ?? 0) > 0
+      );
+      if (
+        tickCounter % 75 === 0 &&
+        s.tutorialStep === 'done' &&
+        hasCounterFood &&
+        !s.visitingNeighborId &&
+        onTriggerNeighborEvent
+      ) {
         onTriggerNeighborEvent();
       }
     },

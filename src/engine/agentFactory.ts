@@ -25,6 +25,9 @@ export const CUSTOMER_PALETTES: readonly ChibiAppearance[] = [
   { skinColor: '#FFE5CC', hairStyle: 'ponytail', hairColor: '#6D3B1E', outfitColor: '#10B981', accentColor: '#FEF9C3' },
   { skinColor: '#F6CCA2', hairStyle: 'bun', hairColor: '#452715', outfitColor: '#A855F7', accentColor: '#FCE7F3' },
   { skinColor: '#FDE2C4', hairStyle: 'spiky', hairColor: '#57331D', outfitColor: '#F59E0B', accentColor: '#FFFBEB' },
+  { skinColor: '#FFE5CC', hairStyle: 'bob', hairColor: '#7C2D12', outfitColor: '#EC4899', accentColor: '#FFF1F2' },
+  { skinColor: '#FAD5B0', hairStyle: 'ponytail', hairColor: '#292524', outfitColor: '#14B8A6', accentColor: '#CCFBF1' },
+  { skinColor: '#FDE2C4', hairStyle: 'short', hairColor: '#5C3A21', outfitColor: '#6366F1', accentColor: '#E0E7FF' },
 ];
 
 export function findNearestOpenTile(
@@ -67,13 +70,12 @@ export function syncStaffSceneAgents(
   owner: OwnerProfile,
   staffRoster: readonly StaffMember[]
 ): SceneAgent[] {
-  const doorGx = getDoorGx(gridSize);
   const nonStaff = existingAgents.filter((a) => a.kind === 'customer' || a.kind === 'pedestrian');
   const prevMap = new Map(existingAgents.map((a) => [a.id, a]));
 
-  // 1. Chủ quán (luôn hiện diện điều hành tại quán)
+  // 1. Chủ quán (luôn hiện diện điều hành & tự tay bưng món khi chưa thuê phục vụ)
   const prevOwner = prevMap.get('staff_owner');
-  const ownerSpot = findNearestOpenTile(navGrid, doorGx, Math.max(1, gridSize - 2));
+  const ownerSpot = findNearestOpenTile(navGrid, Math.min(gridSize - 2, 3), 2);
   const ownerAgent: SceneAgent = prevOwner
     ? { ...prevOwner, name: owner.name, appearance: owner.appearance }
     : {
@@ -84,12 +86,12 @@ export function syncStaffSceneAgents(
         gy: ownerSpot.gy,
         targetGx: ownerSpot.gx,
         targetGy: ownerSpot.gy,
-        facing: 1,
+        facing: 0,
         path: [],
         pathIndex: 0,
-        speed: STAFF_WALK_SPEED_TILES_PER_SEC * 0.9,
+        speed: STAFF_WALK_SPEED_TILES_PER_SEC,
         state: 'idle',
-        waitTimer: 0.6,
+        waitTimer: 0.3,
         bubble: null,
         bubbleTimer: 0,
         appearance: owner.appearance,

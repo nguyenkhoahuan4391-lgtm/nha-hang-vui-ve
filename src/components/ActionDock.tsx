@@ -33,9 +33,11 @@ export const ActionDock: React.FC = () => {
   const staff = useGameStore((s) => s.staff);
   const recipeMastery = useGameStore((s) => s.recipeMastery);
   const stats = useGameStore((s) => s.stats);
+  const tutorialStep = useGameStore((s) => s.tutorialStep);
   const luxuryScore = useGameStore(computeLuxuryScore);
 
   const [collapsed, setCollapsed] = useState(false);
+  const showDock = !collapsed || tutorialStep !== 'done';
 
   const unreadJournal = journal.some((j) => j.unread);
 
@@ -61,11 +63,12 @@ export const ActionDock: React.FC = () => {
       aria-label="Thanh chức năng nhà hàng"
       className="fixed safe-bottom-right z-20 flex items-center gap-2 pointer-events-none"
     >
-      {!collapsed && (
-        <div className="pointer-events-auto bg-[#FFF8EC]/96 border-2 border-[#4A2E1B] rounded-2xl p-1.5 shadow-[0_4px_0_#4A2E1B] flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-[calc(100vw-165px)]">
+      {showDock && (
+        <div className="pointer-events-auto bg-[#FFF8EC]/96 border-2 border-[#4A2E1B] rounded-2xl p-1.5 shadow-[0_4px_0_#4A2E1B] flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-[calc(100vw-195px)]">
           <DockButton
             icon={<BookOpen className="w-4 h-4" />}
             label="Thực đơn"
+            dataTutorial="dock-cookbook"
             active={activeModal === 'cookbook'}
             onClick={() => {
               if (visitingNeighborId) gameActions.visitNeighbor(null);
@@ -75,6 +78,7 @@ export const ActionDock: React.FC = () => {
           <DockButton
             icon={<Store className="w-4 h-4" />}
             label="Cửa hàng"
+            dataTutorial="dock-shop"
             active={activeModal === 'shop'}
             onClick={() => gameActions.setActiveModal('shop')}
           />
@@ -149,12 +153,14 @@ interface DockButtonProps {
   label: string;
   active?: boolean;
   notify?: boolean;
+  dataTutorial?: string;
   onClick: () => void;
 }
 
-const DockButton: React.FC<DockButtonProps> = ({ icon, label, active, notify, onClick }) => (
+const DockButton: React.FC<DockButtonProps> = ({ icon, label, active, notify, dataTutorial, onClick }) => (
   <button
     type="button"
+    data-tutorial={dataTutorial}
     onClick={onClick}
     className={`relative min-h-10 px-2.5 py-1.5 rounded-xl border-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-transform active:scale-95 cursor-pointer shrink-0 ${
       active

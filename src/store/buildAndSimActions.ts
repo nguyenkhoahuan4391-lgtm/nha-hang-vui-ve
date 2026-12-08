@@ -200,22 +200,30 @@ export function createBuildAndSimActions(
         if (s.coins < meta.priceCoins) {
           return showToast(`Chưa đủ ${meta.priceCoins.toLocaleString('vi-VN')} Xu!`);
         }
+        const finishTut4 = s.tutorialStep === 4;
         setState({
           coins: s.coins - meta.priceCoins,
           furniture: [...s.furniture, createFreshPlaced()],
           layoutVersion: s.layoutVersion + 1,
-          draft: { ...draft, touchAnchored: false },
+          tutorialStep: finishTut4 ? 5 : s.tutorialStep,
+          buildMode: finishTut4 ? false : s.buildMode,
+          draft: finishTut4
+            ? { ...draft, mode: 'none', itemId: null, placedUid: null, touchAnchored: false }
+            : { ...draft, touchAnchored: false },
         });
         showToast(`Đã đặt ${meta.name} (-${meta.priceCoins} Xu)`);
       } else if (draft.mode === 'place_inventory') {
         const count = s.inventory[meta.id] ?? 0;
         if (count <= 0) return;
+        const finishTut4 = s.tutorialStep === 4;
         setState({
           inventory: { ...s.inventory, [meta.id]: count - 1 },
           furniture: [...s.furniture, createFreshPlaced()],
           layoutVersion: s.layoutVersion + 1,
+          tutorialStep: finishTut4 ? 5 : s.tutorialStep,
+          buildMode: finishTut4 ? false : s.buildMode,
           draft:
-            count - 1 > 0
+            !finishTut4 && count - 1 > 0
               ? { ...draft, touchAnchored: false }
               : { ...draft, mode: 'none', itemId: null, placedUid: null, touchAnchored: false },
         });

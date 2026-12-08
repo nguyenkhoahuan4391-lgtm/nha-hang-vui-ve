@@ -7,7 +7,7 @@ import type { PersistedSavePayload } from './storeHelpers';
 // XUẤT / NHẬP FILE SAVE (.JSON) AN TOÀN + KIỂM ĐỊNH CẤU TRÚC CHỐNG FILE HỎNG
 // ============================================================================
 
-export const SAVE_SCHEMA_VERSION = 3;
+export const SAVE_SCHEMA_VERSION = 4;
 
 export interface ExportedSaveEnvelope {
   game: 'NhaHangVuiVeHD';
@@ -112,6 +112,9 @@ export function validateAndParseImportedSave(
     ok: true,
     data: {
       ...verifiedData,
+      schemaVersion: SAVE_SCHEMA_VERSION,
+      isPlayerInitialized: true,
+      tutorialStep: verifiedData.tutorialStep ?? 'done',
       gridSize: verifiedData.gridSize as GridSize,
       lastSavedAt: Date.now(),
     },

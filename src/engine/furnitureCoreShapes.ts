@@ -1,9 +1,9 @@
 import type { Direction, FurnitureCatalogItem } from '../types/game';
-import { ART_PALETTE, drawGlossHighlight, shadeHex, strokeHandDrawn } from './artPalette';
+import { ART_PALETTE, drawGlossHighlight, strokeHandDrawn } from './artPalette';
 import { HALF_H, HALF_W } from './isoMath';
 
 // ============================================================================
-// HÌNH KHỐI NỘI THẤT CHÍNH VẼ TAY 2.5D: KHỐI HỘP ISO, BẾP NẤU, QUẦY & BÀN ĂN
+// HÌNH KHỐI NỘI THẤT V2.0: BẾP LỬA CÓ KIỀNG/CHẢO, TỦ QUẦY MẶT KÍNH & BÀN ĂN
 // ============================================================================
 
 export const FURN_ANCHOR_X = 98;
@@ -58,51 +58,94 @@ export function drawStoveBody(
   item: FurnitureCatalogItem,
   rot: Direction
 ): void {
+  // Thân lò bếp chắc chắn có cửa lò lửa hồng và núm vặn đồng
   drawIsoBox(
     ctx,
     cx,
     cy,
     28,
     14,
-    28,
-    shadeHex(item.primaryColor, 14),
+    25,
+    '#F5ECE0',
     item.primaryColor,
     item.secondaryColor
   );
 
-  const fireX = rot === 0 || rot === 3 ? cx + 12 : cx - 12;
-  const fireY = cy - 9;
-  ctx.fillStyle = '#451A03';
+  const frontX = rot === 0 || rot === 3 ? cx + 13 : cx - 13;
+  const frontY = cy - 8;
+  ctx.fillStyle = '#3B1806';
   ctx.beginPath();
-  ctx.ellipse(fireX, fireY, 7, 5, 0, 0, Math.PI * 2);
+  ctx.roundRect(frontX - 7, frontY - 4, 14, 9, 3);
   ctx.fill();
+  strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineDark);
+
+  // Ánh than hồng ấm trong cửa lò + 2 núm vặn lửa
   ctx.fillStyle = '#FB923C';
   ctx.beginPath();
-  ctx.ellipse(fireX, fireY + 1, 5, 3.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(frontX, frontY + 1.5, 5, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (const kx of [-5, 5]) {
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(frontX + kx, frontY - 8, 2, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1, ART_PALETTE.outlineDark);
+  }
+
+  // Mặt bếp gang đen sẫm + Kiềng bếp 4 chân + Vòng lửa cam
+  const topY = cy - 25;
+  ctx.fillStyle = '#3B2618';
+  ctx.beginPath();
+  ctx.ellipse(cx, topY, 17.5, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+
+  // Vòng họng lửa cam rực dưới kiềng
+  ctx.fillStyle = '#F97316';
+  ctx.beginPath();
+  ctx.ellipse(cx, topY - 0.5, 11.5, 5.8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#FEF08A';
   ctx.beginPath();
-  ctx.arc(fireX, fireY + 1.5, 2.2, 0, Math.PI * 2);
+  ctx.ellipse(cx, topY - 0.5, 7.5, 3.6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const topY = cy - 28;
-  ctx.fillStyle = '#4A2E1B';
-  ctx.beginPath();
-  ctx.ellipse(cx, topY, 15, 7.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // 4 chân kiềng gang đỡ chảo
+  ctx.strokeStyle = '#57534E';
+  ctx.lineWidth = 2.2;
+  for (const [gx1, gy1, gx2, gy2] of [
+    [-14, -1, -7, -2.5],
+    [14, -1, 7, -2.5],
+    [-2, -7.5, -1, -3.5],
+    [2, 6.5, 1, 2.5],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + gx1, topY + gy1);
+    ctx.lineTo(cx + gx2, topY + gy2);
+    ctx.stroke();
+  }
 
-  ctx.fillStyle = item.visualVariant === 'clay_stove' ? '#B45309' : '#57534E';
+  // Chảo gang / nồi mở miệng đặt trên kiềng kèm cán gỗ rõ nét
+  const handleDir = rot === 1 || rot === 2 ? -1 : 1;
+  ctx.strokeStyle = '#78350F';
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.ellipse(cx, topY - 5, 13.5, 7.5, 0, 0, Math.PI * 2);
+  ctx.moveTo(cx + handleDir * 10, topY - 5);
+  ctx.lineTo(cx + handleDir * 22, topY - 10);
+  ctx.stroke();
+  strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
+
+  ctx.fillStyle = item.visualVariant === 'royal_stove' ? '#B45309' : '#44403C';
+  ctx.beginPath();
+  ctx.ellipse(cx, topY - 4.5, 13.5, 7.2, 0, 0, Math.PI * 2);
   ctx.fill();
   strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
 
-  ctx.fillStyle = item.accentColor;
+  ctx.fillStyle = '#292524';
   ctx.beginPath();
-  ctx.ellipse(cx, topY - 7, 10.5, 5.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, topY - 5.5, 10.8, 5.4, 0, 0, Math.PI * 2);
   ctx.fill();
-  strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineMid);
-  drawGlossHighlight(ctx, cx - 4, topY - 8.5, 4, 1.7, -0.35, 0.85);
+  drawGlossHighlight(ctx, cx - 4.5, topY - 7, 3.8, 1.3, -0.3, 0.45);
 }
 
 export function drawCounterBody(
@@ -112,43 +155,79 @@ export function drawCounterBody(
   item: FurnitureCatalogItem,
   rot: Direction
 ): void {
+  // Bệ tủ quầy gỗ ấm bên dưới
   drawIsoBox(
     ctx,
     cx,
     cy,
     30,
     15,
-    26,
-    shadeHex(item.primaryColor, 16),
+    21,
+    '#FFFBEB',
     item.primaryColor,
     item.secondaryColor
   );
 
-  const topY = cy - 26;
+  // Ô trang trí mặt trước tủ quầy
+  const panelX = rot === 0 || rot === 3 ? cx + 14 : cx - 14;
   ctx.fillStyle = item.accentColor;
   ctx.beginPath();
-  ctx.moveTo(cx, topY - 10);
-  ctx.lineTo(cx + 21, topY);
-  ctx.lineTo(cx, topY + 10);
-  ctx.lineTo(cx - 21, topY);
+  ctx.roundRect(panelX - 7, cy - 15, 14, 9, 2.5);
+  ctx.fill();
+  strokeHandDrawn(ctx, 1.2, ART_PALETTE.outlineMid);
+
+  const deckY = cy - 21;
+  // 2 khay sứ trắng trưng bày thức ăn bên trong lồng kính
+  const offset = rot % 2 === 0 ? 7.5 : -7.5;
+  for (const dx of [-offset, offset]) {
+    const ty = deckY - 1 + dx * 0.22;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.ellipse(cx + dx, ty, 8.2, 4.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineMid);
+
+    ctx.fillStyle = '#FDE68A';
+    ctx.beginPath();
+    ctx.ellipse(cx + dx, ty - 0.8, 5.4, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Khung tủ mặt kính trưng bày trong suốt (Vitrine Showcase)
+  const glassH = 14;
+  ctx.save();
+  ctx.fillStyle = 'rgba(186, 230, 253, 0.36)';
+  ctx.beginPath();
+  ctx.moveTo(cx - 25, deckY);
+  ctx.lineTo(cx, deckY + 12.5);
+  ctx.lineTo(cx + 25, deckY);
+  ctx.lineTo(cx + 22, deckY - glassH);
+  ctx.lineTo(cx, deckY + 10.5 - glassH);
+  ctx.lineTo(cx - 22, deckY - glassH);
   ctx.closePath();
   ctx.fill();
-  strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineMid);
+  strokeHandDrawn(ctx, 1.5, '#7C5134');
 
-  const offset = rot % 2 === 0 ? 5 : -5;
-  for (const dx of [-offset, offset]) {
-    ctx.fillStyle = '#FFFDF7';
-    ctx.beginPath();
-    ctx.ellipse(cx + dx, topY - 2 + dx * 0.25, 8.5, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
+  // Nắp kính trên + vệt phản quang chéo sang trọng
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.48)';
+  ctx.beginPath();
+  ctx.moveTo(cx, deckY - 10.5 - glassH);
+  ctx.lineTo(cx + 22, deckY - glassH);
+  ctx.lineTo(cx, deckY + 10.5 - glassH);
+  ctx.lineTo(cx - 22, deckY - glassH);
+  ctx.closePath();
+  ctx.fill();
+  strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
 
-    ctx.fillStyle = '#EA580C';
-    ctx.beginPath();
-    ctx.ellipse(cx + dx, topY - 3.5 + dx * 0.25, 5.5, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    drawGlossHighlight(ctx, cx + dx - 1.8, topY - 4.5 + dx * 0.25, 2.2, 1, -0.3, 0.82);
-  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 11, deckY - 3);
+  ctx.lineTo(cx - 6, deckY - 10);
+  ctx.moveTo(cx + 8, deckY - 2);
+  ctx.lineTo(cx + 13, deckY - 9);
+  ctx.stroke();
+  ctx.restore();
 }
 
 export function drawTableBody(
@@ -170,9 +249,9 @@ export function drawTableBody(
 
   const legs = [
     { x: cx, y: pTop.y + 10 },
-    { x: pRight.x - 12, y: pRight.y },
+    { x: pRight.x - 11, y: pRight.y },
     { x: cx, y: pBottom.y - 7 },
-    { x: pLeft.x + 12, y: pLeft.y },
+    { x: pLeft.x + 11, y: pLeft.y },
   ];
   for (const leg of legs) {
     ctx.fillStyle = item.secondaryColor;
@@ -185,25 +264,25 @@ export function drawTableBody(
   if (item.visualVariant === 'round_table') {
     ctx.fillStyle = item.secondaryColor;
     ctx.beginPath();
-    ctx.ellipse(cx, cy - h + 3, 29, 15.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy - h + 3, 30, 16, 0, 0, Math.PI * 2);
     ctx.fill();
     strokeHandDrawn(ctx, 1.9, ART_PALETTE.outlineDark);
 
     ctx.fillStyle = item.primaryColor;
     ctx.beginPath();
-    ctx.ellipse(cx, cy - h, 29, 15.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy - h, 30, 16, 0, 0, Math.PI * 2);
     ctx.fill();
     strokeHandDrawn(ctx, 2, ART_PALETTE.outlineDark);
 
     ctx.fillStyle = item.accentColor;
     ctx.beginPath();
-    ctx.ellipse(cx, cy - h, 18, 9.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy - h, 18.5, 9.8, 0, 0, Math.PI * 2);
     ctx.fill();
     drawGlossHighlight(ctx, cx - 8, cy - h - 4, 6, 2.2, -0.35, 0.55);
     return;
   }
 
-  const inset = 0.16;
+  const inset = 0.13;
   const lerp = (a: { x: number; y: number }, b: { x: number; y: number }, t: number) => ({
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
@@ -235,9 +314,10 @@ export function drawTableBody(
   ctx.fill();
   strokeHandDrawn(ctx, 2, ART_PALETTE.outlineDark);
 
+  // Khăn trải bàn nhỏ xinh ở giữa
   ctx.fillStyle = item.accentColor;
   ctx.beginPath();
-  ctx.ellipse(cx, cy - h, 12 * Math.max(spanX, spanY), 6.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy - h, 13 * Math.max(spanX, spanY), 7, 0, 0, Math.PI * 2);
   ctx.fill();
   strokeHandDrawn(ctx, 1.2, ART_PALETTE.outlineSoft);
   drawGlossHighlight(ctx, cx - 7, cy - h - 3, 6, 2, -0.35, 0.5);

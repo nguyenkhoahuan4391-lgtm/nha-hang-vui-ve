@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Download,
+  Home,
   Music,
   RotateCcw,
   Settings,
@@ -251,11 +252,20 @@ export const SettingsModal: React.FC = () => {
                 Lưu tên
               </button>
             </div>
+            <div className="pt-1 border-t border-[#5C3A21]/15">
+              <button
+                type="button"
+                onClick={() => gameActions.returnToTitleScreen()}
+                className="min-h-9 px-3.5 rounded-xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#4A2E1B] border-2 border-[#5C3A21] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Home className="w-3.5 h-3.5 text-[#EA580C]" /> Về Màn Hình Chào
+              </button>
+            </div>
           </div>
 
           <div className="rounded-2xl bg-[#FFF1F2] p-3.5 border-2 border-[#E11D48]/50 space-y-2">
             <div className="font-extrabold text-sm text-[#9F1239] flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4" /> Tạo Lại Quán Mới Tinh (Xác nhận 2 bước)
+              <AlertTriangle className="w-4 h-4" /> Mở Lại Quán Mới Từ Cấp 1 (Xác nhận 2 bước)
             </div>
             <p className="text-xs text-[#881337]">
               Thao tác này sẽ xóa tiến trình hiện tại để bắt đầu lại từ đầu. Hãy Xuất Save `.json` trước nếu muốn giữ bản cũ.

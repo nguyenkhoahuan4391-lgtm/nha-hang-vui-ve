@@ -2,7 +2,7 @@ import { STAFF_WALK_SPEED_TILES_PER_SEC } from '../constants/balance';
 import { CATALOG_MAP, getDoorGx } from '../constants/starterData';
 import { NEIGHBOR_MAP } from '../data/neighbors';
 import { canPlaceFurnitureAt, type GameStoreState } from '../store/useGameStore';
-import type { PlacedFurniture, SceneAgent } from '../types/game';
+import type { Direction, PlacedFurniture, SceneAgent } from '../types/game';
 import type { CameraState } from './camera';
 import { renderSceneAgent } from './characterRenderer';
 import { renderRestaurantEnvironment } from './environmentRenderer';
@@ -19,12 +19,18 @@ import {
 import type { RestaurantSimulation } from './sceneSimulation';
 
 // ============================================================================
-// TỔNG HỢP RENDER TOÀN CẢNH ISOMETRIC 2.5D (QUÁN MÌNH HOẶC QUÁN HÀNG XÓM AI)
+// TỔNG HỢP RENDER TOÀN CẢNH 2.5D V2.0 (NỀN CỎ PHỐ SÁNG, DỊCH GHẾ SÁT BÀN & Z-ORDER)
 // ============================================================================
 
 interface DrawableEntity {
   depth: number;
   draw: (ctx: CanvasRenderingContext2D) => void;
+}
+
+interface ChairTuckInfo {
+  dGx: number;
+  dGy: number;
+  faceDir: Direction;
 }
 
 export function findFurnitureAtTile(
@@ -44,6 +50,42 @@ export function findFurnitureAtTile(
   return null;
 }
 
+function buildChairTableTuckMap(
+  furniture: readonly PlacedFurniture[]
+): Map<string, ChairTuckInfo> {
+  const map = new Map<string, ChairTuckInfo>();
+  const tableCells = new Set<string>();
+  for (const f of furniture) {
+    const m = CATALOG_MAP.get(f.itemId);
+    if (!m || m.category !== 'table') continue;
+    const { spanX, spanY } = getRotatedSpan(m.width, m.depth, f.rotation);
+    for (let dx = 0; dx < spanX; dx++) {
+      for (let dy = 0; dy < spanY; dy++) {
+        tableCells.add(`${f.gx + dx},${f.gy + dy}`);
+      }
+    }
+  }
+
+  const dirs: { dx: number; dy: number; rot: Direction }[] = [
+    { dx: 1, dy: 0, rot: 0 },
+    { dx: 0, dy: 1, rot: 1 },
+    { dx: -1, dy: 0, rot: 2 },
+    { dx: 0, dy: -1, rot: 3 },
+  ];
+
+  for (const f of furniture) {
+    const m = CATALOG_MAP.get(f.itemId);
+    if (!m || m.category !== 'chair') continue;
+    for (const d of dirs) {
+      if (tableCells.has(`${f.gx + d.dx},${f.gy + d.dy}`)) {
+        map.set(f.uid, { dGx: d.dx * 0.24, dGy: d.dy * 0.24, faceDir: d.rot });
+        break;
+      }
+    }
+  }
+  return map;
+}
+
 export function renderFullRestaurantScene(
   ctx: CanvasRenderingContext2D,
   dpr: number,
@@ -60,6 +102,7 @@ export function renderFullRestaurantScene(
   const activeFloorId = visitingNb ? visitingNb.floorId : st.floorId;
   const activeWallId = visitingNb ? visitingNb.wallId : st.wallId;
   const activeFurniture = visitingNb ? visitingNb.furniture : st.furniture;
+  const activeRestName = visitingNb ? visitingNb.name : st.restaurantName;
   const activeHazards = visitingNb
     ? (st.neighborStates[visitingNb.id]?.activeHazards ?? visitingNb.defaultHazards)
     : st.floorHazards;
@@ -67,16 +110,17 @@ export function renderFullRestaurantScene(
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  const bg = ctx.createRadialGradient(
-    viewW * 0.5,
-    viewH * 0.4,
-    60,
-    viewW * 0.5,
-    viewH * 0.5,
-    Math.max(viewW, viewH)
-  );
-  bg.addColorStop(0, visitingNb ? '#4A3648' : '#5A3825');
-  bg.addColorStop(1, '#2B1910');
+  // Nền công viên phố nắng ấm xanh mát thay hoàn toàn cho nền nâu tối cắt cụt
+  const bg = ctx.createLinearGradient(0, 0, 0, viewH);
+  if (visitingNb) {
+    bg.addColorStop(0, '#E9F2C7');
+    bg.addColorStop(0.45, '#B2D982');
+    bg.addColorStop(1, '#85B858');
+  } else {
+    bg.addColorStop(0, '#DFF2BE');
+    bg.addColorStop(0.45, '#AED97E');
+    bg.addColorStop(1, '#88BC5B');
+  }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, viewW, viewH);
 
@@ -93,9 +137,12 @@ export function renderFullRestaurantScene(
     !visitingNb && st.buildMode,
     cam,
     viewW,
-    viewH
+    viewH,
+    activeRestName
   );
 
+  const hover = st.hoveredTile;
+  const chairTucks = buildChairTableTuckMap(activeFurniture);
   const drawables: DrawableEntity[] = [];
 
   for (const hz of activeHazards) {
@@ -103,9 +150,10 @@ export function renderFullRestaurantScene(
     if (!isWorldPointInViewport(pos.wx, pos.wy, 45, 45, 45, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;
     }
+    const hzHovered = Boolean(hover && hover.gx === hz.gx && hover.gy === hz.gy);
     drawables.push({
-      depth: hz.gx + 0.5 + (hz.gy + 0.5) - 0.15,
-      draw: (c) => renderFloorHazard(c, hz, timeSec),
+      depth: hz.gx + 0.5 + (hz.gy + 0.5) - 0.16,
+      draw: (c) => renderFloorHazard(c, hz, timeSec, hzHovered),
     });
   }
 
@@ -117,14 +165,47 @@ export function renderFullRestaurantScene(
     if (!meta) continue;
     const { spanX, spanY } = getRotatedSpan(meta.width, meta.depth, placed.rotation);
     const origin = gridToWorld(placed.gx, placed.gy);
-    if (!isWorldPointInViewport(origin.wx, origin.wy, 115, 150, 95, cam.x, cam.y, cam.zoom, viewW, viewH)) {
+    if (!isWorldPointInViewport(origin.wx, origin.wy, 120, 155, 100, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;
     }
-    const bias = meta.category === 'chair' ? -0.05 : 0;
-    const isSel = !visitingNb && (st.selectedPlacedUid === placed.uid || st.selectedStoveUid === placed.uid);
+
+    const tuck = meta.category === 'chair' ? chairTucks.get(placed.uid) : undefined;
+    const offGx = tuck?.dGx ?? 0;
+    const offGy = tuck?.dGy ?? 0;
+    const effRot = tuck?.faceDir ?? placed.rotation;
+
+    const isSel =
+      !visitingNb && (st.selectedPlacedUid === placed.uid || st.selectedStoveUid === placed.uid);
+    const hitHover = Boolean(
+      hover &&
+        hover.gx >= placed.gx &&
+        hover.gx < placed.gx + spanX &&
+        hover.gy >= placed.gy &&
+        hover.gy < placed.gy + spanY
+    );
+    const isInteractive =
+      st.buildMode ||
+      meta.category === 'stove' ||
+      meta.category === 'counter' ||
+      (meta.category === 'table' && (placed.dirtyPlates ?? 0) > 0);
+    const isTutTarget =
+      !visitingNb &&
+      ((st.tutorialStep === 1 && meta.category === 'stove') ||
+        (st.tutorialStep === 2 && meta.category === 'stove' && placed.stoveState?.status === 'ready') ||
+        (st.tutorialStep === 3 && meta.category === 'table' && (placed.dirtyPlates ?? 0) > 0));
+
+    const bias = meta.category === 'chair' ? -0.04 : 0;
     drawables.push({
-      depth: getFurnitureDepthKey(placed.gx, placed.gy, spanX, spanY, bias),
-      draw: (c) => renderPlacedFurniture(c, placed, meta, timeSec, isSel, nowMs),
+      depth: getFurnitureDepthKey(placed.gx + offGx, placed.gy + offGy, spanX, spanY, bias),
+      draw: (c) =>
+        renderPlacedFurniture(c, placed, meta, timeSec, nowMs, {
+          isSelected: isSel,
+          isHovered: hitHover && isInteractive,
+          isTutorialTarget: isTutTarget,
+          offsetGx: offGx,
+          offsetGy: offGy,
+          effectiveRotation: effRot,
+        }),
     });
   }
 
@@ -133,14 +214,17 @@ export function renderFullRestaurantScene(
     : sim.getAgents();
 
   for (const agent of agentsToDraw) {
-    const pos = tileCenterToWorld(agent.gx, agent.gy);
-    if (!isWorldPointInViewport(pos.wx, pos.wy, 60, 95, 40, cam.x, cam.y, cam.zoom, viewW, viewH)) {
+    const chairTuck = agent.seatedChairUid ? chairTucks.get(agent.seatedChairUid) : undefined;
+    const aOffGx = chairTuck && (agent.state === 'sitting' || agent.state === 'eating') ? chairTuck.dGx : 0;
+    const aOffGy = chairTuck && (agent.state === 'sitting' || agent.state === 'eating') ? chairTuck.dGy : 0;
+    const pos = tileCenterToWorld(agent.gx + aOffGx, agent.gy + aOffGy);
+    if (!isWorldPointInViewport(pos.wx, pos.wy, 65, 95, 45, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;
     }
-    const sitBias = agent.seatedChairUid ? 0.08 : 0.02;
+    const sitBias = agent.seatedChairUid ? 0.04 : 0.02;
     drawables.push({
-      depth: agent.gx + 0.5 + (agent.gy + 0.5) + sitBias,
-      draw: (c) => renderSceneAgent(c, agent, timeSec),
+      depth: agent.gx + aOffGx + 0.5 + (agent.gy + aOffGy + 0.5) + sitBias,
+      draw: (c) => renderSceneAgent(c, agent, timeSec, aOffGx, aOffGy),
     });
   }
 

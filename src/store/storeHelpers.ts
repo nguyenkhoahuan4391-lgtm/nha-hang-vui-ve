@@ -19,17 +19,27 @@ import type {
   PlayerStats,
   RecipeMastery,
   StaffMember,
+  TutorialStep,
   VipOrder,
 } from '../types/game';
+import { SAVE_SCHEMA_VERSION } from './saveExportImport';
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
-// LƯU TRỮ LOCALSTORAGE GIAI ĐOẠN 3, KHÔI PHỤC OFFLINE & TRÍCH XUẤT PAYLOAD SAVE
+// LƯU TRỮ LOCALSTORAGE V4 (KHỞI ĐẦU LEVEL 1 TỪ CON SỐ 0 + MIGRATION DEMO CŨ)
 // ============================================================================
 
-export const SAVE_KEY = 'nha_hang_vui_ve_hd_save_v3';
+export const SAVE_KEY = 'nha_hang_vui_ve_hd_save_v4';
+const LEGACY_DEMO_KEYS = [
+  'nha_hang_vui_ve_hd_save_v3',
+  'nha_hang_vui_ve_hd_save_v2',
+  'nha_hang_vui_ve_hd_save_v1',
+] as const;
 
 export interface PersistedSavePayload {
+  schemaVersion: number;
+  isPlayerInitialized: boolean;
+  tutorialStep: TutorialStep;
   restaurantName: string;
   level: number;
   exp: number;
@@ -60,10 +70,6 @@ export interface PersistedSavePayload {
 
 export function createFreshGameState(nowMs: number = Date.now()): GameStoreState {
   const today = getTodayDayKey(nowMs);
-  const initialMastery: Record<string, RecipeMastery> = {
-    vn_01: { cooksCompleted: 1, starLevel: 1, hasCrown: false },
-    vn_02: { cooksCompleted: 1, starLevel: 1, hasCrown: false },
-  };
   const defaultAudio: AudioSettings = {
     bgmEnabled: true,
     sfxEnabled: true,
@@ -74,43 +80,47 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
   soundEngine.syncSettings(defaultAudio);
 
   return {
-    restaurantName: 'Quán Ngon Phố Cổ',
-    level: 8,
-    exp: 140,
-    coins: 6_500,
-    zingStars: 15,
-    popularity: 74,
+    appScreen: 'title',
+    isCreateModalOpen: false,
+    isPlayerInitialized: false,
+    tutorialStep: 1,
+    restaurantName: 'Bếp Nhỏ Phố Cổ',
+    level: 1,
+    exp: 0,
+    coins: 1_500,
+    zingStars: 5,
+    popularity: 20,
     gridSize: 8,
     floorId: 'floor_vn_terracotta',
     wallId: 'wall_vn_cream',
     furniture: createInitialFurniture(),
-    inventory: { chair_vn_wood: 2, table_vn_wood: 1, decor_bonsai: 1 },
-    consumables: { spice_speed: 2, anti_spoil: 1, energy_drink: 3, feast_meal: 1 },
+    inventory: {},
+    consumables: { spice_speed: 0, anti_spoil: 0, energy_drink: 0, feast_meal: 0 },
     ownedSurfaces: ['floor_vn_terracotta', 'wall_vn_cream'],
-    recipeMastery: initialMastery,
+    recipeMastery: {},
     owner: DEFAULT_OWNER_PROFILE,
     staff: createInitialStaffRoster(),
     visitingNeighborId: null,
-    floorHazards: [{ id: 'init_hz_1', kind: 'trash', gx: 3, gy: 6, seed: 1.2 }],
+    floorHazards: [],
     neighborStates: ensureDailyNeighborStates(undefined, nowMs),
     journal: [
       {
-        id: 'welcome_log',
-        timestamp: nowMs - 120_000,
-        actorName: 'Cô Ba',
+        id: 'welcome_lv1_log',
+        timestamp: nowMs,
+        actorName: 'Bếp Trưởng Tèo',
         type: 'gift',
-        message: 'Cô Ba (Bếp Cô Ba Sài Gòn) gửi lời chúc mừng khai trương hồng phát, khách vào nườm nượp!',
-        unread: true,
+        message: 'Chúc mừng bạn mở quán mới từ Level 1! Hãy nấu mẻ Trứng Chiên đầu tiên để đón khách nhé!',
+        unread: false,
       },
     ],
     vipDayKey: today,
     vipRefreshCount: 0,
-    vipOrders: generateDailyVipOrders(today, 8, initialMastery, 0),
+    vipOrders: generateDailyVipOrders(today, 1, {}, 0),
     claimedAchievements: [],
     stats: {
-      totalBatchesCooked: 2,
-      totalPlatesSold: 12,
-      totalCoinsEarned: 6_500,
+      totalBatchesCooked: 0,
+      totalPlatesSold: 0,
+      totalCoinsEarned: 0,
       neighborHelps: 0,
       neighborTastes: 0,
       neighborPranks: 0,
@@ -123,6 +133,7 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     buildMode: false,
     selectedPlacedUid: null,
     selectedStoveUid: null,
+    hoveredTile: null,
     draft: {
       mode: 'none',
       itemId: null,
@@ -158,14 +169,7 @@ export function applyPersistedPayloadToState(
 
   const sim = runOfflineSim
     ? simulateOfflineProgress(
-        parsed.furniture,
-        savedStaff,
-        savedPop,
-        savedLv,
-        savedExp,
-        savedCoins,
-        savedAt,
-        nowMs
+        parsed.furniture, savedStaff, savedPop, savedLv, savedExp, savedCoins, savedAt, nowMs
       )
     : {
         furniture: parsed.furniture,
@@ -178,16 +182,30 @@ export function applyPersistedPayloadToState(
 
   const today = getTodayDayKey(nowMs);
   const mastery = parsed.recipeMastery ?? base.recipeMastery;
-  const isSameVipDay = parsed.vipDayKey === today && Array.isArray(parsed.vipOrders) && parsed.vipOrders.length > 0;
+  const isSameVipDay =
+    parsed.vipDayKey === today && Array.isArray(parsed.vipOrders) && parsed.vipOrders.length > 0;
   const audio: AudioSettings = { ...base.audio, ...(parsed.audio ?? {}) };
   soundEngine.syncSettings(audio);
 
   const prevStats = { ...base.stats, ...(parsed.stats ?? {}) };
   const offlineCoins = sim.report?.coinsEarned ?? 0;
   const offlinePlates = sim.report?.platesSold ?? 0;
+  const validTutorial: TutorialStep =
+    parsed.tutorialStep === 1 ||
+    parsed.tutorialStep === 2 ||
+    parsed.tutorialStep === 3 ||
+    parsed.tutorialStep === 4 ||
+    parsed.tutorialStep === 5 ||
+    parsed.tutorialStep === 'done'
+      ? parsed.tutorialStep
+      : 'done';
 
   return {
     ...base,
+    appScreen: 'title',
+    isCreateModalOpen: false,
+    isPlayerInitialized: true,
+    tutorialStep: validTutorial,
     restaurantName: parsed.restaurantName ?? base.restaurantName,
     level: sim.level,
     exp: sim.exp,
@@ -204,7 +222,7 @@ export function applyPersistedPayloadToState(
     recipeMastery: mastery,
     owner: parsed.owner ?? base.owner,
     staff: sim.staff,
-    floorHazards: Array.isArray(parsed.floorHazards) ? parsed.floorHazards : base.floorHazards,
+    floorHazards: Array.isArray(parsed.floorHazards) ? parsed.floorHazards : [],
     neighborStates: ensureDailyNeighborStates(parsed.neighborStates, nowMs),
     journal: Array.isArray(parsed.journal) && parsed.journal.length > 0 ? parsed.journal : base.journal,
     vipDayKey: today,
@@ -219,19 +237,25 @@ export function applyPersistedPayloadToState(
     audio,
     lastSavedAt: nowMs,
     offlineReport: sim.report,
-    activeModal: sim.report ? 'offline_summary' : 'none',
+    activeModal: 'none',
     layoutVersion: 1,
   };
 }
 
 export function loadInitialGameState(): GameStoreState {
   try {
-    const raw =
-      localStorage.getItem(SAVE_KEY) ??
-      localStorage.getItem('nha_hang_vui_ve_hd_save_v2') ??
-      localStorage.getItem('nha_hang_vui_ve_hd_save_v1');
+    // Dọn sạch các save demo Lv.8 cũ (v1/v2/v3) để đưa người chơi về Màn hình Chào sạch
+    for (const oldKey of LEGACY_DEMO_KEYS) {
+      if (localStorage.getItem(oldKey) !== null) {
+        localStorage.removeItem(oldKey);
+      }
+    }
+    const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return createFreshGameState();
     const parsed = JSON.parse(raw) as Partial<PersistedSavePayload>;
+    if (parsed.schemaVersion !== SAVE_SCHEMA_VERSION || parsed.isPlayerInitialized !== true) {
+      return createFreshGameState();
+    }
     return applyPersistedPayloadToState(parsed, Date.now(), true);
   } catch {
     return createFreshGameState();
@@ -240,6 +264,9 @@ export function loadInitialGameState(): GameStoreState {
 
 export function extractPersistedPayload(state: GameStoreState): PersistedSavePayload {
   return {
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    isPlayerInitialized: state.isPlayerInitialized,
+    tutorialStep: state.tutorialStep,
     restaurantName: state.restaurantName,
     level: state.level,
     exp: state.exp,
@@ -270,6 +297,7 @@ export function extractPersistedPayload(state: GameStoreState): PersistedSavePay
 }
 
 export function persistGameState(state: GameStoreState): void {
+  if (!state.isPlayerInitialized) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(extractPersistedPayload(state)));
   } catch {

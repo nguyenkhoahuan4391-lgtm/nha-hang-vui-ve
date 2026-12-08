@@ -3,22 +3,48 @@ import { ART_PALETTE, drawGlossHighlight, strokeHandDrawn } from './artPalette';
 import { tileCenterToWorld } from './isoMath';
 
 // ============================================================================
-// VẼ TAY RÁC & GIÁN BÒ TRÊN SÀN NHÀ HÀNG (CHUẨN PHONG CÁCH ZING ME 2009 HD)
+// VẼ TAY RÁC & GIÁN BÒ TRÊN SÀN NHÀ HÀNG + TÍN HIỆU HIGHLIGHT DỌN DẸP V2.0
 // ============================================================================
 
 export function renderFloorHazard(
   ctx: CanvasRenderingContext2D,
   hazard: FloorHazard,
-  timeSec: number
+  timeSec: number,
+  isHovered = false
 ): void {
   const pos = tileCenterToWorld(hazard.gx, hazard.gy);
 
   ctx.save();
+  if (isHovered) {
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(pos.wx, pos.wy + 2, 22, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 2, '#EA580C');
+  }
+
   if (hazard.kind === 'trash') {
     drawTrashPile(ctx, pos.wx, pos.wy, timeSec + hazard.seed);
   } else {
+    ctx.save();
     drawScurryingRoach(ctx, pos.wx, pos.wy, timeSec + hazard.seed);
+    ctx.restore();
   }
+
+  // Biểu tượng chổi nhỏ nhắc chạm dọn rác/gián
+  const bob = Math.sin(timeSec * 5 + hazard.seed) * 2;
+  ctx.font = '800 9px "Segoe UI", sans-serif';
+  const label = hazard.kind === 'trash' ? 'Quét rác' : 'Đập gián';
+  const w = ctx.measureText(label).width + 12;
+  ctx.fillStyle = isHovered ? '#FDE047' : '#FFF8EC';
+  ctx.beginPath();
+  ctx.roundRect(pos.wx - w * 0.5, pos.wy - 25 + bob, w, 14, 5);
+  ctx.fill();
+  strokeHandDrawn(ctx, 1.3, '#EA580C');
+  ctx.fillStyle = '#9A3412';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, pos.wx, pos.wy - 15 + bob);
+
   ctx.restore();
 }
 
@@ -28,13 +54,11 @@ function drawTrashPile(
   wy: number,
   phase: number
 ): void {
-  // Bóng nền dưới cụm rác
   ctx.fillStyle = ART_PALETTE.shadowAmbient;
   ctx.beginPath();
   ctx.ellipse(wx, wy + 3, 15, 7.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Giấy gói vo tròn màu kem nhàu
   ctx.fillStyle = '#F5ECE0';
   ctx.beginPath();
   ctx.moveTo(wx - 11, wy + 1);
@@ -46,7 +70,6 @@ function drawTrashPile(
   ctx.fill();
   strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
 
-  // Vỏ chuối vàng cong bên cạnh
   ctx.fillStyle = '#FACC15';
   ctx.beginPath();
   ctx.moveTo(wx + 2, wy - 3);
@@ -56,7 +79,6 @@ function drawTrashPile(
   ctx.fill();
   strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
 
-  // Hạt bụi bay lơ lửng
   const floatY = Math.sin(phase * 3.2) * 2.5;
   ctx.fillStyle = 'rgba(120, 113, 108, 0.55)';
   ctx.beginPath();
@@ -71,7 +93,6 @@ function drawScurryingRoach(
   wy: number,
   phase: number
 ): void {
-  // Chuyển động bò lắc lư tròn nhỏ trên viên gạch
   const dx = Math.cos(phase * 3.6) * 5.5;
   const dy = Math.sin(phase * 3.6) * 2.8;
   const angle = Math.atan2(Math.cos(phase * 3.6) * 2.8, -Math.sin(phase * 3.6) * 5.5);
@@ -84,7 +105,6 @@ function drawScurryingRoach(
   ctx.ellipse(0, 2, 10, 5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 6 chân nhỏ ngoe nguẩy
   const wiggle = Math.sin(phase * 18) * 2;
   ctx.strokeStyle = ART_PALETTE.outlineDark;
   ctx.lineWidth = 1.4;
@@ -97,7 +117,6 @@ function drawScurryingRoach(
     ctx.stroke();
   }
 
-  // Thân gián nâu cánh gián bóng
   ctx.fillStyle = '#7C2D12';
   ctx.beginPath();
   ctx.ellipse(0, 0, 8.5, 4.8, 0, 0, Math.PI * 2);
@@ -105,7 +124,6 @@ function drawScurryingRoach(
   strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
   drawGlossHighlight(ctx, -2, -1.5, 3.5, 1.3, -0.2, 0.65);
 
-  // Râu dài phía trước
   ctx.beginPath();
   ctx.moveTo(8, -1);
   ctx.quadraticCurveTo(14, -6, 16, -4 + wiggle * 0.5);

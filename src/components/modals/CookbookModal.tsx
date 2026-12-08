@@ -24,6 +24,8 @@ export const CookbookModal: React.FC = () => {
   const coins = useGameStore((s) => s.coins);
   const masteryMap = useGameStore((s) => s.recipeMastery);
   const selectedStoveUid = useGameStore((s) => s.selectedStoveUid);
+  const tutorialStep = useGameStore((s) => s.tutorialStep);
+  const totalBatchesCooked = useGameStore((s) => s.stats.totalBatchesCooked);
 
   const [cuisine, setCuisine] = useState<CuisineId | 'all'>('all');
   const [filter, setFilter] = useState<QuickFilter>('all');
@@ -178,7 +180,13 @@ export const CookbookModal: React.FC = () => {
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-semibold text-[#5C3A21]">
                     <span className="flex items-center gap-0.5">
                       <Clock className="w-3 h-3 text-[#EA580C]" />
-                      {formatDurationVi(recipe.cookTimeSec)}
+                      {tutorialStep === 1 && totalBatchesCooked === 0 && unlock.unlocked ? (
+                        <span className="font-extrabold text-[#EA580C]">
+                          5 giây (Tăng tốc hướng dẫn!)
+                        </span>
+                      ) : (
+                        formatDurationVi(recipe.cookTimeSec)
+                      )}
                     </span>
                     <span>{servings} đĩa</span>
                     <span className="text-[#15803D]">Lãi +{netProfit.toLocaleString('vi-VN')}</span>
@@ -198,6 +206,7 @@ export const CookbookModal: React.FC = () => {
 
                     <button
                       type="button"
+                      data-tutorial={recipe.id === 'vn_01' ? 'cook-vn_01' : undefined}
                       disabled={!unlock.unlocked || !canAfford}
                       onClick={() => gameActions.startCookingOnStove(recipe.id, selectedStoveUid)}
                       className={`min-h-9 px-2.5 py-1 rounded-xl border text-xs font-extrabold flex items-center gap-1 shrink-0 ${

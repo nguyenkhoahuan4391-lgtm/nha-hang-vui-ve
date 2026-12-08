@@ -1,7 +1,13 @@
 import { CUSTOMER_EAT_DURATION_SEC } from '../constants/balance';
 import { CATALOG_MAP, getDoorGx } from '../constants/starterData';
 import { RECIPE_MAP } from '../data/recipes';
-import type { FloorHazard, GridSize, PlacedFurniture, SceneAgent } from '../types/game';
+import type {
+  FloorHazard,
+  GridSize,
+  PlacedFurniture,
+  SceneAgent,
+  TutorialStep,
+} from '../types/game';
 import { pickRandomWalkableTile } from './agentFactory';
 import { getRotatedSpan } from './isoMath';
 import {
@@ -12,7 +18,7 @@ import {
 import type { SimulationCallbacks } from './sceneSimulation';
 
 // ============================================================================
-// ĐIỀU PHỐI AI TASK CHO NHÂN VIÊN (ĐẦU BẾP / PHỤC VỤ / LAO CÔNG) & THỰC KHÁCH
+// ĐIỀU PHỐI AI TASK CHO CHỦ QUÁN, NHÂN VIÊN (BẾP / PHỤC VỤ / LAO CÔNG) & KHÁCH
 // ============================================================================
 
 export function findAdjacentTable(
@@ -66,7 +72,8 @@ export function handleStaffArrivalAtTarget(
   allAgents: readonly SceneAgent[],
   furniture: readonly PlacedFurniture[],
   hazards: readonly FloorHazard[],
-  cb: SimulationCallbacks
+  cb: SimulationCallbacks,
+  tutorialStep: TutorialStep
 ): void {
   if (agent.kind === 'janitor') {
     const nearHazard = hazards.find(
@@ -85,7 +92,12 @@ export function handleStaffArrivalAtTarget(
     ? furniture.find((f) => f.uid === agent.targetFurnitureUid)
     : undefined;
 
-  if (targetFurn && (targetFurn.dirtyPlates ?? 0) > 0 && (agent.kind === 'janitor' || agent.kind === 'waiter')) {
+  if (
+    tutorialStep !== 3 &&
+    targetFurn &&
+    (targetFurn.dirtyPlates ?? 0) > 0 &&
+    (agent.kind === 'janitor' || agent.kind === 'waiter')
+  ) {
     cb.onCleanTablePlates(targetFurn.uid, targetFurn.gx, targetFurn.gy);
     agent.bubble = 'cleaning';
     agent.bubbleTimer = 1.0;
@@ -100,18 +112,61 @@ export function handleStaffArrivalAtTarget(
       cust.orderedRecipeId = agent.carryingRecipeId;
       cust.orderedUnitPrice = agent.orderedUnitPrice ?? 12;
       cust.state = 'eating';
-      cust.waitTimer = CUSTOMER_EAT_DURATION_SEC;
+      cust.waitTimer = tutorialStep === 3 ? 2.4 : CUSTOMER_EAT_DURATION_SEC;
       cust.bubble = 'heart';
-      cust.bubbleTimer = 1.4;
+      cust.bubbleTimer = 1.5;
       if (cust.diningTableUid) cb.onSetTableActiveDish(cust.diningTableUid, agent.carryingRecipeId);
     }
     agent.carryingRecipeId = undefined;
     agent.carryingColor = undefined;
     agent.targetCustomerAgentId = undefined;
+    agent.bubble = null;
   }
 
   agent.state = 'working';
-  agent.waitTimer = 1.2;
+  agent.waitTimer = 0.8;
+}
+
+function tryAssignServeCustomerTask(
+  navGrid: NavigationGrid,
+  agent: SceneAgent,
+  allAgents: readonly SceneAgent[],
+  furniture: readonly PlacedFurniture[],
+  cb: SimulationCallbacks
+): boolean {
+  if (agent.carryingRecipeId) return false;
+  const alreadyTargetedIds = new Set(
+    allAgents.map((a) => a.targetCustomerAgentId).filter((id): id is string => Boolean(id))
+  );
+  const waitingCust = allAgents.find(
+    (a) =>
+      a.kind === 'customer' &&
+      a.state === 'sitting' &&
+      !a.orderedRecipeId &&
+      !alreadyTargetedIds.has(a.id)
+  );
+  const stockedCounter = furniture.find(
+    (f) =>
+      CATALOG_MAP.get(f.itemId)?.category === 'counter' &&
+      (f.counterState?.servingsRemaining ?? 0) > 0
+  );
+  if (!waitingCust || !stockedCounter) return false;
+
+  const chairFurn = furniture.find((f) => f.uid === waitingCust.seatedChairUid);
+  if (!chairFurn) return false;
+
+  const plate = cb.onConsumeCounterPlate(stockedCounter.uid);
+  if (!plate) return false;
+
+  agent.carryingRecipeId = plate.recipeId;
+  agent.orderedUnitPrice = plate.unitPrice;
+  agent.carryingColor = RECIPE_MAP.get(plate.recipeId)?.visual.baseColor ?? '#EA580C';
+  agent.targetCustomerAgentId = waitingCust.id;
+  agent.bubble = 'serving';
+  agent.bubbleTimer = 3.5;
+  waitingCust.waitTimer = 10.0;
+  routeStaffToFurnitureList(navGrid, agent, [chairFurn]);
+  return true;
 }
 
 export function assignAgentNextTask(
@@ -122,7 +177,8 @@ export function assignAgentNextTask(
   furniture: readonly PlacedFurniture[],
   hazards: readonly FloorHazard[],
   cb: SimulationCallbacks,
-  toRemove: Set<string>
+  toRemove: Set<string>,
+  tutorialStep: TutorialStep
 ): void {
   const doorGx = getDoorGx(gridSize);
 
@@ -174,37 +230,23 @@ export function assignAgentNextTask(
         return;
       }
     }
-    const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
-    if (dirtyTables.length > 0) {
-      routeStaffToFurnitureList(navGrid, agent, dirtyTables);
-      return;
+    if (tutorialStep !== 3) {
+      const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
+      if (dirtyTables.length > 0) {
+        routeStaffToFurnitureList(navGrid, agent, dirtyTables);
+        return;
+      }
     }
   }
 
   if (agent.kind === 'waiter') {
-    const waitingCust = allAgents.find((a) => a.kind === 'customer' && a.state === 'sitting' && !a.orderedRecipeId);
-    const stockedCounter = furniture.find(
-      (f) => CATALOG_MAP.get(f.itemId)?.category === 'counter' && (f.counterState?.servingsRemaining ?? 0) > 0
-    );
-    if (waitingCust && stockedCounter && !agent.carryingRecipeId) {
-      const plate = cb.onConsumeCounterPlate(stockedCounter.uid);
-      if (plate) {
-        agent.carryingRecipeId = plate.recipeId;
-        agent.orderedUnitPrice = plate.unitPrice;
-        agent.carryingColor = RECIPE_MAP.get(plate.recipeId)?.visual.baseColor ?? '#EA580C';
-        agent.targetCustomerAgentId = waitingCust.id;
-        waitingCust.waitTimer = 8.0;
-        const chairFurn = furniture.find((f) => f.uid === waitingCust.seatedChairUid);
-        if (chairFurn) {
-          routeStaffToFurnitureList(navGrid, agent, [chairFurn]);
-          return;
-        }
+    if (tryAssignServeCustomerTask(navGrid, agent, allAgents, furniture, cb)) return;
+    if (tutorialStep !== 3) {
+      const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
+      if (dirtyTables.length > 0) {
+        routeStaffToFurnitureList(navGrid, agent, dirtyTables);
+        return;
       }
-    }
-    const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
-    if (dirtyTables.length > 0) {
-      routeStaffToFurnitureList(navGrid, agent, dirtyTables);
-      return;
     }
     const countersAndTables = furniture.filter((f) => {
       const cat = CATALOG_MAP.get(f.itemId)?.category;
@@ -221,6 +263,16 @@ export function assignAgentNextTask(
     });
     routeStaffToFurnitureList(navGrid, agent, targets);
     return;
+  }
+
+  // Chủ quán (owner): Trực tiếp bưng món từ Quầy phục vụ khách khi chưa có hoặc thiếu Phục vụ
+  if (agent.kind === 'owner') {
+    if (tryAssignServeCustomerTask(navGrid, agent, allAgents, furniture, cb)) return;
+    if (tutorialStep !== 'done') {
+      agent.state = 'idle';
+      agent.waitTimer = 0.35;
+      return;
+    }
   }
 
   const patrol = pickRandomWalkableTile(navGrid, gridSize, doorGx);
@@ -245,7 +297,7 @@ function routeStaffToFurnitureList(
   targets: readonly PlacedFurniture[]
 ): void {
   if (targets.length === 0) {
-    agent.waitTimer = 1.4;
+    agent.waitTimer = 1.2;
     return;
   }
   const pool = targets.filter((t) => t.uid !== agent.targetFurnitureUid);
@@ -254,7 +306,14 @@ function routeStaffToFurnitureList(
   const meta = CATALOG_MAP.get(chosen.itemId);
   if (!meta) return;
 
-  const res = findPathToFurnitureInteraction(navGrid, Math.round(agent.gx), Math.round(agent.gy), chosen, meta.width, meta.depth);
+  const res = findPathToFurnitureInteraction(
+    navGrid,
+    Math.round(agent.gx),
+    Math.round(agent.gy),
+    chosen,
+    meta.width,
+    meta.depth
+  );
   if (res.blocked) {
     agent.bubble = 'blocked';
     agent.bubbleTimer = 3.0;
@@ -263,11 +322,14 @@ function routeStaffToFurnitureList(
     return;
   }
   agent.targetFurnitureUid = chosen.uid;
-  const last = res.path[res.path.length - 1] ?? { gx: Math.round(agent.gx), gy: Math.round(agent.gy) };
+  const last = res.path[res.path.length - 1] ?? {
+    gx: Math.round(agent.gx),
+    gy: Math.round(agent.gy),
+  };
   agent.targetGx = last.gx;
   agent.targetGy = last.gy;
   agent.path = res.path;
   agent.pathIndex = 0;
   agent.state = 'walking';
-  agent.bubble = null;
+  agent.bubble = agent.carryingRecipeId ? 'serving' : null;
 }

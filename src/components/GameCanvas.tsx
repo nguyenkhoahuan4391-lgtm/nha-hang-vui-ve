@@ -11,16 +11,14 @@ import { tileCenterToWorld, worldToGridTile } from '../engine/isoMath';
 import { findFurnitureAtTile, renderFullRestaurantScene } from '../engine/sceneRenderer';
 import { RestaurantSimulation, type SimulationCallbacks } from '../engine/sceneSimulation';
 import { canPlaceFurnitureAt, gameActions, useGameStore } from '../store/useGameStore';
+import type { CameraBridgeHandle } from './TutorialOverlay';
 
 // ============================================================================
-// HIGH-DPI ISOMETRIC 2.5D CANVAS (DPR TỐI ĐA 3 + THĂM HÀNG XÓM + DỌN RÁC/GIÁN)
+// HIGH-DPI ISOMETRIC 2.5D CANVAS V2.0 (DPR 3 + HOVER HIGHLIGHT + TUTORIAL BRIDGE)
 // ============================================================================
 
 interface GameCanvasProps {
-  cameraActionRef: React.MutableRefObject<{
-    zoomBy: (factor: number) => void;
-    resetView: () => void;
-  } | null>;
+  cameraActionRef: React.MutableRefObject<CameraBridgeHandle | null>;
 }
 
 const SIM_CALLBACKS: SimulationCallbacks = {
@@ -39,18 +37,18 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
   const latestStateRef = useRef(stateSnapshot);
   latestStateRef.current = stateSnapshot;
 
-  const activeNb = stateSnapshot.visitingNeighborId
-    ? NEIGHBOR_MAP.get(stateSnapshot.visitingNeighborId)
-    : null;
+  const activeNb = stateSnapshot.visitingNeighborId ? NEIGHBOR_MAP.get(stateSnapshot.visitingNeighborId) : null;
   const activeGridSize = activeNb ? activeNb.gridSize : stateSnapshot.gridSize;
-
-  const camRef = useRef<CameraState>(
-    createCameraForGrid(activeGridSize, window.innerHeight < 500)
-  );
+  const camRef = useRef<CameraState>(createCameraForGrid(activeGridSize, window.innerHeight < 500));
   const [, setCamTick] = useState(0);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const dragStartRef = useRef<{ x: number; y: number; moved: boolean }>({ x: 0, y: 0, moved: false });
   const pinchDistRef = useRef<number | null>(null);
+
+  const getCurrentGridSize = () => {
+    const st = latestStateRef.current;
+    return st.visitingNeighborId ? (NEIGHBOR_MAP.get(st.visitingNeighborId)?.gridSize ?? st.gridSize) : st.gridSize;
+  };
 
   useEffect(() => {
     camRef.current = createCameraForGrid(activeGridSize, window.innerHeight < 500);
@@ -67,13 +65,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const getCurrentGridSize = () => {
-    const st = latestStateRef.current;
-    return st.visitingNeighborId
-      ? (NEIGHBOR_MAP.get(st.visitingNeighborId)?.gridSize ?? st.gridSize)
-      : st.gridSize;
-  };
-
   useEffect(() => {
     cameraActionRef.current = {
       zoomBy(factor: number) {
@@ -89,6 +80,14 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
       resetView() {
         camRef.current = createCameraForGrid(getCurrentGridSize(), window.innerHeight < 500);
         setCamTick((t) => t + 1);
+      },
+      getTileScreenPos(gx: number, gy: number) {
+        const canvas = canvasRef.current;
+        if (!canvas) return null;
+        const rect = canvas.getBoundingClientRect();
+        const world = tileCenterToWorld(gx, gy);
+        const scr = worldToScreen(world.wx, world.wy, camRef.current, rect.width, rect.height);
+        return { sx: rect.left + scr.sx, sy: rect.top + scr.sy };
       },
     };
   }, [cameraActionRef]);
@@ -116,9 +115,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         if (ctx && viewW > 0 && viewH > 0) {
           const st = latestStateRef.current;
           const sim = simRef.current;
-          if (!st.visitingNeighborId) {
+          if (!st.visitingNeighborId && st.appScreen === 'playing' && st.isPlayerInitialized) {
             sim.syncState(st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff);
-            sim.update(dt, st.gridSize, st.furniture, st.floorHazards, st.popularity, SIM_CALLBACKS);
+            sim.update(
+              dt, st.gridSize, st.furniture, st.floorHazards, st.popularity, st.tutorialStep, SIM_CALLBACKS
+            );
           }
           renderFullRestaurantScene(ctx, dpr, viewW, viewH, camRef.current, st, sim, now / 1000, Date.now());
         }
@@ -185,14 +186,13 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
       pinchDistRef.current = dist;
     }
 
-    if (!latestStateRef.current.visitingNeighborId && latestStateRef.current.draft.mode !== 'none' && e.pointerType === 'mouse' && !dragStartRef.current.moved) {
+    if (e.pointerType === 'mouse' && !dragStartRef.current.moved) {
       const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camRef.current, rect.width, rect.height);
       const tile = worldToGridTile(world.wx, world.wy);
-      gameActions.updateDraftHover(
-        Math.min(curSize - 1, Math.max(0, tile.gx)),
-        Math.min(curSize - 1, Math.max(0, tile.gy)),
-        false
-      );
+      gameActions.setHoveredTile(tile.gx >= 0 && tile.gx < curSize && tile.gy >= 0 && tile.gy < curSize ? tile : null);
+      if (!latestStateRef.current.visitingNeighborId && latestStateRef.current.draft.mode !== 'none') {
+        gameActions.updateDraftHover(Math.min(curSize - 1, Math.max(0, tile.gx)), Math.min(curSize - 1, Math.max(0, tile.gy)), false);
+      }
     }
   };
 
@@ -208,16 +208,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camRef.current, rect.width, rect.height);
     const tile = worldToGridTile(world.wx, world.wy);
 
-    // Đang thăm hàng xóm: chạm vào rác/gián để dọn giúp hoặc chạm quầy để ăn chực
     if (st.visitingNeighborId) {
       const nb = NEIGHBOR_MAP.get(st.visitingNeighborId);
       if (!nb) return;
       const nbHazards = st.neighborStates[nb.id]?.activeHazards ?? nb.defaultHazards;
       const hz = findHazardAtTile(nbHazards, tile.gx, tile.gy);
-      if (hz) {
-        gameActions.interactNeighborHazard(hz.kind, hz.id);
-        return;
-      }
+      if (hz) return gameActions.interactNeighborHazard(hz.kind, hz.id);
       const hitNbFurn = findFurnitureAtTile(nb.furniture, tile.gx, tile.gy);
       if (hitNbFurn && CATALOG_MAP.get(hitNbFurn.itemId)?.category === 'counter') {
         gameActions.tasteNeighborDish();
@@ -243,17 +239,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
 
     if (!st.buildMode) {
       const ownHz = findHazardAtTile(st.floorHazards, tile.gx, tile.gy);
-      if (ownHz) {
-        gameActions.cleanOwnFloorHazard(ownHz.id, false);
-        return;
-      }
+      if (ownHz) return gameActions.cleanOwnFloorHazard(ownHz.id, false);
     }
 
     const hit = findFurnitureAtTile(st.furniture, tile.gx, tile.gy);
-    if (st.buildMode) {
-      gameActions.selectPlacedFurniture(hit ? hit.uid : null);
-      return;
-    }
+    if (st.buildMode) return gameActions.selectPlacedFurniture(hit ? hit.uid : null);
 
     if (hit) {
       const cat = CATALOG_MAP.get(hit.itemId)?.category;
@@ -261,6 +251,21 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
       else if (cat === 'table' && (hit.dirtyPlates ?? 0) > 0) gameActions.cleanTablePlates(hit.uid, hit.gx, hit.gy);
     }
   };
+
+  const hover = stateSnapshot.hoveredTile;
+  const hasInteractiveHover = Boolean(
+    hover &&
+      (findHazardAtTile(
+        activeNb ? (stateSnapshot.neighborStates[activeNb.id]?.activeHazards ?? activeNb.defaultHazards) : stateSnapshot.floorHazards,
+        hover.gx,
+        hover.gy
+      ) ||
+        (() => {
+          const f = findFurnitureAtTile(activeNb ? activeNb.furniture : stateSnapshot.furniture, hover.gx, hover.gy);
+          const cat = f ? CATALOG_MAP.get(f.itemId)?.category : undefined;
+          return stateSnapshot.buildMode ? Boolean(f) : cat === 'stove' || (cat === 'table' && (f?.dirtyPlates ?? 0) > 0);
+        })())
+  );
 
   const draft = stateSnapshot.draft;
   const draftMeta = !stateSnapshot.visitingNeighborId && draft.itemId ? CATALOG_MAP.get(draft.itemId) : undefined;
@@ -288,8 +293,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onPointerLeave={() => gameActions.setHoveredTile(null)}
         aria-label="Không gian nhà hàng Isometric 2.5D"
-        className="block w-full h-full touch-none cursor-grab active:cursor-grabbing"
+        className={`block w-full h-full touch-none ${hasInteractiveHover ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
       />
 
       {floatingPos && (
@@ -306,6 +312,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
           </button>
           <button
             type="button"
+            data-tutorial="floating-commit-place"
             onClick={() => gameActions.commitDraftAt(draft.hoverGx, draft.hoverGy)}
             disabled={!floatingPos.valid}
             className={`min-h-10 px-3 rounded-xl border text-xs font-extrabold flex items-center gap-1 ${

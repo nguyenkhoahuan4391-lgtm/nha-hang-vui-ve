@@ -6,7 +6,7 @@ import { drawDishOnWorldSurface } from './dishRenderer';
 import { gridToWorld, tileCenterToWorld } from './isoMath';
 
 // ============================================================================
-// HIỂN THỊ MÓN ĂN VẼ TAY TRỰC TIẾP TRÊN BẾP, QUẦY, BÀN ĂN & CHỮ NỔI +XU/+EXP
+// TÍN HIỆU TƯƠNG TÁC TRÊN SÀN QUÁN V2.0: "+ NẤU", CHUÔNG VÀNG, ĐỘ TƯƠI & DỌN ĐĨA
 // ============================================================================
 
 export function renderFurnitureGameplayOverlay(
@@ -14,22 +14,23 @@ export function renderFurnitureGameplayOverlay(
   placed: PlacedFurniture,
   catalog: FurnitureCatalogItem,
   nowMs: number,
-  timeSec: number
+  timeSec: number,
+  isHovered = false
 ): void {
   const topOrigin = gridToWorld(placed.gx, placed.gy);
 
-  if (catalog.category === 'stove' && placed.stoveState?.recipeId) {
-    renderStoveOverlay(ctx, topOrigin.wx, topOrigin.wy, placed, nowMs, timeSec);
+  if (catalog.category === 'stove') {
+    renderStoveOverlay(ctx, topOrigin.wx, topOrigin.wy, placed, nowMs, timeSec, isHovered);
     return;
   }
 
-  if (catalog.category === 'counter' && placed.counterState?.recipeId && placed.counterState.servingsRemaining > 0) {
-    renderCounterOverlay(ctx, topOrigin.wx, topOrigin.wy, placed);
+  if (catalog.category === 'counter') {
+    renderCounterOverlay(ctx, topOrigin.wx, topOrigin.wy, placed, isHovered);
     return;
   }
 
   if (catalog.category === 'table') {
-    renderTableOverlay(ctx, topOrigin.wx, topOrigin.wy, placed);
+    renderTableOverlay(ctx, topOrigin.wx, topOrigin.wy, placed, timeSec);
   }
 }
 
@@ -39,14 +40,31 @@ function renderStoveOverlay(
   wy: number,
   placed: PlacedFurniture,
   nowMs: number,
-  timeSec: number
+  timeSec: number,
+  isHovered: boolean
 ): void {
-  const st = placed.stoveState!;
-  const recipe = st.recipeId ? RECIPE_MAP.get(st.recipeId) : undefined;
+  const st = placed.stoveState;
+
+  // Bếp trống: luôn hiện bong bóng "+ Nấu" nhấp nhô mời người chơi chạm vào
+  if (!st || st.status === 'idle' || !st.recipeId) {
+    const bob = Math.sin(timeSec * 3.8 + placed.gx) * 2;
+    drawStatusBubble(
+      ctx,
+      wx,
+      wy - 42 + bob,
+      '+ Nấu',
+      isHovered ? '#FDE047' : '#FFFBEB',
+      '#9A3412',
+      '#EA580C'
+    );
+    return;
+  }
+
+  const recipe = RECIPE_MAP.get(st.recipeId);
   if (!recipe) return;
 
   const isSpoiled = st.status === 'spoiled';
-  drawDishOnWorldSurface(ctx, recipe, wx, wy - 18, 36, isSpoiled);
+  drawDishOnWorldSurface(ctx, recipe, wx, wy - 15, 32, isSpoiled);
 
   ctx.save();
   if (st.status === 'cooking' && st.startedAt && st.finishAt) {
@@ -54,11 +72,12 @@ function renderStoveOverlay(
     const ratio = Math.min(1, Math.max(0, (nowMs - st.startedAt) / total));
     const remSec = Math.max(0, Math.ceil((st.finishAt - nowMs) / 1000));
 
-    drawBar(ctx, wx, wy - 44, 46, ratio, '#16A34A', '#DCFCE7');
-    drawTinyLabel(ctx, wx, wy - 53, formatDurationVi(remSec), '#FFF8EC', '#4A2E1B');
+    drawBar(ctx, wx, wy - 44, 48, ratio, '#16A34A', '#DCFCE7');
+    drawStatusBubble(ctx, wx, wy - 55, formatDurationVi(remSec), '#FFF8EC', '#4A2E1B');
   } else if (st.status === 'ready') {
-    // Chuông vàng nhấp nhô báo món chín + Thanh đếm ngược thời gian tươi (<25% đổi vàng cảnh báo)
-    const bounce = Math.sin(timeSec * 6) * 2.5;
+    // Chuông vàng nhấp nháy + Thanh đếm ngược độ tươi
+    const bounce = Math.sin(timeSec * 6.5) * 2.8;
+    const blinkBright = Math.sin(timeSec * 9) > 0;
     let freshRatio = 1;
     if (!st.antiSpoilProtected && st.finishAt && st.spoilAt) {
       const windowMs = Math.max(1000, st.spoilAt - st.finishAt);
@@ -67,17 +86,17 @@ function renderStoveOverlay(
     const isWarning = !st.antiSpoilProtected && freshRatio <= FRESHNESS_WARNING_RATIO;
     const barFill = st.antiSpoilProtected ? '#0EA5E9' : isWarning ? '#F59E0B' : '#22C55E';
 
-    drawBar(ctx, wx, wy - 43, 46, freshRatio, barFill, '#FFFBEB');
-    drawTinyLabel(
+    drawBar(ctx, wx, wy - 43, 48, freshRatio, barFill, '#FFFBEB');
+    drawGoldenBellBadge(
       ctx,
       wx,
-      wy - 55 + bounce,
-      st.antiSpoilProtected ? '🔔 Bưng! (Khóa tươi)' : isWarning ? '🔔 Sắp nguội!' : '🔔 Chín! Bưng ngay',
-      isWarning ? '#FEF08A' : '#FACC15',
-      '#4A2E1B'
+      wy - 57 + bounce,
+      st.antiSpoilProtected ? 'Bưng! (Khóa tươi)' : isWarning ? 'Sắp nguội!' : 'Chín! Bưng ra',
+      blinkBright
     );
   } else if (st.status === 'spoiled') {
-    drawTinyLabel(ctx, wx, wy - 48, '💨 Cháy! Chạm dọn', '#FEE2E2', '#991B1B');
+    const bob = Math.sin(timeSec * 4) * 1.8;
+    drawStatusBubble(ctx, wx, wy - 49 + bob, 'Cháy! Chạm dọn', '#FEE2E2', '#991B1B', '#DC2626');
   }
   ctx.restore();
 }
@@ -86,26 +105,34 @@ function renderCounterOverlay(
   ctx: CanvasRenderingContext2D,
   wx: number,
   wy: number,
-  placed: PlacedFurniture
+  placed: PlacedFurniture,
+  isHovered: boolean
 ): void {
-  const cs = placed.counterState!;
-  const recipe = cs.recipeId ? RECIPE_MAP.get(cs.recipeId) : undefined;
+  const cs = placed.counterState;
+  if (!cs || !cs.recipeId || cs.servingsRemaining <= 0) {
+    if (isHovered) {
+      drawStatusBubble(ctx, wx, wy - 38, 'Quầy trống', '#FFF8EC', '#7C5134');
+    }
+    return;
+  }
+  const recipe = RECIPE_MAP.get(cs.recipeId);
   if (!recipe) return;
 
-  drawDishOnWorldSurface(ctx, recipe, wx, wy - 14, 38, false);
-  drawTinyLabel(ctx, wx + 15, wy - 29, `×${cs.servingsRemaining}`, '#FFFBEB', '#4A2E1B');
+  drawDishOnWorldSurface(ctx, recipe, wx, wy - 11, 34, false);
+  drawStatusBubble(ctx, wx + 15, wy - 31, `×${cs.servingsRemaining}`, '#FEF3C7', '#9A3412', '#D97706');
 }
 
 function renderTableOverlay(
   ctx: CanvasRenderingContext2D,
   wx: number,
   wy: number,
-  placed: PlacedFurniture
+  placed: PlacedFurniture,
+  timeSec: number
 ): void {
   if (placed.activeDishId) {
     const recipe = RECIPE_MAP.get(placed.activeDishId);
     if (recipe) {
-      drawDishOnWorldSurface(ctx, recipe, wx, wy - 6, 30, false);
+      drawDishOnWorldSurface(ctx, recipe, wx, wy - 5, 29, false);
       return;
     }
   }
@@ -120,7 +147,16 @@ function renderTableOverlay(
       ctx.fill();
       strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineDark);
     }
-    drawTinyLabel(ctx, wx + 12, wy - 16, `Đĩa bẩn ×${dirty}`, '#E0F2FE', '#0369A1');
+    const bob = Math.sin(timeSec * 5 + placed.gx) * 2.2;
+    drawStatusBubble(
+      ctx,
+      wx,
+      wy - 26 + bob,
+      `Dọn đĩa ×${dirty}`,
+      '#E0F2FE',
+      '#0369A1',
+      '#0284C7'
+    );
     ctx.restore();
   }
 }
@@ -158,7 +194,7 @@ function drawBar(
   fillCol: string,
   bgCol: string
 ): void {
-  const h = 6;
+  const h = 6.5;
   const x = cx - width * 0.5;
   ctx.fillStyle = bgCol;
   ctx.beginPath();
@@ -173,23 +209,59 @@ function drawBar(
   ctx.fill();
 }
 
-function drawTinyLabel(
+function drawGoldenBellBadge(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  text: string,
+  bright: boolean
+): void {
+  ctx.save();
+  ctx.font = '800 9.5px "Segoe UI", sans-serif';
+  const textW = ctx.measureText(text).width;
+  const totalW = textW + 24;
+  const left = cx - totalW * 0.5;
+
+  ctx.fillStyle = bright ? '#FDE047' : '#FACC15';
+  ctx.beginPath();
+  ctx.roundRect(left, cy - 9, totalW, 16, 7);
+  ctx.fill();
+  strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+
+  // Quả chuông vàng vẽ tay bên trái nhãn
+  const bx = left + 9;
+  ctx.fillStyle = '#EA580C';
+  ctx.beginPath();
+  ctx.arc(bx, cy - 1, 3.8, Math.PI, 0);
+  ctx.lineTo(bx + 4.5, cy + 3);
+  ctx.lineTo(bx - 4.5, cy + 3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#4A2E1B';
+  ctx.textAlign = 'left';
+  ctx.fillText(text, left + 16, cy + 2.5);
+  ctx.restore();
+}
+
+function drawStatusBubble(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   text: string,
   bgCol: string,
-  textCol: string
+  textCol: string,
+  borderCol: string = ART_PALETTE.outlineDark
 ): void {
   ctx.save();
-  ctx.font = '700 9.5px "Segoe UI", sans-serif';
-  const padX = 5;
+  ctx.font = '800 9.5px "Segoe UI", sans-serif';
+  const padX = 6.5;
   const w = ctx.measureText(text).width + padX * 2;
   ctx.fillStyle = bgCol;
   ctx.beginPath();
-  ctx.roundRect(cx - w * 0.5, cy - 8, w, 14, 5);
+  ctx.roundRect(cx - w * 0.5, cy - 8.5, w, 15, 6);
   ctx.fill();
-  strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineDark);
+  strokeHandDrawn(ctx, 1.4, borderCol);
 
   ctx.fillStyle = textCol;
   ctx.textAlign = 'center';

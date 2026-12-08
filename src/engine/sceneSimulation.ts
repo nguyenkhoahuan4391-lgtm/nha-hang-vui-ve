@@ -7,6 +7,7 @@ import type {
   PlacedFurniture,
   SceneAgent,
   StaffMember,
+  TutorialStep,
 } from '../types/game';
 import {
   createCustomerAgent,
@@ -27,7 +28,7 @@ import {
 } from './simTaskRouter';
 
 // ============================================================================
-// VÒNG LẶP MÔ PHỎNG NHÀ HÀNG 60 FPS (ĐIỀU PHỐI AGENT FSM & PATHFINDING A*)
+// VÒNG LẶP MÔ PHỎNG NHÀ HÀNG 60 FPS (KHÓA CHẶN KHÁCH KHI QUẦY TRỐNG & TUTORIAL)
 // ============================================================================
 
 export interface SimulationCallbacks {
@@ -45,12 +46,18 @@ export class RestaurantSimulation {
   private lastLayoutVersion = -1;
   private lastGridSize: GridSize = 8;
   private lastStaffSignature = '';
-  private spawnCooldown = 1.0;
-  private pedestrianCooldown = 0.8;
+  private spawnCooldown = 0.8;
+  private pedestrianCooldown = 1.2;
   private nextCustomerSeq = 1;
 
   public getAgents(): readonly SceneAgent[] {
     return this.agents;
+  }
+
+  public resetAll(): void {
+    this.agents = [];
+    this.lastStaffSignature = '';
+    this.spawnCooldown = 0.6;
   }
 
   public syncState(
@@ -85,7 +92,14 @@ export class RestaurantSimulation {
     for (const agent of this.agents) {
       if (agent.kind === 'pedestrian' || agent.state !== 'walking') continue;
       const allowGoal = agent.kind === 'customer' && Boolean(agent.seatedChairUid);
-      const repath = findPathAStar(this.navGrid, Math.round(agent.gx), Math.round(agent.gy), agent.targetGx, agent.targetGy, allowGoal);
+      const repath = findPathAStar(
+        this.navGrid,
+        Math.round(agent.gx),
+        Math.round(agent.gy),
+        agent.targetGx,
+        agent.targetGy,
+        allowGoal
+      );
       if (repath.blocked) {
         agent.path = [];
         agent.pathIndex = 0;
@@ -107,12 +121,13 @@ export class RestaurantSimulation {
     furniture: readonly PlacedFurniture[],
     hazards: readonly FloorHazard[],
     popularity: number,
+    tutorialStep: TutorialStep,
     cb: SimulationCallbacks
   ): void {
     const dt = Math.min(0.05, Math.max(0.001, dtRaw));
     if (!this.navGrid) return;
 
-    this.updateSpawners(dt, gridSize, furniture, popularity);
+    this.updateSpawners(dt, gridSize, furniture, popularity, tutorialStep);
 
     const toRemove = new Set<string>();
     for (const agent of this.agents) {
@@ -150,14 +165,19 @@ export class RestaurantSimulation {
           agent.bubbleTimer = 1.8;
           cb.onPopularityDelta(-1);
         }
-        this.advanceAlongPath(agent, dt, furniture, hazards, cb, toRemove);
+        this.advanceAlongPath(agent, dt, furniture, hazards, cb, toRemove, tutorialStep);
       } else if (agent.state === 'sitting') {
-        this.updateSeatedCustomer(agent, dt, gridSize, furniture, cb);
+        this.updateSeatedCustomer(agent, dt, gridSize, furniture, cb, tutorialStep);
       } else if (agent.state === 'eating') {
         agent.waitTimer -= dt;
         if (agent.waitTimer <= 0) {
           if (agent.diningTableUid) cb.onSetTableActiveDish(agent.diningTableUid, null);
-          cb.onCustomerPaid(agent.diningTableUid ?? null, agent.orderedUnitPrice ?? 12, agent.gx, agent.gy);
+          cb.onCustomerPaid(
+            agent.diningTableUid ?? null,
+            agent.orderedUnitPrice ?? 12,
+            agent.gx,
+            agent.gy
+          );
           agent.bubble = 'heart';
           agent.bubbleTimer = 2.4;
           sendCustomerToExit(this.navGrid, agent, gridSize);
@@ -165,7 +185,17 @@ export class RestaurantSimulation {
       } else {
         agent.waitTimer -= dt;
         if (agent.waitTimer <= 0) {
-          assignAgentNextTask(this.navGrid, agent, this.agents, gridSize, furniture, hazards, cb, toRemove);
+          assignAgentNextTask(
+            this.navGrid,
+            agent,
+            this.agents,
+            gridSize,
+            furniture,
+            hazards,
+            cb,
+            toRemove,
+            tutorialStep
+          );
         }
       }
     }
@@ -179,21 +209,50 @@ export class RestaurantSimulation {
     dt: number,
     gridSize: GridSize,
     furniture: readonly PlacedFurniture[],
-    popularity: number
+    popularity: number,
+    tutorialStep: TutorialStep
   ): void {
-    this.pedestrianCooldown -= dt;
-    if (this.pedestrianCooldown <= 0 && this.agents.filter((a) => a.kind === 'pedestrian').length < 4) {
-      this.pedestrianCooldown = 2.8;
-      this.agents.push(createPedestrianAgent(this.nextCustomerSeq++, gridSize));
+    // Người đi dạo trên vỉa hè ngoài phố
+    if (tutorialStep === 'done' || tutorialStep >= 3) {
+      this.pedestrianCooldown -= dt;
+      if (
+        this.pedestrianCooldown <= 0 &&
+        this.agents.filter((a) => a.kind === 'pedestrian').length < 3
+      ) {
+        this.pedestrianCooldown = 3.2;
+        this.agents.push(createPedestrianAgent(this.nextCustomerSeq++, gridSize));
+      }
+    }
+
+    // TUYỆT ĐỐI không cho thực khách bước vào quán khi Quầy đang trống hoặc chưa tới Bước 3 Tutorial
+    const totalCounterPlates = furniture.reduce(
+      (sum, f) =>
+        sum +
+        (CATALOG_MAP.get(f.itemId)?.category === 'counter'
+          ? (f.counterState?.servingsRemaining ?? 0)
+          : 0),
+      0
+    );
+    if (totalCounterPlates <= 0) return;
+    if (tutorialStep !== 'done' && tutorialStep < 3) return;
+
+    const chairs = furniture.filter((f) => CATALOG_MAP.get(f.itemId)?.category === 'chair');
+    if (chairs.length === 0) return;
+
+    const activeCust = this.agents.filter((a) => a.kind === 'customer').length;
+    if (tutorialStep === 3) {
+      const dirtyTotal = furniture.reduce((s, f) => s + (f.dirtyPlates ?? 0), 0);
+      if (activeCust === 0 && dirtyTotal === 0) {
+        this.agents.push(createCustomerAgent(this.nextCustomerSeq++, gridSize));
+      }
+      return;
     }
 
     this.spawnCooldown -= dt;
-    const chairs = furniture.filter((f) => CATALOG_MAP.get(f.itemId)?.category === 'chair');
-    const activeCust = this.agents.filter((a) => a.kind === 'customer').length;
-    const maxCust = Math.min(18, Math.max(1, chairs.length));
-    const interval = Math.max(1.4, 4.2 - (popularity / 100) * 2.4);
+    const maxCust = Math.min(18, Math.min(totalCounterPlates, Math.max(1, chairs.length)));
+    const interval = Math.max(1.6, 4.4 - (popularity / 100) * 2.4);
 
-    if (this.spawnCooldown <= 0 && activeCust < maxCust && chairs.length > 0) {
+    if (this.spawnCooldown <= 0 && activeCust < maxCust) {
       this.spawnCooldown = interval;
       this.agents.push(createCustomerAgent(this.nextCustomerSeq++, gridSize));
     }
@@ -204,13 +263,16 @@ export class RestaurantSimulation {
     dt: number,
     gridSize: GridSize,
     furniture: readonly PlacedFurniture[],
-    cb: SimulationCallbacks
+    cb: SimulationCallbacks,
+    tutorialStep: TutorialStep
   ): void {
     customer.waitTimer -= dt;
     if (customer.waitTimer > 0) return;
 
     const stocked = furniture.find(
-      (f) => CATALOG_MAP.get(f.itemId)?.category === 'counter' && (f.counterState?.servingsRemaining ?? 0) > 0
+      (f) =>
+        CATALOG_MAP.get(f.itemId)?.category === 'counter' &&
+        (f.counterState?.servingsRemaining ?? 0) > 0
     );
 
     if (!stocked) {
@@ -226,7 +288,7 @@ export class RestaurantSimulation {
       customer.orderedRecipeId = served.recipeId;
       customer.orderedUnitPrice = served.unitPrice;
       customer.state = 'eating';
-      customer.waitTimer = CUSTOMER_EAT_DURATION_SEC;
+      customer.waitTimer = tutorialStep === 3 ? 2.4 : CUSTOMER_EAT_DURATION_SEC;
       customer.bubble = 'heart';
       customer.bubbleTimer = 1.4;
       if (customer.diningTableUid) cb.onSetTableActiveDish(customer.diningTableUid, served.recipeId);
@@ -241,7 +303,8 @@ export class RestaurantSimulation {
     furniture: readonly PlacedFurniture[],
     hazards: readonly FloorHazard[],
     cb: SimulationCallbacks,
-    toRemove: Set<string>
+    toRemove: Set<string>,
+    tutorialStep: TutorialStep
   ): void {
     if (agent.pathIndex >= agent.path.length) {
       if (agent.state === 'leaving') {
@@ -252,10 +315,10 @@ export class RestaurantSimulation {
         const adjTable = findAdjacentTable(furniture, Math.round(agent.gx), Math.round(agent.gy));
         agent.diningTableUid = adjTable?.uid;
         agent.state = 'sitting';
-        agent.waitTimer = 2.2;
+        agent.waitTimer = tutorialStep === 3 ? 4.5 : 3.5;
         return;
       }
-      handleStaffArrivalAtTarget(agent, this.agents, furniture, hazards, cb);
+      handleStaffArrivalAtTarget(agent, this.agents, furniture, hazards, cb, tutorialStep);
       return;
     }
 

@@ -12,38 +12,46 @@ import { renderFurnitureGameplayOverlay } from './furnitureOverlays';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 
 // ============================================================================
-// ĐIỀU PHỐI RENDER NỘI THẤT + OFFSCREENCANVAS SPRITE CACHE + GHOST XẾP QUÁN
+// RENDER NỘI THẤT V2.0 + HIGHLIGHT TƯƠNG TÁC + DỊCH GHẾ SÁT BÀN + LỬA BẾP ĐỘNG
 // ============================================================================
 
 const SPRITE_W = 196;
 const SPRITE_H = 196;
+
+export interface FurnitureRenderOptions {
+  isSelected?: boolean;
+  isHovered?: boolean;
+  isTutorialTarget?: boolean;
+  offsetGx?: number;
+  offsetGy?: number;
+  effectiveRotation?: Direction;
+}
 
 export function renderPlacedFurniture(
   ctx: CanvasRenderingContext2D,
   placed: PlacedFurniture,
   catalog: FurnitureCatalogItem,
   timeSec: number,
-  isSelected = false,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  opts: FurnitureRenderOptions = {}
 ): void {
-  const topOrigin = gridToWorld(placed.gx, placed.gy);
-  const spriteKey = `furn:${catalog.id}:rot${placed.rotation}`;
-  const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
-    drawFurnitureSprite(sCtx, catalog, placed.rotation);
-  });
+  const offGx = opts.offsetGx ?? 0;
+  const offGy = opts.offsetGy ?? 0;
+  const rot = opts.effectiveRotation ?? placed.rotation;
+  const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, placed.rotation);
 
-  ctx.drawImage(sprite, topOrigin.wx - FURN_ANCHOR_X, topOrigin.wy - FURN_ANCHOR_Y);
-
-  if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
-    drawAnimatedStoveSteam(ctx, topOrigin.wx, topOrigin.wy - 22, timeSec);
-  } else if (catalog.visualVariant === 'lantern_stand') {
-    drawLanternGlow(ctx, topOrigin.wx, topOrigin.wy - 48, timeSec);
-  }
-
-  renderFurnitureGameplayOverlay(ctx, placed, catalog, nowMs, timeSec);
-
-  if (isSelected) {
-    const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, placed.rotation);
+  if (opts.isTutorialTarget) {
+    const pulse = 0.25 + Math.abs(Math.sin(timeSec * 5)) * 0.22;
+    drawFootprintOutline(
+      ctx,
+      placed.gx,
+      placed.gy,
+      spanX,
+      spanY,
+      '#EA580C',
+      `rgba(250, 204, 21, ${pulse.toFixed(3)})`
+    );
+  } else if (opts.isSelected) {
     drawFootprintOutline(
       ctx,
       placed.gx,
@@ -51,9 +59,36 @@ export function renderPlacedFurniture(
       spanX,
       spanY,
       '#F59E0B',
-      'rgba(245, 158, 11, 0.24)'
+      'rgba(245, 158, 11, 0.28)'
+    );
+  } else if (opts.isHovered) {
+    drawFootprintOutline(
+      ctx,
+      placed.gx,
+      placed.gy,
+      spanX,
+      spanY,
+      '#FACC15',
+      'rgba(254, 240, 138, 0.28)'
     );
   }
+
+  const drawOrigin = gridToWorld(placed.gx + offGx, placed.gy + offGy);
+  const spriteKey = `furn_v2:${catalog.id}:rot${rot}`;
+  const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
+    drawFurnitureSprite(sCtx, catalog, rot);
+  });
+
+  ctx.drawImage(sprite, drawOrigin.wx - FURN_ANCHOR_X, drawOrigin.wy - FURN_ANCHOR_Y);
+
+  if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
+    drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 4, timeSec);
+    drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 22, timeSec);
+  } else if (catalog.visualVariant === 'lantern_stand') {
+    drawLanternGlow(ctx, drawOrigin.wx, drawOrigin.wy - 46, timeSec);
+  }
+
+  renderFurnitureGameplayOverlay(ctx, placed, catalog, nowMs, timeSec, Boolean(opts.isHovered));
 }
 
 export function renderBuildGhost(
@@ -71,13 +106,13 @@ export function renderBuildGhost(
   drawFootprintOutline(ctx, gx, gy, spanX, spanY, stroke, fill);
 
   const topOrigin = gridToWorld(gx, gy);
-  const spriteKey = `furn:${catalog.id}:rot${rotation}`;
+  const spriteKey = `furn_v2:${catalog.id}:rot${rotation}`;
   const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
     drawFurnitureSprite(sCtx, catalog, rotation);
   });
 
   ctx.save();
-  ctx.globalAlpha = isValid ? 0.8 : 0.48;
+  ctx.globalAlpha = isValid ? 0.82 : 0.48;
   ctx.drawImage(sprite, topOrigin.wx - FURN_ANCHOR_X, topOrigin.wy - FURN_ANCHOR_Y);
   ctx.restore();
 
@@ -98,8 +133,8 @@ function drawFurnitureSprite(
   ctx.ellipse(
     centerX,
     centerY + 3,
-    25 * Math.max(spanX, spanY),
-    13 * Math.max(spanX, spanY),
+    (item.category === 'chair' ? 17 : 25) * Math.max(spanX, spanY),
+    (item.category === 'chair' ? 9 : 13) * Math.max(spanX, spanY),
     0,
     0,
     Math.PI * 2
@@ -128,6 +163,25 @@ function drawFurnitureSprite(
   }
 }
 
+function drawAnimatedCookingFlames(
+  ctx: CanvasRenderingContext2D,
+  wx: number,
+  wy: number,
+  timeSec: number
+): void {
+  ctx.save();
+  for (let i = -2; i <= 2; i++) {
+    const flick = Math.sin(timeSec * 14 + i * 1.9) * 2.2;
+    const fx = wx + i * 5.2;
+    const fy = wy + Math.abs(i) * 0.8;
+    ctx.fillStyle = i % 2 === 0 ? '#F97316' : '#FACC15';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy - 2, 2.6, 3.8 + flick * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawAnimatedStoveSteam(
   ctx: CanvasRenderingContext2D,
   wx: number,
@@ -136,13 +190,13 @@ function drawAnimatedStoveSteam(
 ): void {
   ctx.save();
   for (let i = 0; i < 3; i++) {
-    const phase = (timeSec * 0.9 + i * 0.33) % 1;
-    const y = wy - 14 - phase * 22;
-    const x = wx + Math.sin(timeSec * 2.5 + i * 2) * 5;
-    const alpha = (1 - phase) * 0.55;
-    ctx.fillStyle = `rgba(255, 250, 240, ${alpha.toFixed(3)})`;
+    const phase = (timeSec * 0.95 + i * 0.33) % 1;
+    const y = wy - 12 - phase * 24;
+    const x = wx + Math.sin(timeSec * 2.8 + i * 2) * 5.5;
+    const alpha = (1 - phase) * 0.62;
+    ctx.fillStyle = `rgba(255, 252, 244, ${alpha.toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(x, y, 4 + phase * 5, 0, Math.PI * 2);
+    ctx.arc(x, y, 4.2 + phase * 5.2, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -187,7 +241,7 @@ export function drawFootprintOutline(
   ctx.lineTo(pLeft.wx, pLeft.wy);
   ctx.closePath();
   ctx.fill();
-  strokeHandDrawn(ctx, 2.4, strokeColor);
+  strokeHandDrawn(ctx, 2.5, strokeColor);
   ctx.restore();
 }
 

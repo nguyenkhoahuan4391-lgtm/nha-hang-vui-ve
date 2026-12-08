@@ -12,10 +12,8 @@ export const NeighborBar: React.FC = () => {
   const neighborStates = useGameStore((s) => s.neighborStates);
   const buildMode = useGameStore((s) => s.buildMode);
 
-  // Mặc định thu gọn trên màn hình thấp/nhỏ (Mobile Landscape 844x390) để không che sàn quán
-  const [expanded, setExpanded] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1024 && window.innerHeight >= 560 : false
-  );
+  // Mặc định thu gọn gọn gàng ở góc dưới-trái để không che sàn quán hay đè ActionDock
+  const [expanded, setExpanded] = useState(false);
 
   if (buildMode) return null;
 
@@ -50,7 +48,7 @@ export const NeighborBar: React.FC = () => {
           )}
         </div>
       ) : (
-        <div className="pointer-events-auto bg-[#FFF8EC]/96 border-2 border-[#4A2E1B] rounded-2xl p-2 shadow-[0_4px_0_#4A2E1B] w-[min(560px,calc(100vw-80px))]">
+        <div className="pointer-events-auto mb-14 bg-[#FFF8EC]/98 border-2 border-[#4A2E1B] rounded-2xl p-2 shadow-[0_4px_0_#4A2E1B] w-[min(560px,calc(100vw-24px))]">
           <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
             <span className="text-xs font-extrabold text-[#4A2E1B] flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5 text-[#EA580C]" />
