@@ -1,0 +1,279 @@
+import { CUSTOMER_EAT_DURATION_SEC } from '../constants/balance';
+import { CATALOG_MAP } from '../constants/starterData';
+import type {
+  FloorHazard,
+  GridSize,
+  OwnerProfile,
+  PlacedFurniture,
+  SceneAgent,
+  StaffMember,
+} from '../types/game';
+import {
+  createCustomerAgent,
+  createPedestrianAgent,
+  syncStaffSceneAgents,
+} from './agentFactory';
+import {
+  buildNavigationGrid,
+  findPathAStar,
+  type NavigationGrid,
+  vectorToDirection,
+} from './pathfinding';
+import {
+  assignAgentNextTask,
+  findAdjacentTable,
+  handleStaffArrivalAtTarget,
+  sendCustomerToExit,
+} from './simTaskRouter';
+
+// ============================================================================
+// VÒNG LẶP MÔ PHỎNG NHÀ HÀNG 60 FPS (ĐIỀU PHỐI AGENT FSM & PATHFINDING A*)
+// ============================================================================
+
+export interface SimulationCallbacks {
+  onConsumeCounterPlate: (counterUid: string) => { recipeId: string; unitPrice: number } | null;
+  onSetTableActiveDish: (tableUid: string, recipeId: string | null) => void;
+  onCustomerPaid: (tableUid: string | null, unitPrice: number, gx: number, gy: number) => void;
+  onCleanTablePlates: (tableUid: string, gx: number, gy: number) => void;
+  onCleanFloorHazard: (hazardId: string) => void;
+  onPopularityDelta: (delta: number) => void;
+}
+
+export class RestaurantSimulation {
+  private agents: SceneAgent[] = [];
+  private navGrid: NavigationGrid | null = null;
+  private lastLayoutVersion = -1;
+  private lastGridSize: GridSize = 8;
+  private lastStaffSignature = '';
+  private spawnCooldown = 1.0;
+  private pedestrianCooldown = 0.8;
+  private nextCustomerSeq = 1;
+
+  public getAgents(): readonly SceneAgent[] {
+    return this.agents;
+  }
+
+  public syncState(
+    gridSize: GridSize,
+    furniture: readonly PlacedFurniture[],
+    layoutVersion: number,
+    owner: OwnerProfile,
+    staff: readonly StaffMember[]
+  ): void {
+    const sizeChanged = this.lastGridSize !== gridSize;
+    this.lastGridSize = gridSize;
+
+    const staffSig = `${owner.name}:${owner.appearance.outfitColor}:${owner.appearance.hairStyle}|${staff
+      .map((s) => `${s.id}:${s.hired ? 1 : 0}:${s.isResting ? 1 : 0}:${s.role}:${Math.floor(s.stamina / 5)}`)
+      .join(',')}`;
+
+    if (this.lastLayoutVersion !== layoutVersion || sizeChanged || !this.navGrid) {
+      this.navGrid = buildNavigationGrid(gridSize, furniture, layoutVersion);
+      this.lastLayoutVersion = layoutVersion;
+      if (sizeChanged) this.agents = [];
+      this.repathWalkingAgents();
+    }
+
+    if (this.agents.length === 0 || staffSig !== this.lastStaffSignature) {
+      this.lastStaffSignature = staffSig;
+      this.agents = syncStaffSceneAgents(this.agents, gridSize, this.navGrid, owner, staff);
+    }
+  }
+
+  private repathWalkingAgents(): void {
+    if (!this.navGrid) return;
+    for (const agent of this.agents) {
+      if (agent.kind === 'pedestrian' || agent.state !== 'walking') continue;
+      const allowGoal = agent.kind === 'customer' && Boolean(agent.seatedChairUid);
+      const repath = findPathAStar(this.navGrid, Math.round(agent.gx), Math.round(agent.gy), agent.targetGx, agent.targetGy, allowGoal);
+      if (repath.blocked) {
+        agent.path = [];
+        agent.pathIndex = 0;
+        agent.state = 'idle';
+        agent.bubble = 'blocked';
+        agent.bubbleTimer = 3.5;
+        agent.waitTimer = 1.0;
+      } else {
+        agent.path = repath.path;
+        agent.pathIndex = 0;
+        if (agent.bubble === 'blocked') agent.bubble = null;
+      }
+    }
+  }
+
+  public update(
+    dtRaw: number,
+    gridSize: GridSize,
+    furniture: readonly PlacedFurniture[],
+    hazards: readonly FloorHazard[],
+    popularity: number,
+    cb: SimulationCallbacks
+  ): void {
+    const dt = Math.min(0.05, Math.max(0.001, dtRaw));
+    if (!this.navGrid) return;
+
+    this.updateSpawners(dt, gridSize, furniture, popularity);
+
+    const toRemove = new Set<string>();
+    for (const agent of this.agents) {
+      if (agent.bubbleTimer > 0) {
+        agent.bubbleTimer -= dt;
+        if (agent.bubbleTimer <= 0 && agent.bubble !== 'blocked' && agent.bubble !== 'sleep') {
+          agent.bubble = null;
+        }
+      }
+
+      if (agent.kind === 'pedestrian') {
+        const dir = agent.targetGx > agent.gx ? 1 : -1;
+        agent.gx += dir * agent.speed * dt;
+        agent.animPhase += dt;
+        agent.facing = dir > 0 ? 0 : 2;
+        if ((dir > 0 && agent.gx >= agent.targetGx) || (dir < 0 && agent.gx <= agent.targetGx)) {
+          toRemove.add(agent.id);
+        }
+        continue;
+      }
+
+      if (agent.staffId && agent.stamina <= 0) {
+        agent.bubble = 'sleep';
+        agent.state = 'idle';
+        continue;
+      }
+
+      if (agent.state === 'walking' || agent.state === 'leaving') {
+        if (
+          agent.kind === 'customer' &&
+          agent.bubble !== 'angry' &&
+          hazards.some((h) => Math.hypot(h.gx - agent.gx, h.gy - agent.gy) < 1.25)
+        ) {
+          agent.bubble = 'angry';
+          agent.bubbleTimer = 1.8;
+          cb.onPopularityDelta(-1);
+        }
+        this.advanceAlongPath(agent, dt, furniture, hazards, cb, toRemove);
+      } else if (agent.state === 'sitting') {
+        this.updateSeatedCustomer(agent, dt, gridSize, furniture, cb);
+      } else if (agent.state === 'eating') {
+        agent.waitTimer -= dt;
+        if (agent.waitTimer <= 0) {
+          if (agent.diningTableUid) cb.onSetTableActiveDish(agent.diningTableUid, null);
+          cb.onCustomerPaid(agent.diningTableUid ?? null, agent.orderedUnitPrice ?? 12, agent.gx, agent.gy);
+          agent.bubble = 'heart';
+          agent.bubbleTimer = 2.4;
+          sendCustomerToExit(this.navGrid, agent, gridSize);
+        }
+      } else {
+        agent.waitTimer -= dt;
+        if (agent.waitTimer <= 0) {
+          assignAgentNextTask(this.navGrid, agent, this.agents, gridSize, furniture, hazards, cb, toRemove);
+        }
+      }
+    }
+
+    if (toRemove.size > 0) {
+      this.agents = this.agents.filter((a) => !toRemove.has(a.id));
+    }
+  }
+
+  private updateSpawners(
+    dt: number,
+    gridSize: GridSize,
+    furniture: readonly PlacedFurniture[],
+    popularity: number
+  ): void {
+    this.pedestrianCooldown -= dt;
+    if (this.pedestrianCooldown <= 0 && this.agents.filter((a) => a.kind === 'pedestrian').length < 4) {
+      this.pedestrianCooldown = 2.8;
+      this.agents.push(createPedestrianAgent(this.nextCustomerSeq++, gridSize));
+    }
+
+    this.spawnCooldown -= dt;
+    const chairs = furniture.filter((f) => CATALOG_MAP.get(f.itemId)?.category === 'chair');
+    const activeCust = this.agents.filter((a) => a.kind === 'customer').length;
+    const maxCust = Math.min(18, Math.max(1, chairs.length));
+    const interval = Math.max(1.4, 4.2 - (popularity / 100) * 2.4);
+
+    if (this.spawnCooldown <= 0 && activeCust < maxCust && chairs.length > 0) {
+      this.spawnCooldown = interval;
+      this.agents.push(createCustomerAgent(this.nextCustomerSeq++, gridSize));
+    }
+  }
+
+  private updateSeatedCustomer(
+    customer: SceneAgent,
+    dt: number,
+    gridSize: GridSize,
+    furniture: readonly PlacedFurniture[],
+    cb: SimulationCallbacks
+  ): void {
+    customer.waitTimer -= dt;
+    if (customer.waitTimer > 0) return;
+
+    const stocked = furniture.find(
+      (f) => CATALOG_MAP.get(f.itemId)?.category === 'counter' && (f.counterState?.servingsRemaining ?? 0) > 0
+    );
+
+    if (!stocked) {
+      customer.bubble = 'angry';
+      customer.bubbleTimer = 2.2;
+      cb.onPopularityDelta(-1);
+      sendCustomerToExit(this.navGrid, customer, gridSize);
+      return;
+    }
+
+    const served = cb.onConsumeCounterPlate(stocked.uid);
+    if (served) {
+      customer.orderedRecipeId = served.recipeId;
+      customer.orderedUnitPrice = served.unitPrice;
+      customer.state = 'eating';
+      customer.waitTimer = CUSTOMER_EAT_DURATION_SEC;
+      customer.bubble = 'heart';
+      customer.bubbleTimer = 1.4;
+      if (customer.diningTableUid) cb.onSetTableActiveDish(customer.diningTableUid, served.recipeId);
+    } else {
+      customer.waitTimer = 1.5;
+    }
+  }
+
+  private advanceAlongPath(
+    agent: SceneAgent,
+    dt: number,
+    furniture: readonly PlacedFurniture[],
+    hazards: readonly FloorHazard[],
+    cb: SimulationCallbacks,
+    toRemove: Set<string>
+  ): void {
+    if (agent.pathIndex >= agent.path.length) {
+      if (agent.state === 'leaving') {
+        toRemove.add(agent.id);
+        return;
+      }
+      if (agent.kind === 'customer' && agent.seatedChairUid) {
+        const adjTable = findAdjacentTable(furniture, Math.round(agent.gx), Math.round(agent.gy));
+        agent.diningTableUid = adjTable?.uid;
+        agent.state = 'sitting';
+        agent.waitTimer = 2.2;
+        return;
+      }
+      handleStaffArrivalAtTarget(agent, this.agents, furniture, hazards, cb);
+      return;
+    }
+
+    const nextNode = agent.path[agent.pathIndex];
+    const dx = nextNode.gx - agent.gx;
+    const dy = nextNode.gy - agent.gy;
+    const dist = Math.hypot(dx, dy);
+    const step = Math.max(0.4, agent.speed) * dt;
+    agent.animPhase += dt;
+
+    if (dist <= step) {
+      agent.gx = nextNode.gx;
+      agent.gy = nextNode.gy;
+      agent.pathIndex++;
+    } else {
+      agent.gx += (dx / dist) * step;
+      agent.gy += (dy / dist) * step;
+      agent.facing = vectorToDirection(dx, dy, agent.facing);
+    }
+  }
+}

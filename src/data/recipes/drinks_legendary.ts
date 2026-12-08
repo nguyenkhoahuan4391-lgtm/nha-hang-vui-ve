@@ -1,0 +1,155 @@
+import type { RecipeDef } from '../../types/game';
+
+// 22 Món = 10 Đồ Uống Pha Chế (3 món 2★) + 12 Món Đại Tiệc Bí Truyền (12 món 3★ + hào quang vàng)
+export const DRINKS_AND_LEGENDARY_RECIPES: readonly RecipeDef[] = [
+  // --- 10 ĐỒ UỐNG PHA CHẾ ---
+  {
+    id: 'dr_01', name: 'Trà Đá Chanh Tươi Mát Lạnh', cuisine: 'drinks_legendary', unlockLevel: 1,
+    cookTimeSec: 180, ingredientCost: 26, basePricePerPlate: 8, baseServings: 10, expReward: 10,
+    description: 'Ly trà xanh ướp đá vắt chanh tươi giải nhiệt tức thì cho ngày nắng phố thị.',
+    visual: { vessel: 'tall_glass', baseColor: '#FACC15', secondaryColor: '#FEF08A', sauceColor: '#84CC16', mainStyle: 'cocktail_drink', garnishes: ['lemon_straw'], steamLevel: 0 },
+  },
+  {
+    id: 'dr_02', name: 'Cà Phê Sữa Đá Phin Sài Gòn', cuisine: 'drinks_legendary', unlockLevel: 4,
+    cookTimeSec: 420, ingredientCost: 92, basePricePerPlate: 18, baseServings: 15, expReward: 32,
+    description: 'Cà phê phin đậm sánh quyện sữa đặc ngọt ngào và đá viên mát lạnh.',
+    visual: { vessel: 'tall_glass', baseColor: '#78350F', secondaryColor: '#FFFBEB', mainStyle: 'boba_tea', garnishes: [], steamLevel: 0 },
+  },
+  {
+    id: 'dr_03', name: 'Trà Đào Cam Sả Mật Ong', cuisine: 'drinks_legendary', unlockLevel: 8,
+    cookTimeSec: 1200, ingredientCost: 345, basePricePerPlate: 55, baseServings: 20, expReward: 118,
+    description: 'Hồng trà ủ sả tươi kết hợp miếng đào vàng giòn ngọt và lát cam mọng.',
+    visual: { vessel: 'tall_glass', baseColor: '#FB923C', secondaryColor: '#FDE047', sauceColor: '#F97316', mainStyle: 'cocktail_drink', garnishes: ['lemon_straw', 'mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'dr_04', name: 'Trà Sữa Trân Châu Đường Hổ', cuisine: 'drinks_legendary', unlockLevel: 12,
+    cookTimeSec: 2700, ingredientCost: 980, basePricePerPlate: 112, baseServings: 28, expReward: 335,
+    description: 'Sữa tươi trà đen đậm vị vân đường đen hổ vằn cùng trân châu dẻo mềm.',
+    visual: { vessel: 'tall_glass', baseColor: '#D97706', secondaryColor: '#292524', mainStyle: 'boba_tea', garnishes: ['cream_swirl'], steamLevel: 0 },
+  },
+  {
+    id: 'dr_05', name: 'Sinh Tố Bơ Sáp Đà Lạt Dừa Non', cuisine: 'drinks_legendary', unlockLevel: 18,
+    cookTimeSec: 4500, ingredientCost: 2120, basePricePerPlate: 205, baseServings: 34, expReward: 720,
+    description: 'Bơ sáp xay sánh mịn cùng sữa dừa non béo thơm mát rượi.',
+    visual: { vessel: 'tall_glass', baseColor: '#84CC16', secondaryColor: '#ECFCCB', sauceColor: '#65A30D', mainStyle: 'cocktail_drink', garnishes: ['cream_swirl'], steamLevel: 0 },
+  },
+  {
+    id: 'dr_06', name: 'Matcha Đá Xay Kem Phô Mai', cuisine: 'drinks_legendary', unlockLevel: 25,
+    cookTimeSec: 6900, ingredientCost: 4150, basePricePerPlate: 352, baseServings: 39, expReward: 1400,
+    prerequisiteRecipeId: 'dr_04', prerequisiteStar: 2,
+    description: 'Trà xanh Nhật Bản xay tuyết mịn phủ chóp kem whipped trắng bồng bềnh.',
+    visual: { vessel: 'tall_glass', baseColor: '#22C55E', secondaryColor: '#15803D', mainStyle: 'boba_tea', garnishes: ['cream_swirl', 'mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'dr_07', name: 'Soda Việt Quất Bạc Hà Tuyết Lạnh', cuisine: 'drinks_legendary', unlockLevel: 34,
+    cookTimeSec: 10500, ingredientCost: 8100, basePricePerPlate: 595, baseServings: 46, expReward: 2720,
+    description: 'Tầng siro việt quất tím biếc sủi tăm mát lịm điểm lá bạc hà xanh.',
+    visual: { vessel: 'tall_glass', baseColor: '#38BDF8', secondaryColor: '#7E22CE', sauceColor: '#EC4899', mainStyle: 'cocktail_drink', garnishes: ['mint_berry', 'lemon_straw'], steamLevel: 0 },
+  },
+  {
+    id: 'dr_08', name: 'Cà Phê Trứng Phố Cổ Hà Nội', cuisine: 'drinks_legendary', unlockLevel: 45,
+    cookTimeSec: 18000, ingredientCost: 17550, basePricePerPlate: 1000, baseServings: 58, expReward: 5860,
+    prerequisiteRecipeId: 'dr_02', prerequisiteStar: 2,
+    description: 'Lớp kem lòng đỏ trứng đánh bông béo thơm như bánh kem trên nền cà phê nóng.',
+    visual: { vessel: 'tall_glass', baseColor: '#FDE68A', secondaryColor: '#451A03', mainStyle: 'boba_tea', garnishes: ['cream_swirl'], steamLevel: 1 },
+  },
+  {
+    id: 'dr_09', name: 'Cocktail Nhiệt Đới Hoàng Hôn Biển Ngọc', cuisine: 'drinks_legendary', unlockLevel: 57,
+    cookTimeSec: 25200, ingredientCost: 30300, basePricePerPlate: 1410, baseServings: 72, expReward: 10020,
+    prerequisiteRecipeId: 'dr_03', prerequisiteStar: 2,
+    description: 'Ly mocktail chuyển sắc cam hồng rực rỡ như ráng chiều trên vịnh biển.',
+    visual: { vessel: 'tall_glass', baseColor: '#FACC15', secondaryColor: '#E11D48', sauceColor: '#FB923C', mainStyle: 'cocktail_drink', garnishes: ['lemon_straw', 'mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'dr_10', name: 'Trà Cung Đình Bát Bảo Ngự Uyển', cuisine: 'drinks_legendary', unlockLevel: 71,
+    cookTimeSec: 43200, ingredientCost: 64200, basePricePerPlate: 2130, baseServings: 100, expReward: 20900,
+    description: 'Trà sen tuyết ủ 8 thảo mộc quý nhân sâm, long nhãn, cúc vàng thanh tao.',
+    visual: { vessel: 'tall_glass', baseColor: '#F59E0B', secondaryColor: '#B45309', sauceColor: '#FDE047', mainStyle: 'cocktail_drink', garnishes: ['gold_leaf', 'mint_berry'], steamLevel: 1 },
+  },
+
+  // --- 12 MÓN ĐẠI TIỆC BÍ TRUYỀN (YÊU CẦU MÓN TIỀN ĐỀ ĐẠT 3★, HÀO QUANG VÀNG) ---
+  {
+    id: 'lg_01', name: 'Mâm Cỗ Tết Hoàng Cung Việt Nam', cuisine: 'drinks_legendary', unlockLevel: 65, isLegendary: true,
+    cookTimeSec: 32400, ingredientCost: 48000, basePricePerPlate: 1980, baseServings: 86, expReward: 17500,
+    prerequisiteRecipeId: 'vn_26', prerequisiteStar: 3,
+    description: 'Mâm đồng đoàn viên hội tụ bánh chưng xanh, gà luộc cánh tiên, giò lụa và thịt kho tàu.',
+    visual: { vessel: 'golden_banquet', baseColor: '#F59E0B', secondaryColor: '#16A34A', sauceColor: '#DC2626', mainStyle: 'imperial_feast', garnishes: ['gold_leaf', 'herbs_lime'], steamLevel: 2, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_02', name: 'Long Phượng Trình Tường Yến Tiệc', cuisine: 'drinks_legendary', unlockLevel: 72, isLegendary: true,
+    cookTimeSec: 43200, ingredientCost: 72000, basePricePerPlate: 2450, baseServings: 102, expReward: 25200,
+    prerequisiteRecipeId: 'cn_17', prerequisiteStar: 3,
+    description: 'Tôm hùm hóa rồng sánh đôi gà quý phi hóa phượng trên mâm vàng chạm trổ.',
+    visual: { vessel: 'golden_banquet', baseColor: '#DC2626', secondaryColor: '#FACC15', sauceColor: '#EA580C', mainStyle: 'imperial_feast', garnishes: ['gold_leaf', 'scallions'], steamLevel: 3, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_03', name: 'Đại Thuyền Sashimi Bát Bảo Phù Tang', cuisine: 'drinks_legendary', unlockLevel: 76, isLegendary: true,
+    cookTimeSec: 50400, ingredientCost: 88000, basePricePerPlate: 2720, baseServings: 112, expReward: 30500,
+    prerequisiteRecipeId: 'jp_19', prerequisiteStar: 3,
+    description: 'Thuyền bách ngọc chở bụng cá ngừ Otoro, cầu gai vàng Hokkaido và tôm ngọt Botan.',
+    visual: { vessel: 'golden_banquet', baseColor: '#FB7185', secondaryColor: '#F97316', sauceColor: '#FEF08A', mainStyle: 'sushi_sashimi', garnishes: ['gold_leaf', 'herbs_lime'], steamLevel: 0, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_04', name: 'Ngự Thiện Bàn Hoàng Triều Joseon', cuisine: 'drinks_legendary', unlockLevel: 80, isLegendary: true,
+    cookTimeSec: 57600, ingredientCost: 106000, basePricePerPlate: 3010, baseServings: 122, expReward: 36200,
+    prerequisiteRecipeId: 'kr_16', prerequisiteStar: 3,
+    description: 'Bàn tiệc Surasang 12 điệp cung đình Hàn Quốc gồm sườn thần tiên lô và sâm ngàn năm.',
+    visual: { vessel: 'golden_banquet', baseColor: '#EA580C', secondaryColor: '#FACC15', sauceColor: '#16A34A', mainStyle: 'imperial_feast', garnishes: ['gold_leaf', 'sesame'], steamLevel: 3, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_05', name: 'Tiệc Hải Sản Thượng Hạng Đại Tây Dương', cuisine: 'drinks_legendary', unlockLevel: 84, isLegendary: true,
+    cookTimeSec: 64800, ingredientCost: 125000, basePricePerPlate: 3300, baseServings: 132, expReward: 42200,
+    prerequisiteRecipeId: 'sf_19', prerequisiteStar: 3,
+    description: 'Cua hoàng đế, tôm hùm xanh Brittany và bào ngư sốt bơ nghệ tây rực sáng.',
+    visual: { vessel: 'golden_banquet', baseColor: '#EF4444', secondaryColor: '#FDE047', sauceColor: '#F97316', mainStyle: 'seafood_crab', garnishes: ['gold_leaf', 'herbs_lime'], steamLevel: 3, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_06', name: 'Tháp Tráng Miệng Hoàng Gia Versailles', cuisine: 'drinks_legendary', unlockLevel: 87, isLegendary: true,
+    cookTimeSec: 68400, ingredientCost: 136000, basePricePerPlate: 3480, baseServings: 138, expReward: 45800,
+    prerequisiteRecipeId: 'ds_20', prerequisiteStar: 3,
+    description: 'Đài bánh Macaron, Opera phủ vàng 24K và sô-cô-la pha lê Pháp lộng lẫy.',
+    visual: { vessel: 'cake_stand', baseColor: '#F472B6', secondaryColor: '#FDE047', sauceColor: '#E11D48', mainStyle: 'layered_cake', garnishes: ['gold_leaf', 'cream_swirl', 'mint_berry'], steamLevel: 0, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_07', name: 'Bò Kobe Dát Vàng & Nấm Truffle Trắng Alba', cuisine: 'drinks_legendary', unlockLevel: 90, isLegendary: true,
+    cookTimeSec: 72000, ingredientCost: 148000, basePricePerPlate: 3650, baseServings: 145, expReward: 49600,
+    prerequisiteRecipeId: 'jp_23', prerequisiteStar: 3,
+    description: 'Thăn nội Wagyu A5 bọc lá vàng ròng bào nấm cục trắng Alba đắt giá nhất thế giới.',
+    visual: { vessel: 'golden_banquet', baseColor: '#B91C1C', secondaryColor: '#FACC15', sauceColor: '#451A03', mainStyle: 'grilled_meat', garnishes: ['gold_leaf', 'herbs_lime'], steamLevel: 3, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_08', name: 'Cửu Long Đỉnh Lẩu Bát Trân Vương Giả', cuisine: 'drinks_legendary', unlockLevel: 93, isLegendary: true,
+    cookTimeSec: 75600, ingredientCost: 160000, basePricePerPlate: 3820, baseServings: 152, expReward: 53800,
+    prerequisiteRecipeId: 'cn_18', prerequisiteStar: 3,
+    description: 'Nồi lẩu đồng chạm rồng ninh 8 báu vật biển khơi và núi cao tỏa khói ngọc.',
+    visual: { vessel: 'hotpot_twin', baseColor: '#F59E0B', secondaryColor: '#DC2626', sauceColor: '#FEF08A', mainStyle: 'curry_stew', garnishes: ['gold_leaf', 'scallions'], steamLevel: 3, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_09', name: 'Yến Tiệc Bát Bửu Cung Đình Huế', cuisine: 'drinks_legendary', unlockLevel: 95, isLegendary: true,
+    cookTimeSec: 79200, ingredientCost: 172000, basePricePerPlate: 3980, baseServings: 158, expReward: 58200,
+    prerequisiteRecipeId: 'vn_34', prerequisiteStar: 3,
+    description: ' Tinh hoa ngự thiện triều Nguyễn: nem công, chả phượng, yến sào và chè hạt sen long nhãn.',
+    visual: { vessel: 'golden_banquet', baseColor: '#D97706', secondaryColor: '#E11D48', sauceColor: '#FACC15', mainStyle: 'imperial_feast', garnishes: ['gold_leaf', 'herbs_lime'], steamLevel: 2, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_10', name: 'Mâm Ngọc Mãn Hán Toàn Tịch Truyền Kỳ', cuisine: 'drinks_legendary', unlockLevel: 97, isLegendary: true,
+    cookTimeSec: 82800, ingredientCost: 185000, basePricePerPlate: 4150, baseServings: 165, expReward: 62500,
+    prerequisiteRecipeId: 'cn_26', prerequisiteStar: 3,
+    description: 'Quốc yến huyền thoại kết tinh trăm món sơn hào hải vị lừng danh Á Đông.',
+    visual: { vessel: 'golden_banquet', baseColor: '#B45309', secondaryColor: '#FDE047', sauceColor: '#DC2626', mainStyle: 'imperial_feast', garnishes: ['gold_leaf', 'sesame'], steamLevel: 3, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_11', name: 'Bàn Tiệc Michelin 5 Sao Tinh Hoa Âu Lục', cuisine: 'drinks_legendary', unlockLevel: 99, isLegendary: true,
+    cookTimeSec: 84600, ingredientCost: 194000, basePricePerPlate: 4280, baseServings: 172, expReward: 65200,
+    prerequisiteRecipeId: 'we_24', prerequisiteStar: 3,
+    description: 'Tuyệt phẩm Beef Wellington, tôm hùm Thermidor, gan ngỗng Pháp và trứng cá Caviar.',
+    visual: { vessel: 'golden_banquet', baseColor: '#F59E0B', secondaryColor: '#991B1B', sauceColor: '#1E293B', mainStyle: 'imperial_feast', garnishes: ['gold_leaf', 'mint_berry'], steamLevel: 2, isLegendaryGlow: true },
+  },
+  {
+    id: 'lg_12', name: 'Đại Yến Thần Đầu Bếp Vui Vẻ Hoàng Kim', cuisine: 'drinks_legendary', unlockLevel: 100, isLegendary: true,
+    cookTimeSec: 86400, ingredientCost: 205000, basePricePerPlate: 4450, baseServings: 180, expReward: 68500,
+    prerequisiteRecipeId: 'dr_10', prerequisiteStar: 3,
+    description: 'Đỉnh cao danh vọng cấp 100 của Nhà Hàng Vui Vẻ — huyền thoại ẩm thực vang danh bốn bể!',
+    visual: { vessel: 'golden_banquet', baseColor: '#FACC15', secondaryColor: '#E11D48', sauceColor: '#EA580C', mainStyle: 'imperial_feast', garnishes: ['gold_leaf', 'cream_swirl', 'herbs_lime'], steamLevel: 3, isLegendaryGlow: true },
+  },
+];

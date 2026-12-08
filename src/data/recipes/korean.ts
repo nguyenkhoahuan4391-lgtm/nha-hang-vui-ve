@@ -1,0 +1,143 @@
+import type { RecipeDef } from '../../types/game';
+
+// 22 Món Ẩm Thực Hàn Quốc (Lv 2 -> Lv 89, 6 món yêu cầu tiền đề 2★)
+export const KOREAN_RECIPES: readonly RecipeDef[] = [
+  {
+    id: 'kr_01', name: 'Cơm Cuộn Rong Biển Kimbap', cuisine: 'korean', unlockLevel: 2,
+    cookTimeSec: 240, ingredientCost: 44, basePricePerPlate: 11, baseServings: 12, expReward: 16,
+    description: 'Khoanh cơm cuộn lá kim phết dầu mè thơm lừng sắc màu cà rốt, trứng, củ cải vàng.',
+    visual: { vessel: 'wooden_tray', baseColor: '#1E293B', secondaryColor: '#FACC15', sauceColor: '#EF4444', mainStyle: 'sushi_sashimi', garnishes: ['sesame'], steamLevel: 0 },
+  },
+  {
+    id: 'kr_02', name: 'Bánh Gạo Cay Tokbokki Phô Mai', cuisine: 'korean', unlockLevel: 4,
+    cookTimeSec: 480, ingredientCost: 106, basePricePerPlate: 20, baseServings: 15, expReward: 36,
+    description: 'Bánh gạo dẻo dai quyện sốt tương ớt gochujang đỏ rực và chả cá Hàn Quốc.',
+    visual: { vessel: 'cast_skillet', baseColor: '#DC2626', secondaryColor: '#FEF08A', sauceColor: '#991B1B', mainStyle: 'curry_stew', garnishes: ['sesame', 'scallions'], steamLevel: 2 },
+  },
+  {
+    id: 'kr_03', name: 'Chả Cá Xiên Nóng Odeng Phố Đêm', cuisine: 'korean', unlockLevel: 6,
+    cookTimeSec: 780, ingredientCost: 198, basePricePerPlate: 35, baseServings: 18, expReward: 69,
+    description: 'Xiên chả cá gấp nếp ngâm trong nước dùng củ cải rong biển ấm sực ngày đông.',
+    visual: { vessel: 'ceramic_bowl', baseColor: '#FDE68A', secondaryColor: '#D97706', mainStyle: 'skewers_bbq', garnishes: ['scallions'], steamLevel: 2 },
+  },
+  {
+    id: 'kr_04', name: 'Trứng Hấp Thố Đá Gyeran-jjim', cuisine: 'korean', unlockLevel: 8,
+    cookTimeSec: 1140, ingredientCost: 328, basePricePerPlate: 52, baseServings: 20, expReward: 114,
+    description: 'Thố trứng hấp phồng cao mềm mịn như mây rắc hành hoa và dầu mè.',
+    visual: { vessel: 'clay_pot', baseColor: '#FEF08A', secondaryColor: '#FACC15', mainStyle: 'ice_dessert', garnishes: ['scallions', 'sesame'], steamLevel: 3 },
+  },
+  {
+    id: 'kr_05', name: 'Mì Tương Đen Jajangmyeon', cuisine: 'korean', unlockLevel: 10,
+    cookTimeSec: 1800, ingredientCost: 595, basePricePerPlate: 79, baseServings: 24, expReward: 202,
+    description: 'Sợi mì tươi trộn đẫm sốt tương đậu đen xào thịt heo hành tây bóng mượt.',
+    visual: { vessel: 'ceramic_bowl', baseColor: '#451A03', secondaryColor: '#FEF3C7', sauceColor: '#292524', mainStyle: 'noodle_soup', garnishes: ['scallions', 'sesame'], steamLevel: 2 },
+  },
+  {
+    id: 'kr_06', name: 'Cơm Trộn Thố Đá Bibimbap', cuisine: 'korean', unlockLevel: 13,
+    cookTimeSec: 3000, ingredientCost: 1160, basePricePerPlate: 132, baseServings: 29, expReward: 392,
+    prerequisiteRecipeId: 'kr_01', prerequisiteStar: 2,
+    description: 'Cơm cháy đáy thố đá bày ngũ sắc rau củ, thịt bò xào và trứng ốp lòng đào.',
+    visual: { vessel: 'clay_pot', baseColor: '#FFFBEB', secondaryColor: '#DC2626', sauceColor: '#16A34A', mainStyle: 'rice_platter', garnishes: ['fried_egg', 'sesame'], steamLevel: 2 },
+  },
+  {
+    id: 'kr_07', name: 'Canh Kim Chi Đậu Hũ Thịt Ba Chỉ', cuisine: 'korean', unlockLevel: 16,
+    cookTimeSec: 3900, ingredientCost: 1710, basePricePerPlate: 179, baseServings: 32, expReward: 582,
+    description: 'Thố canh kim chi cải thảo chua cay sôi sùng sục đánh thức mọi giác quan.',
+    visual: { vessel: 'clay_pot', baseColor: '#EA580C', secondaryColor: '#FEF3C7', sauceColor: '#B91C1C', mainStyle: 'curry_stew', garnishes: ['scallions', 'chili_slices'], steamLevel: 3 },
+  },
+  {
+    id: 'kr_08', name: 'Bánh Xèo Hải Sản Hành Lá Pajeon', cuisine: 'korean', unlockLevel: 19,
+    cookTimeSec: 4800, ingredientCost: 2360, basePricePerPlate: 226, baseServings: 35, expReward: 795,
+    description: 'Bánh áp chảo giòn rụm đan kín hành lá xanh, mực tươi và tôm biển.',
+    visual: { vessel: 'cast_skillet', baseColor: '#EAB308', secondaryColor: '#16A34A', sauceColor: '#EA580C', mainStyle: 'burger_pizza', garnishes: ['chili_slices', 'sesame'], steamLevel: 1 },
+  },
+  {
+    id: 'kr_09', name: 'Miến Trộn Hoàng Gia Japchae', cuisine: 'korean', unlockLevel: 23,
+    cookTimeSec: 6000, ingredientCost: 3380, basePricePerPlate: 300, baseServings: 38, expReward: 1145,
+    description: 'Sợi miến khoai lang trong dai xào dầu mè cùng bò thái sợi, nấm hương và rau chân vịt.',
+    visual: { vessel: 'porcelain_plate', baseColor: '#B45309', secondaryColor: '#D97706', sauceColor: '#15803D', mainStyle: 'noodle_soup', garnishes: ['sesame', 'scallions'], steamLevel: 1 },
+  },
+  {
+    id: 'kr_10', name: 'Gà Rán Sốt Cay Ngọt Yangnyeom', cuisine: 'korean', unlockLevel: 26,
+    cookTimeSec: 7200, ingredientCost: 4460, basePricePerPlate: 372, baseServings: 40, expReward: 1505,
+    prerequisiteRecipeId: 'kr_02', prerequisiteStar: 2,
+    description: 'Gà chiên hai lửa giòn rụm áo sốt mật ong tỏi ớt đỏ bóng rắc đậu phộng giã.',
+    visual: { vessel: 'wooden_tray', baseColor: '#DC2626', secondaryColor: '#F97316', sauceColor: '#991B1B', mainStyle: 'grilled_meat', garnishes: ['peanuts', 'sesame'], steamLevel: 2 },
+  },
+  {
+    id: 'kr_11', name: 'Canh Đậu Phụ Non Hải Sản Sundubu', cuisine: 'korean', unlockLevel: 30,
+    cookTimeSec: 9000, ingredientCost: 6320, basePricePerPlate: 492, baseServings: 43, expReward: 2130,
+    description: 'Đậu phụ non mềm mượt nấu nghêu, tôm và dầu ớt thơm lừng trong thố gang.',
+    visual: { vessel: 'clay_pot', baseColor: '#EF4444', secondaryColor: '#FFFDF7', sauceColor: '#B91C1C', mainStyle: 'curry_stew', garnishes: ['fried_egg', 'scallions'], steamLevel: 3 },
+  },
+  {
+    id: 'kr_12', name: 'Bò Xào Lê Hàn Quốc Bulgogi', cuisine: 'korean', unlockLevel: 34,
+    cookTimeSec: 10500, ingredientCost: 8120, basePricePerPlate: 596, baseServings: 46, expReward: 2730,
+    description: 'Thịt bò thái mỏng ướp nước ép lê ngọt mềm áp chảo gang nóng thơm phức.',
+    visual: { vessel: 'cast_skillet', baseColor: '#9A3412', secondaryColor: '#B45309', sauceColor: '#451A03', mainStyle: 'grilled_meat', garnishes: ['sesame', 'scallions'], steamLevel: 3 },
+  },
+  {
+    id: 'kr_13', name: 'Thịt Ba Chỉ Nướng Đá Samgyeopsal', cuisine: 'korean', unlockLevel: 39,
+    cookTimeSec: 14400, ingredientCost: 12450, basePricePerPlate: 782, baseServings: 53, expReward: 4160,
+    prerequisiteRecipeId: 'kr_12', prerequisiteStar: 2,
+    description: ' dải ba chỉ heo dày vân đẹp nướng vàng xém cạnh ăn kèm lá kê nhíp và tỏi nướng.',
+    visual: { vessel: 'cast_skillet', baseColor: '#EA580C', secondaryColor: '#FDE68A', sauceColor: '#9A3412', mainStyle: 'grilled_meat', garnishes: ['herbs_lime', 'chili_slices'], steamLevel: 3 },
+  },
+  {
+    id: 'kr_14', name: 'Lẩu Quân Đội Hàn Quốc Budae Jjigae', cuisine: 'korean', unlockLevel: 44,
+    cookTimeSec: 18000, ingredientCost: 17150, basePricePerPlate: 985, baseServings: 58, expReward: 5750,
+    description: 'Nồi lẩu sôi rực rỡ mì gói, xúc xích, thịt nguội, bánh gạo và phô mai lát tan chảy.',
+    visual: { vessel: 'hotpot_twin', baseColor: '#DC2626', secondaryColor: '#FACC15', sauceColor: '#EA580C', mainStyle: 'noodle_soup', garnishes: ['scallions', 'chili_slices'], steamLevel: 3 },
+  },
+  {
+    id: 'kr_15', name: 'Mì Lạnh Naengmyeon Trứng Lê Tươi', cuisine: 'korean', unlockLevel: 49,
+    cookTimeSec: 19800, ingredientCost: 20900, basePricePerPlate: 1130, baseServings: 62, expReward: 6980,
+    description: 'Tô mì kiều mạch ngâm nước dùng bò ướp đá mát lạnh điểm lát lê giòn ngọt.',
+    visual: { vessel: 'ceramic_bowl', baseColor: '#D6D3D1', secondaryColor: '#78350F', sauceColor: '#FEF3C7', mainStyle: 'noodle_soup', garnishes: ['fried_egg', 'sesame'], steamLevel: 0 },
+  },
+  {
+    id: 'kr_16', name: 'Gà Tần Nhân Sâm Geumsan Samgyetang', cuisine: 'korean', unlockLevel: 55,
+    cookTimeSec: 23400, ingredientCost: 27300, basePricePerPlate: 1340, baseServings: 68, expReward: 9050,
+    description: 'Gà tơ nhồi gạo nếp, hạt dẻ, táo đỏ và củ sâm tươi Hàn Quốc hầm mềm bổ dưỡng.',
+    visual: { vessel: 'clay_pot', baseColor: '#FEF3C7', secondaryColor: '#F59E0B', sauceColor: '#DC2626', mainStyle: 'whole_poultry', garnishes: ['scallions', 'herbs_lime'], steamLevel: 3 },
+  },
+  {
+    id: 'kr_17', name: 'Gà Phô Mai Kéo Sợi Dakgalbi Chuncheon', cuisine: 'korean', unlockLevel: 60,
+    cookTimeSec: 27000, ingredientCost: 34000, basePricePerPlate: 1510, baseServings: 75, expReward: 11200,
+    prerequisiteRecipeId: 'kr_10', prerequisiteStar: 2,
+    description: 'Chảo gang khổng lồ gà xào bắp cải sốt cay bao quanh bởi dòng sông phô mai mozzarella.',
+    visual: { vessel: 'cast_skillet', baseColor: '#EA580C', secondaryColor: '#FDE047', sauceColor: '#B91C1C', mainStyle: 'curry_stew', garnishes: ['scallions', 'sesame'], steamLevel: 3 },
+  },
+  {
+    id: 'kr_18', name: 'Sườn Bò Nướng Hoàng Gia LA Galbi', cuisine: 'korean', unlockLevel: 66,
+    cookTimeSec: 32400, ingredientCost: 44800, basePricePerPlate: 1790, baseServings: 83, expReward: 14700,
+    prerequisiteRecipeId: 'kr_13', prerequisiteStar: 2,
+    description: 'Dẻ sườn bò cắt ngang xương ướp mật ong dầu mè nướng than hồng thơm lừng.',
+    visual: { vessel: 'cast_skillet', baseColor: '#9A3412', secondaryColor: '#D97706', sauceColor: '#451A03', mainStyle: 'grilled_meat', garnishes: ['sesame', 'scallions'], steamLevel: 3 },
+  },
+  {
+    id: 'kr_19', name: 'Chân Giò Hầm Thảo Mộc Jokbal', cuisine: 'korean', unlockLevel: 73,
+    cookTimeSec: 43200, ingredientCost: 65800, basePricePerPlate: 2175, baseServings: 101, expReward: 21500,
+    description: 'Chân giò hầm xì dầu quế hồi thái lát bóng giòn ăn kèm kim chi củ cải.',
+    visual: { vessel: 'wooden_tray', baseColor: '#B45309', secondaryColor: '#F97316', sauceColor: '#7C2D12', mainStyle: 'grilled_meat', garnishes: ['sesame', 'chili_slices'], steamLevel: 2 },
+  },
+  {
+    id: 'kr_20', name: 'Ghẹ Ngâm Tương Ganjang Gejang', cuisine: 'korean', unlockLevel: 78,
+    cookTimeSec: 54000, ingredientCost: 87800, basePricePerPlate: 2550, baseServings: 115, expReward: 28500,
+    description: 'Ghẹ xanh đầy gạch vàng ươm ngâm nước tương thảo mộc mệnh danh kẻ đánh cắp cơm.',
+    visual: { vessel: 'porcelain_plate', baseColor: '#EA580C', secondaryColor: '#FACC15', sauceColor: '#451A03', mainStyle: 'seafood_crab', garnishes: ['chili_slices', 'sesame'], steamLevel: 0 },
+  },
+  {
+    id: 'kr_21', name: 'Sườn Bò Hầm Bào Ngư Galbijjim', cuisine: 'korean', unlockLevel: 84,
+    cookTimeSec: 64800, ingredientCost: 114200, basePricePerPlate: 2945, baseServings: 130, expReward: 36600,
+    prerequisiteRecipeId: 'kr_18', prerequisiteStar: 2,
+    description: 'Sườn bò non hầm mềm cùng bào ngư Jeju, nấm thông và hạt bạch quả quý.',
+    visual: { vessel: 'clay_pot', baseColor: '#92400E', secondaryColor: '#F59E0B', sauceColor: '#451A03', mainStyle: 'curry_stew', garnishes: ['sesame', 'scallions'], steamLevel: 3 },
+  },
+  {
+    id: 'kr_22', name: 'Cửu Tiết Bản Cung Đình Gujeolpan', cuisine: 'korean', unlockLevel: 89,
+    cookTimeSec: 75600, ingredientCost: 141000, basePricePerPlate: 3315, baseServings: 142, expReward: 44800,
+    description: 'Hộp gỗ bát giác 9 ngăn hoàng triều Joseon bày bánh cuốn mỏng và 8 mỹ vị ngũ sắc.',
+    visual: { vessel: 'wooden_tray', baseColor: '#F59E0B', secondaryColor: '#E11D48', sauceColor: '#16A34A', mainStyle: 'imperial_feast', garnishes: ['gold_leaf', 'sesame'], steamLevel: 1 },
+  },
+];

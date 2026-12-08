@@ -1,0 +1,142 @@
+import type { RecipeDef } from '../../types/game';
+
+// 22 Món Bánh & Tráng Miệng (Lv 1 -> Lv 87, 5 món yêu cầu tiền đề 2★)
+export const DESSERTS_RECIPES: readonly RecipeDef[] = [
+  {
+    id: 'ds_01', name: 'Bánh Flan Caramel Sữa Tươi', cuisine: 'desserts', unlockLevel: 1,
+    cookTimeSec: 180, ingredientCost: 27, basePricePerPlate: 8, baseServings: 10, expReward: 10,
+    description: 'Bánh flan trứng sữa mềm núng nính chan nước đường caramel hổ phách.',
+    visual: { vessel: 'porcelain_plate', baseColor: '#FDE047', secondaryColor: '#F59E0B', sauceColor: '#78350F', mainStyle: 'layered_cake', garnishes: ['mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_02', name: 'Chè Đậu Xanh Nước Cốt Dừa', cuisine: 'desserts', unlockLevel: 3,
+    cookTimeSec: 360, ingredientCost: 70, basePricePerPlate: 15, baseServings: 14, expReward: 25,
+    description: 'Chén chè đậu xanh đánh nhuyễn chan cốt dừa béo ngậy rắc mè rang.',
+    visual: { vessel: 'ceramic_bowl', baseColor: '#FACC15', secondaryColor: '#FFFDF9', sauceColor: '#EAB308', mainStyle: 'curry_stew', garnishes: ['cream_swirl', 'sesame'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_03', name: 'Tàu Hũ Trân Châu Đường Đen', cuisine: 'desserts', unlockLevel: 5,
+    cookTimeSec: 600, ingredientCost: 140, basePricePerPlate: 27, baseServings: 16, expReward: 48,
+    description: 'Tàu hũ non mềm mượt ấm nóng quyện siro đường mía gừng và trân châu dẻo.',
+    visual: { vessel: 'ceramic_bowl', baseColor: '#FFFBEB', secondaryColor: '#78350F', sauceColor: '#92400E', mainStyle: 'curry_stew', garnishes: ['sesame'], steamLevel: 1 },
+  },
+  {
+    id: 'ds_04', name: 'Kem Tươi Vani Dâu Tây Rừng', cuisine: 'desserts', unlockLevel: 7,
+    cookTimeSec: 900, ingredientCost: 246, basePricePerPlate: 41, baseServings: 19, expReward: 84,
+    description: 'Viên kem vani mát lạnh phủ sốt dâu tây đỏ mọng và lá bạc hà tươi.',
+    visual: { vessel: 'cake_stand', baseColor: '#FFFDF9', secondaryColor: '#FB7185', sauceColor: '#E11D48', mainStyle: 'ice_dessert', garnishes: ['mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_05', name: 'Chè Khúc Bạch Hạnh Nhân Nhãn Lồng', cuisine: 'desserts', unlockLevel: 10,
+    cookTimeSec: 1800, ingredientCost: 590, basePricePerPlate: 78, baseServings: 24, expReward: 200,
+    description: 'Viên khúc bạch phô mai mềm mát bơi trong nước đường phèn nhãn tươi và hạnh nhân lát.',
+    visual: { vessel: 'ceramic_bowl', baseColor: '#FFF8EC', secondaryColor: '#FDE68A', sauceColor: '#F472B6', mainStyle: 'dimsum_dumpling', garnishes: ['mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_06', name: 'Bánh Chuối Nướng Cốt Dừa Hội An', cuisine: 'desserts', unlockLevel: 13,
+    cookTimeSec: 3000, ingredientCost: 1150, basePricePerPlate: 130, baseServings: 29, expReward: 390,
+    description: 'Bánh chuối sứ nướng rượu rum đỏ mật rưới nước cốt dừa béo mặn nhẹ.',
+    visual: { vessel: 'porcelain_plate', baseColor: '#D97706', secondaryColor: '#FFFDF9', sauceColor: '#92400E', mainStyle: 'layered_cake', garnishes: ['sesame', 'peanuts'], steamLevel: 1 },
+  },
+  {
+    id: 'ds_07', name: 'Panna Cotta Chanh Dây Ý', cuisine: 'desserts', unlockLevel: 16,
+    cookTimeSec: 3900, ingredientCost: 1700, basePricePerPlate: 178, baseServings: 32, expReward: 580,
+    prerequisiteRecipeId: 'ds_01', prerequisiteStar: 2,
+    description: 'Thạch kem sữa Ý trắng mịn phủ lớp sốt chanh dây vàng óng chua thanh.',
+    visual: { vessel: 'porcelain_plate', baseColor: '#FFFDF9', secondaryColor: '#FACC15', sauceColor: '#F59E0B', mainStyle: 'layered_cake', garnishes: ['mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_08', name: 'Bánh Waffle Bỉ Sốt Mật Ong Kem Tươi', cuisine: 'desserts', unlockLevel: 20,
+    cookTimeSec: 5100, ingredientCost: 2600, basePricePerPlate: 245, baseServings: 35, expReward: 880,
+    description: 'Bánh tổ ong nướng giòn thơm bơ đặt chóp kem bông và dâu rừng tươi.',
+    visual: { vessel: 'porcelain_plate', baseColor: '#F59E0B', secondaryColor: '#FFFDF9', sauceColor: '#B45309', mainStyle: 'burger_pizza', garnishes: ['cream_swirl', 'mint_berry'], steamLevel: 1 },
+  },
+  {
+    id: 'ds_09', name: 'Tiramisu Cà Phê Cacao Cổ Điển', cuisine: 'desserts', unlockLevel: 24,
+    cookTimeSec: 6300, ingredientCost: 3650, basePricePerPlate: 318, baseServings: 38, expReward: 1240,
+    description: 'Lớp kem phô mai Mascarpone quyện bánh Sampa thấm espresso phủ bột cacao mịn.',
+    visual: { vessel: 'porcelain_plate', baseColor: '#FDE68A', secondaryColor: '#78350F', sauceColor: '#451A03', mainStyle: 'layered_cake', garnishes: ['cream_swirl'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_10', name: 'Bánh Mochi Kem Trà Xanh Nhật Bản', cuisine: 'desserts', unlockLevel: 28,
+    cookTimeSec: 8100, ingredientCost: 5350, basePricePerPlate: 430, baseServings: 41, expReward: 1800,
+    description: 'Vỏ bánh gạo nếp giã tay dẻo mịn ôm trọn nhân kem matcha mát lạnh.',
+    visual: { vessel: 'wooden_tray', baseColor: '#86EFAC', secondaryColor: '#22C55E', mainStyle: 'dimsum_dumpling', garnishes: ['mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_11', name: 'Bánh Mousse Trà Xanh Matcha Uji', cuisine: 'desserts', unlockLevel: 32,
+    cookTimeSec: 9600, ingredientCost: 7000, basePricePerPlate: 530, baseServings: 44, expReward: 2360,
+    description: 'Bánh mousse xanh ngọc lục bảo mềm tan phủ lớp tráng gương matcha bóng loáng.',
+    visual: { vessel: 'cake_stand', baseColor: '#4ADE80', secondaryColor: '#16A34A', sauceColor: '#FFFDF9', mainStyle: 'layered_cake', garnishes: ['cream_swirl', 'mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_12', name: 'Đá Bào Bingsu Xoài Tươi Hàn Quốc', cuisine: 'desserts', unlockLevel: 36,
+    cookTimeSec: 14400, ingredientCost: 11550, basePricePerPlate: 735, baseServings: 52, expReward: 3880,
+    prerequisiteRecipeId: 'ds_04', prerequisiteStar: 2,
+    description: 'Núi tuyết sữa bào mịn xếp ngập xoài chín vàng ngọt lịm và viên kem vani.',
+    visual: { vessel: 'ceramic_bowl', baseColor: '#FEF9C3', secondaryColor: '#FACC15', sauceColor: '#F59E0B', mainStyle: 'ice_dessert', garnishes: ['mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_13', name: 'Bánh Su Kem Thiên Nga Choux Paris', cuisine: 'desserts', unlockLevel: 41,
+    cookTimeSec: 16200, ingredientCost: 14650, basePricePerPlate: 882, baseServings: 55, expReward: 4870,
+    description: 'Bánh su tạo hình thiên nga thanh thoát bơm đầy nhân kem trứng vani Bourbon.',
+    visual: { vessel: 'porcelain_plate', baseColor: '#FDE68A', secondaryColor: '#FFFDF9', sauceColor: '#D97706', mainStyle: 'dimsum_dumpling', garnishes: ['cream_swirl'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_14', name: 'Hộp Bánh Macaron Sắc Màu Pháp', cuisine: 'desserts', unlockLevel: 46,
+    cookTimeSec: 18000, ingredientCost: 17900, basePricePerPlate: 1015, baseServings: 59, expReward: 5980,
+    description: 'Những chiếc bánh hạnh nhân vỏ giòn nhân ganache hồng phấn, lục bảo và vàng chanh.',
+    visual: { vessel: 'cake_stand', baseColor: '#F472B6', secondaryColor: '#FACC15', sauceColor: '#34D399', mainStyle: 'dimsum_dumpling', garnishes: ['mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_15', name: 'Crème Brûlée Khò Đường Kính Vàng', cuisine: 'desserts', unlockLevel: 51,
+    cookTimeSec: 21600, ingredientCost: 23700, basePricePerPlate: 1225, baseServings: 65, expReward: 7820,
+    description: 'Kem trứng nướng mịn màng ẩn dưới lớp đường khò lửa giòn tan như pha lê.',
+    visual: { vessel: 'ceramic_bowl', baseColor: '#F59E0B', secondaryColor: '#FEF08A', sauceColor: '#B45309', mainStyle: 'curry_stew', garnishes: ['mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_16', name: 'Bánh Phô Mai Nướng Basque Tan Chảy', cuisine: 'desserts', unlockLevel: 56,
+    cookTimeSec: 25200, ingredientCost: 29800, basePricePerPlate: 1390, baseServings: 71, expReward: 9850,
+    prerequisiteRecipeId: 'ds_09', prerequisiteStar: 2,
+    description: 'Mặt bánh nướng xém nâu thơm mùi caramel ôm phần nhân phô mai kem chảy mượt.',
+    visual: { vessel: 'cake_stand', baseColor: '#FEF08A', secondaryColor: '#92400E', sauceColor: '#78350F', mainStyle: 'layered_cake', garnishes: ['cream_swirl'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_17', name: 'Bánh Lava Sô-cô-la Đen Tan Chảy', cuisine: 'desserts', unlockLevel: 61,
+    cookTimeSec: 28800, ingredientCost: 36900, basePricePerPlate: 1580, baseServings: 77, expReward: 12100,
+    description: 'Bánh sô-cô-la Bỉ nóng ấm tuôn trào dòng dung nham cacao đậm đặc quyện kem lạnh.',
+    visual: { vessel: 'porcelain_plate', baseColor: '#57534E', secondaryColor: '#292524', sauceColor: '#451A03', mainStyle: 'layered_cake', garnishes: ['cream_swirl', 'mint_berry'], steamLevel: 1 },
+  },
+  {
+    id: 'ds_18', name: 'Bánh Ngàn Lớp Mille-Feuille Dâu Vàng', cuisine: 'desserts', unlockLevel: 67,
+    cookTimeSec: 32400, ingredientCost: 45600, basePricePerPlate: 1810, baseServings: 84, expReward: 14900,
+    description: 'Ba tầng vỏ bơ ngàn lớp giòn rụm xếp xen kẽ kem diplomat và dâu tươi mọng.',
+    visual: { vessel: 'porcelain_plate', baseColor: '#FBBF24', secondaryColor: '#FFFDF9', sauceColor: '#E11D48', mainStyle: 'layered_cake', garnishes: ['mint_berry'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_19', name: 'Chè Tổ Yến Hạt Sen Tuyết Nhĩ', cuisine: 'desserts', unlockLevel: 73,
+    cookTimeSec: 43200, ingredientCost: 65800, basePricePerPlate: 2175, baseServings: 101, expReward: 21500,
+    prerequisiteRecipeId: 'ds_05', prerequisiteStar: 2,
+    description: 'Tổ yến chưng đường phèn hạt sen Huế thanh khiết dành cho thực khách quý tộc.',
+    visual: { vessel: 'ceramic_bowl', baseColor: '#FFFDF9', secondaryColor: '#FDE047', sauceColor: '#FEF3C7', mainStyle: 'curry_stew', garnishes: ['gold_leaf'], steamLevel: 1 },
+  },
+  {
+    id: 'ds_20', name: 'Tháp Bánh Su Croquembouche Pháp', cuisine: 'desserts', unlockLevel: 78,
+    cookTimeSec: 54000, ingredientCost: 87800, basePricePerPlate: 2550, baseServings: 115, expReward: 28500,
+    description: 'Tháp bánh su kết bằng tơ đường caramel vàng óng trong các buổi đại tiệc châu Âu.',
+    visual: { vessel: 'cake_stand', baseColor: '#F59E0B', secondaryColor: '#FDE68A', sauceColor: '#D97706', mainStyle: 'ice_dessert', garnishes: ['gold_leaf'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_21', name: 'Bánh Opera Hoàng Gia Phủ Vàng 24K', cuisine: 'desserts', unlockLevel: 83,
+    cookTimeSec: 61200, ingredientCost: 106000, basePricePerPlate: 2840, baseServings: 125, expReward: 34200,
+    description: 'Bánh hạnh nhân sô-cô-la 7 lớp bóng như gương điểm lá vàng thực phẩm lấp lánh.',
+    visual: { vessel: 'cake_stand', baseColor: '#451A03', secondaryColor: '#D97706', sauceColor: '#292524', mainStyle: 'layered_cake', garnishes: ['gold_leaf'], steamLevel: 0 },
+  },
+  {
+    id: 'ds_22', name: 'Bánh Kem Đại Tiệc 3 Tầng Hồng Ngọc', cuisine: 'desserts', unlockLevel: 87,
+    cookTimeSec: 68400, ingredientCost: 124500, basePricePerPlate: 3110, baseServings: 135, expReward: 39800,
+    prerequisiteRecipeId: 'ds_14', prerequisiteStar: 2,
+    description: 'Tuyệt tác bánh kem 3 tầng phủ sốt dâu hồng ngọc và hoa kem nghệ thuật.',
+    visual: { vessel: 'cake_stand', baseColor: '#FFF1F2', secondaryColor: '#FB7185', sauceColor: '#E11D48', mainStyle: 'layered_cake', garnishes: ['cream_swirl', 'mint_berry', 'gold_leaf'], steamLevel: 0 },
+  },
+];

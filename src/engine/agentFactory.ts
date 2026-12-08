@@ -1,0 +1,210 @@
+import {
+  CUSTOMER_WALK_SPEED_TILES_PER_SEC,
+  STAFF_LOW_STAMINA_SPEED_FACTOR,
+  STAFF_LOW_STAMINA_THRESHOLD,
+  STAFF_WALK_SPEED_TILES_PER_SEC,
+} from '../constants/balance';
+import { getDoorGx } from '../constants/starterData';
+import type {
+  ChibiAppearance,
+  GridPos,
+  GridSize,
+  OwnerProfile,
+  SceneAgent,
+  StaffMember,
+} from '../types/game';
+import { isWalkableCell, type NavigationGrid } from './pathfinding';
+
+// ============================================================================
+// ĐỒNG BỘ CHỦ QUÁN, 10 NHÂN VIÊN (THEO VAI TRÒ & THỂ LỰC) & THỰC KHÁCH CHIBI
+// ============================================================================
+
+export const CUSTOMER_PALETTES: readonly ChibiAppearance[] = [
+  { skinColor: '#FDE2C4', hairStyle: 'bob', hairColor: '#4A2E1B', outfitColor: '#F43F5E', accentColor: '#FEF3C7' },
+  { skinColor: '#FAD5B0', hairStyle: 'short', hairColor: '#3B2314', outfitColor: '#0EA5E9', accentColor: '#E0F2FE' },
+  { skinColor: '#FFE5CC', hairStyle: 'ponytail', hairColor: '#6D3B1E', outfitColor: '#10B981', accentColor: '#FEF9C3' },
+  { skinColor: '#F6CCA2', hairStyle: 'bun', hairColor: '#452715', outfitColor: '#A855F7', accentColor: '#FCE7F3' },
+  { skinColor: '#FDE2C4', hairStyle: 'spiky', hairColor: '#57331D', outfitColor: '#F59E0B', accentColor: '#FFFBEB' },
+];
+
+export function findNearestOpenTile(
+  navGrid: NavigationGrid | null,
+  gx: number,
+  gy: number
+): GridPos {
+  if (!navGrid) return { gx, gy };
+  if (isWalkableCell(navGrid, gx, gy)) return { gx, gy };
+  for (let r = 1; r < navGrid.size; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dy = -r; dy <= r; dy++) {
+        if (isWalkableCell(navGrid, gx + dx, gy + dy)) {
+          return { gx: gx + dx, gy: gy + dy };
+        }
+      }
+    }
+  }
+  return { gx, gy };
+}
+
+export function pickRandomWalkableTile(
+  navGrid: NavigationGrid | null,
+  gridSize: GridSize,
+  fallbackGx: number
+): GridPos {
+  if (!navGrid) return { gx: fallbackGx, gy: gridSize - 1 };
+  for (let attempt = 0; attempt < 18; attempt++) {
+    const rx = Math.floor(Math.random() * gridSize);
+    const ry = Math.floor(Math.random() * gridSize);
+    if (isWalkableCell(navGrid, rx, ry)) return { gx: rx, gy: ry };
+  }
+  return findNearestOpenTile(navGrid, fallbackGx, gridSize - 1);
+}
+
+export function syncStaffSceneAgents(
+  existingAgents: SceneAgent[],
+  gridSize: GridSize,
+  navGrid: NavigationGrid | null,
+  owner: OwnerProfile,
+  staffRoster: readonly StaffMember[]
+): SceneAgent[] {
+  const doorGx = getDoorGx(gridSize);
+  const nonStaff = existingAgents.filter((a) => a.kind === 'customer' || a.kind === 'pedestrian');
+  const prevMap = new Map(existingAgents.map((a) => [a.id, a]));
+
+  // 1. Chủ quán (luôn hiện diện điều hành tại quán)
+  const prevOwner = prevMap.get('staff_owner');
+  const ownerSpot = findNearestOpenTile(navGrid, doorGx, Math.max(1, gridSize - 2));
+  const ownerAgent: SceneAgent = prevOwner
+    ? { ...prevOwner, name: owner.name, appearance: owner.appearance }
+    : {
+        id: 'staff_owner',
+        name: owner.name,
+        kind: 'owner',
+        gx: ownerSpot.gx,
+        gy: ownerSpot.gy,
+        targetGx: ownerSpot.gx,
+        targetGy: ownerSpot.gy,
+        facing: 1,
+        path: [],
+        pathIndex: 0,
+        speed: STAFF_WALK_SPEED_TILES_PER_SEC * 0.9,
+        state: 'idle',
+        waitTimer: 0.6,
+        bubble: null,
+        bubbleTimer: 0,
+        appearance: owner.appearance,
+        animPhase: 0,
+        stamina: 100,
+      };
+
+  // 2. Danh sách nhân viên đã tuyển và không trong chế độ nghỉ trong phòng
+  const activeStaff = staffRoster.filter((s) => s.hired && !s.isResting);
+  const staffAgents: SceneAgent[] = activeStaff.map((member, idx) => {
+    const agentId = `staff_${member.id}`;
+    const prev = prevMap.get(agentId);
+    const speedFactor =
+      member.stamina <= 0
+        ? 0
+        : member.stamina < STAFF_LOW_STAMINA_THRESHOLD
+          ? STAFF_LOW_STAMINA_SPEED_FACTOR
+          : 1;
+    const targetSpeed = STAFF_WALK_SPEED_TILES_PER_SEC * speedFactor;
+
+    if (prev) {
+      const isSleeping = member.stamina <= 0;
+      return {
+        ...prev,
+        staffId: member.id,
+        name: member.name,
+        kind: member.role,
+        speed: targetSpeed,
+        stamina: member.stamina,
+        appearance: member.appearance,
+        bubble: isSleeping ? 'sleep' : prev.bubble === 'sleep' ? null : prev.bubble,
+        state: isSleeping ? 'idle' : prev.state,
+      };
+    }
+
+    const seedPos = findNearestOpenTile(
+      navGrid,
+      Math.min(gridSize - 2, 1 + ((idx * 2) % Math.max(3, gridSize - 2))),
+      Math.min(gridSize - 2, 1 + (idx % Math.max(3, gridSize - 2)))
+    );
+    return {
+      id: agentId,
+      staffId: member.id,
+      name: member.name,
+      kind: member.role,
+      gx: seedPos.gx,
+      gy: seedPos.gy,
+      targetGx: seedPos.gx,
+      targetGy: seedPos.gy,
+      facing: 0,
+      path: [],
+      pathIndex: 0,
+      speed: targetSpeed,
+      state: 'idle',
+      waitTimer: 0.3 + idx * 0.15,
+      bubble: member.stamina <= 0 ? 'sleep' : null,
+      bubbleTimer: 0,
+      appearance: member.appearance,
+      animPhase: idx * 0.25,
+      stamina: member.stamina,
+    };
+  });
+
+  return [ownerAgent, ...staffAgents, ...nonStaff];
+}
+
+export function createPedestrianAgent(seq: number, gridSize: GridSize): SceneAgent {
+  const leftToRight = seq % 2 === 0;
+  const palette = CUSTOMER_PALETTES[seq % CUSTOMER_PALETTES.length];
+  const startGx = leftToRight ? -2 : gridSize + 1.5;
+  const endGx = leftToRight ? gridSize + 1.5 : -2;
+  const laneGy = gridSize + (leftToRight ? 0.35 : 0.95);
+  return {
+    id: `ped_${seq}`,
+    name: 'Khách Dạo Phố',
+    kind: 'pedestrian',
+    gx: startGx,
+    gy: laneGy,
+    targetGx: endGx,
+    targetGy: laneGy,
+    facing: leftToRight ? 0 : 2,
+    path: [],
+    pathIndex: 0,
+    speed: 1.55,
+    state: 'walking',
+    waitTimer: 0,
+    bubble: null,
+    bubbleTimer: 0,
+    appearance: palette,
+    animPhase: 0,
+    stamina: 100,
+  };
+}
+
+export function createCustomerAgent(seq: number, gridSize: GridSize): SceneAgent {
+  const doorGx = getDoorGx(gridSize);
+  const palette = CUSTOMER_PALETTES[seq % CUSTOMER_PALETTES.length];
+  return {
+    id: `cust_${seq}`,
+    name: 'Thực Khách',
+    kind: 'customer',
+    gx: doorGx,
+    gy: gridSize - 1,
+    targetGx: doorGx,
+    targetGy: gridSize - 1,
+    facing: 3,
+    path: [],
+    pathIndex: 0,
+    speed: CUSTOMER_WALK_SPEED_TILES_PER_SEC,
+    state: 'idle',
+    waitTimer: 0.1,
+    bubble: null,
+    bubbleTimer: 0,
+    appearance: palette,
+    animPhase: 0,
+    stamina: 100,
+  };
+}

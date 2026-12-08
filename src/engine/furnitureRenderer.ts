@@ -1,0 +1,223 @@
+import type { Direction, FurnitureCatalogItem, PlacedFurniture } from '../types/game';
+import { ART_PALETTE, getCachedSprite, strokeHandDrawn } from './artPalette';
+import {
+  drawCounterBody,
+  drawStoveBody,
+  drawTableBody,
+  FURN_ANCHOR_X,
+  FURN_ANCHOR_Y,
+} from './furnitureCoreShapes';
+import { drawChairBody, drawDecorBody, drawWcBooth } from './furnitureDecorShapes';
+import { renderFurnitureGameplayOverlay } from './furnitureOverlays';
+import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
+
+// ============================================================================
+// ĐIỀU PHỐI RENDER NỘI THẤT + OFFSCREENCANVAS SPRITE CACHE + GHOST XẾP QUÁN
+// ============================================================================
+
+const SPRITE_W = 196;
+const SPRITE_H = 196;
+
+export function renderPlacedFurniture(
+  ctx: CanvasRenderingContext2D,
+  placed: PlacedFurniture,
+  catalog: FurnitureCatalogItem,
+  timeSec: number,
+  isSelected = false,
+  nowMs: number = Date.now()
+): void {
+  const topOrigin = gridToWorld(placed.gx, placed.gy);
+  const spriteKey = `furn:${catalog.id}:rot${placed.rotation}`;
+  const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
+    drawFurnitureSprite(sCtx, catalog, placed.rotation);
+  });
+
+  ctx.drawImage(sprite, topOrigin.wx - FURN_ANCHOR_X, topOrigin.wy - FURN_ANCHOR_Y);
+
+  if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
+    drawAnimatedStoveSteam(ctx, topOrigin.wx, topOrigin.wy - 22, timeSec);
+  } else if (catalog.visualVariant === 'lantern_stand') {
+    drawLanternGlow(ctx, topOrigin.wx, topOrigin.wy - 48, timeSec);
+  }
+
+  renderFurnitureGameplayOverlay(ctx, placed, catalog, nowMs, timeSec);
+
+  if (isSelected) {
+    const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, placed.rotation);
+    drawFootprintOutline(
+      ctx,
+      placed.gx,
+      placed.gy,
+      spanX,
+      spanY,
+      '#F59E0B',
+      'rgba(245, 158, 11, 0.24)'
+    );
+  }
+}
+
+export function renderBuildGhost(
+  ctx: CanvasRenderingContext2D,
+  catalog: FurnitureCatalogItem,
+  gx: number,
+  gy: number,
+  rotation: Direction,
+  isValid: boolean
+): void {
+  const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, rotation);
+  const stroke = isValid ? '#16A34A' : '#DC2626';
+  const fill = isValid ? 'rgba(34, 197, 94, 0.28)' : 'rgba(239, 68, 68, 0.34)';
+
+  drawFootprintOutline(ctx, gx, gy, spanX, spanY, stroke, fill);
+
+  const topOrigin = gridToWorld(gx, gy);
+  const spriteKey = `furn:${catalog.id}:rot${rotation}`;
+  const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
+    drawFurnitureSprite(sCtx, catalog, rotation);
+  });
+
+  ctx.save();
+  ctx.globalAlpha = isValid ? 0.8 : 0.48;
+  ctx.drawImage(sprite, topOrigin.wx - FURN_ANCHOR_X, topOrigin.wy - FURN_ANCHOR_Y);
+  ctx.restore();
+
+  drawDirectionIndicator(ctx, gx, gy, spanX, spanY, rotation, stroke);
+}
+
+function drawFurnitureSprite(
+  ctx: CanvasRenderingContext2D,
+  item: FurnitureCatalogItem,
+  rot: Direction
+): void {
+  const { spanX, spanY } = getRotatedSpan(item.width, item.depth, rot);
+  const centerX = FURN_ANCHOR_X + (spanX - spanY) * (HALF_W * 0.5);
+  const centerY = FURN_ANCHOR_Y + (spanX + spanY) * (HALF_H * 0.5);
+
+  ctx.fillStyle = ART_PALETTE.shadowAmbient;
+  ctx.beginPath();
+  ctx.ellipse(
+    centerX,
+    centerY + 3,
+    25 * Math.max(spanX, spanY),
+    13 * Math.max(spanX, spanY),
+    0,
+    0,
+    Math.PI * 2
+  );
+  ctx.fill();
+
+  switch (item.category) {
+    case 'stove':
+      drawStoveBody(ctx, centerX, centerY, item, rot);
+      break;
+    case 'counter':
+      drawCounterBody(ctx, centerX, centerY, item, rot);
+      break;
+    case 'table':
+      drawTableBody(ctx, item, spanX, spanY);
+      break;
+    case 'chair':
+      drawChairBody(ctx, centerX, centerY, item, rot);
+      break;
+    case 'wc':
+      drawWcBooth(ctx, centerX, centerY, item, rot);
+      break;
+    default:
+      drawDecorBody(ctx, centerX, centerY, item, rot);
+      break;
+  }
+}
+
+function drawAnimatedStoveSteam(
+  ctx: CanvasRenderingContext2D,
+  wx: number,
+  wy: number,
+  timeSec: number
+): void {
+  ctx.save();
+  for (let i = 0; i < 3; i++) {
+    const phase = (timeSec * 0.9 + i * 0.33) % 1;
+    const y = wy - 14 - phase * 22;
+    const x = wx + Math.sin(timeSec * 2.5 + i * 2) * 5;
+    const alpha = (1 - phase) * 0.55;
+    ctx.fillStyle = `rgba(255, 250, 240, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, 4 + phase * 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawLanternGlow(
+  ctx: CanvasRenderingContext2D,
+  wx: number,
+  wy: number,
+  timeSec: number
+): void {
+  const pulse = 24 + Math.sin(timeSec * 2.4) * 3;
+  const grad = ctx.createRadialGradient(wx, wy, 3, wx, wy, pulse);
+  grad.addColorStop(0, 'rgba(253, 224, 71, 0.38)');
+  grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(wx, wy, pulse, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function drawFootprintOutline(
+  ctx: CanvasRenderingContext2D,
+  gx: number,
+  gy: number,
+  spanX: number,
+  spanY: number,
+  strokeColor: string,
+  fillColor: string
+): void {
+  const pTop = gridToWorld(gx, gy);
+  const pRight = gridToWorld(gx + spanX, gy);
+  const pBottom = gridToWorld(gx + spanX, gy + spanY);
+  const pLeft = gridToWorld(gx, gy + spanY);
+
+  ctx.save();
+  ctx.fillStyle = fillColor;
+  ctx.beginPath();
+  ctx.moveTo(pTop.wx, pTop.wy);
+  ctx.lineTo(pRight.wx, pRight.wy);
+  ctx.lineTo(pBottom.wx, pBottom.wy);
+  ctx.lineTo(pLeft.wx, pLeft.wy);
+  ctx.closePath();
+  ctx.fill();
+  strokeHandDrawn(ctx, 2.4, strokeColor);
+  ctx.restore();
+}
+
+function drawDirectionIndicator(
+  ctx: CanvasRenderingContext2D,
+  gx: number,
+  gy: number,
+  spanX: number,
+  spanY: number,
+  rot: Direction,
+  color: string
+): void {
+  const center = gridToWorld(gx + spanX * 0.5, gy + spanY * 0.5);
+  const dirOffsets: Record<Direction, { dx: number; dy: number }> = {
+    0: { dx: HALF_W * 0.55, dy: HALF_H * 0.55 },
+    1: { dx: -HALF_W * 0.55, dy: HALF_H * 0.55 },
+    2: { dx: -HALF_W * 0.55, dy: -HALF_H * 0.55 },
+    3: { dx: HALF_W * 0.55, dy: -HALF_H * 0.55 },
+  };
+  const d = dirOffsets[rot];
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(center.wx, center.wy);
+  ctx.lineTo(center.wx + d.dx, center.wy + d.dy);
+  strokeHandDrawn(ctx, 2.6, color);
+
+  ctx.fillStyle = '#FACC15';
+  ctx.beginPath();
+  ctx.arc(center.wx + d.dx, center.wy + d.dy, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
+  ctx.restore();
+}
