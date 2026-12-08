@@ -4,6 +4,7 @@ import { SELL_REFUND_RATIO } from '../constants/balance';
 import { CATALOG_MAP, STARTER_CATALOG } from '../constants/starterData';
 import { gameActions, useGameStore } from '../store/useGameStore';
 import type { FurnitureCatalogItem } from '../types/game';
+import { FurnitureArtwork } from './FurnitureArtwork';
 
 // ============================================================================
 // KHAY CHẾ ĐỘ XẾP QUÁN GỌN CHO LANDSCAPE 844x390 + THAO TÁC CẢM ỨNG
@@ -46,6 +47,11 @@ export const BuildDrawer: React.FC = () => {
     if (tab === 'floor') return item.category === 'floor';
     if (tab === 'wall') return item.category === 'wall';
     return (inventory[item.id] ?? 0) > 0;
+  }).sort((a, b) => {
+    const unA = level >= a.unlockLevel ? 0 : 1;
+    const unB = level >= b.unlockLevel ? 0 : 1;
+    if (unA !== unB) return unA - unB;
+    return a.unlockLevel - b.unlockLevel || a.priceCoins - b.priceCoins;
   });
 
   return (
@@ -158,12 +164,7 @@ export const BuildDrawer: React.FC = () => {
                 >
                   <div>
                     <div className="flex items-center justify-between gap-1">
-                      <span
-                        className="w-4 h-4 rounded border border-[#4A2E1B]"
-                        style={{
-                          background: `linear-gradient(135deg, ${item.primaryColor}, ${item.secondaryColor})`,
-                        }}
-                      />
+                      <FurnitureArtwork item={item} size={34} />
                       <span className="text-[10px] font-bold text-[#7E22CE]">+{item.luxury}✨</span>
                     </div>
                     <div className="text-[11px] font-bold text-[#4A2E1B] truncate mt-0.5">

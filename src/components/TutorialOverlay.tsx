@@ -40,6 +40,12 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ cameraActionRe
     }
 
     const computeTarget = () => {
+      const allowedModal = step === 1 ? 'cookbook' : step === 4 ? 'shop' : 'none';
+      if (activeModal !== 'none' && activeModal !== allowedModal) {
+        setSpotlight(null);
+        return;
+      }
+
       const fromSelector = (sel: string): SpotlightTarget | null => {
         const el = document.querySelector(sel);
         if (!el) return null;
@@ -209,11 +215,12 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ cameraActionRe
         </div>
       )}
 
-      {/* Hộp thoại NPC Bếp Trưởng Chibi gọn gàng góc trái-trên không che Bếp & mục tiêu */}
+      {/* Hộp thoại NPC Bếp Trưởng Chibi gọn gàng góc trái-trên theo Safe Area */}
       <aside
         aria-label={`Hướng dẫn tân thủ bước ${step} trên 5`}
-        className={`pointer-events-auto fixed z-35 bg-[#FFF8EC]/98 border-2 border-[#4A2E1B] rounded-2xl px-3 py-2 shadow-[0_4px_0_#4A2E1B] flex items-center gap-2.5 max-w-[min(440px,94vw)] ${
-          dockBottomForModal ? 'bottom-2 left-2' : 'top-12 sm:top-14 left-2.5 sm:left-3.5'
+        style={{ left: 'var(--safe-left)' }}
+        className={`pointer-events-auto fixed z-35 bg-[#FFF8EC]/98 border-2 border-[#4A2E1B] rounded-2xl px-3 py-2 shadow-[0_4px_0_#4A2E1B] flex items-center gap-2.5 max-w-[min(440px,calc(100vw-24px))] ${
+          dockBottomForModal ? 'bottom-2' : 'top-12 md:top-14'
         }`}
       >
         <ChefNpcAvatar />

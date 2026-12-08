@@ -12,12 +12,20 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { gameActions, useGameStore } from '../store/useGameStore';
+import {
+  isCurrentlyFullscreen,
+  triggerCrossPlatformFullscreen,
+} from '../utils/fullscreen';
 
 // ============================================================================
-// MÀN HÌNH CHÀO (TITLE SCREEN V2.0): BẮT BUỘC HIỆN KHI MỞ WEB, CHƯA CHẠY SIM
+// MÀN HÌNH CHÀO (TITLE SCREEN V2.0.1): ĐỒNG BỘ 4 MÀN HÌNH + FULLSCREEN iOS/PWA
 // ============================================================================
 
-export const StartScreen: React.FC = () => {
+interface StartScreenProps {
+  onOpenIosFullscreenGuide: () => void;
+}
+
+export const StartScreen: React.FC<StartScreenProps> = ({ onOpenIosFullscreenGuide }) => {
   const isPlayerInitialized = useGameStore((s) => s.isPlayerInitialized);
   const restaurantName = useGameStore((s) => s.restaurantName);
   const owner = useGameStore((s) => s.owner);
@@ -28,20 +36,26 @@ export const StartScreen: React.FC = () => {
   const audio = useGameStore((s) => s.audio);
 
   const [confirmNewStep, setConfirmNewStep] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(() => isCurrentlyFullscreen());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFs = () => setIsFullscreen(isCurrentlyFullscreen());
     document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
+    document.addEventListener('webkitfullscreenchange', onFs);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFs);
+      document.removeEventListener('webkitfullscreenchange', onFs);
+    };
   }, []);
 
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
+  const toggleFullscreen = async () => {
+    const res = await triggerCrossPlatformFullscreen();
+    setIsFullscreen(isCurrentlyFullscreen());
+    if (res === 'pwa_active') {
+      gameActions.showToast('Đang chạy ở chế độ Ứng dụng Toàn màn hình 100%!');
+    } else if (res === 'ios_guide') {
+      onOpenIosFullscreenGuide();
     }
   };
 
@@ -62,7 +76,7 @@ export const StartScreen: React.FC = () => {
   return (
     <section
       aria-label="Màn hình chào Nhà Hàng Vui Vẻ HD"
-      className="relative w-full h-[100dvh] overflow-hidden bg-gradient-to-b from-[#FEF9C3] via-[#D9F99D] to-[#86BC59] flex items-center justify-center p-3 sm:p-6"
+      className="relative app-viewport-shell overflow-hidden bg-gradient-to-b from-[#FEF9C3] via-[#D9F99D] to-[#86BC59] flex items-center justify-center safe-modal-pad"
     >
       {/* Khung cảnh phố & cây xanh minh họa phía sau */}
       <div
@@ -73,8 +87,11 @@ export const StartScreen: React.FC = () => {
         <div className="mt-6 sm:mt-8 border-t-4 border-dashed border-[#FDE68A]/80 w-full" />
       </div>
 
-      {/* Cụm nút Âm thanh & Toàn màn hình góc trên phải */}
-      <div className="fixed top-2.5 right-2.5 z-20 flex items-center gap-2">
+      {/* Cụm nút Âm thanh & Toàn màn hình góc trên phải theo Safe Area */}
+      <div
+        style={{ top: 'var(--safe-top)', right: 'var(--safe-right)' }}
+        className="fixed z-20 flex items-center gap-2"
+      >
         <button
           type="button"
           onClick={() => gameActions.toggleQuickMute()}

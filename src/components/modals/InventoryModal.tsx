@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { CATALOG_MAP } from '../../constants/starterData';
 import { CONSUMABLE_ITEMS } from '../../data/shopItems';
 import { gameActions, useGameStore } from '../../store/useGameStore';
+import { FurnitureArtwork } from '../FurnitureArtwork';
 import { LandscapeModal } from './LandscapeModal';
 
 // ============================================================================
@@ -22,7 +23,8 @@ export const InventoryModal: React.FC = () => {
     .map(([itemId, count]) => ({ meta: CATALOG_MAP.get(itemId), count }))
     .filter((entry): entry is { meta: NonNullable<typeof entry.meta>; count: number } =>
       Boolean(entry.meta)
-    );
+    )
+    .sort((a, b) => a.meta.unlockLevel - b.meta.unlockLevel || a.meta.priceCoins - b.meta.priceCoins);
 
   const sidebar = (
     <>
@@ -74,12 +76,7 @@ export const InventoryModal: React.FC = () => {
                 className="rounded-2xl p-2.5 border-2 border-[#5C3A21]/35 bg-white flex items-center justify-between gap-2"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className="w-10 h-10 rounded-xl border-2 border-[#4A2E1B] shrink-0"
-                    style={{
-                      background: `linear-gradient(135deg, ${meta.primaryColor}, ${meta.secondaryColor})`,
-                    }}
-                  />
+                  <FurnitureArtwork item={meta} size={46} />
                   <div className="min-w-0">
                     <div className="font-extrabold text-xs sm:text-sm text-[#4A2E1B] truncate">
                       {meta.name}

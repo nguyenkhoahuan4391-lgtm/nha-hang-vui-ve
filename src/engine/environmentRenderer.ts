@@ -3,10 +3,11 @@ import type { FurnitureCatalogItem, GridSize } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, getCachedSprite, shadeHex, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
 import { gridToWorld, HALF_H, HALF_W, isWorldPointInViewport, TILE_H, TILE_W } from './isoMath';
-import { drawBackWalls, drawFrontStreetAndSidewalk } from './wallAndStreetRenderer';
+import { drawFrontStreetAndPerimeter } from './streetRenderer';
+import { drawVolumetricBackWalls, drawWallAmbientOcclusion } from './wallRenderer';
 
 // ============================================================================
-// RENDER SÂN VƯỜN PHỐ SÁNG SỦA, CÂY XANH/BỤI HOA, NỀN MÓNG & SÀN QUÁN CACHED
+// RENDER SÂN VƯỜN PHỐ, NỀN MÓNG KHOÉT CỬA, TƯỜNG 2.5D + AO SHADOW & GẠCH SÀN
 // ============================================================================
 
 function getFloorTileSprite(floorItem: FurnitureCatalogItem, isAlt: boolean): HTMLCanvasElement {
@@ -61,8 +62,8 @@ export function renderRestaurantEnvironment(
   const doorGx = getDoorGx(gridSize);
 
   drawOutdoorParkScenery(ctx, gridSize, cam, viewW, viewH);
-  drawFoundationSlab(ctx, gridSize);
-  drawBackWalls(ctx, gridSize, wallItem, restaurantName);
+  drawFoundationSlabWithDoorGap(ctx, gridSize, doorGx);
+  drawVolumetricBackWalls(ctx, gridSize, wallItem, restaurantName);
 
   const padX = HALF_W + 12;
   const padY = HALF_H + 12;
@@ -71,16 +72,8 @@ export function renderRestaurantEnvironment(
       const top = gridToWorld(gx, gy);
       if (
         !isWorldPointInViewport(
-          top.wx,
-          top.wy + HALF_H,
-          padX,
-          padY,
-          padY,
-          cam.x,
-          cam.y,
-          cam.zoom,
-          viewW,
-          viewH
+          top.wx, top.wy + HALF_H, padX, padY, padY,
+          cam.x, cam.y, cam.zoom, viewW, viewH
         )
       ) {
         continue;
@@ -101,7 +94,11 @@ export function renderRestaurantEnvironment(
     }
   }
 
-  drawFrontStreetAndSidewalk(ctx, gridSize, doorGx, cam, viewW, viewH);
+  // Bóng đổ tiếp xúc (Ambient Occlusion) phủ mềm dọc theo chân 2 bức tường hậu lên mặt gạch
+  drawWallAmbientOcclusion(ctx, gridSize);
+
+  // Vỉa hè, gờ bó vỉa, bờ tường thấp mặt tiền khoét hở cửa ra vào & đèn đường
+  drawFrontStreetAndPerimeter(ctx, gridSize, doorGx, wallItem, cam, viewW, viewH);
   return drawnTiles;
 }
 
@@ -112,15 +109,14 @@ function drawOutdoorParkScenery(
   viewW: number,
   viewH: number
 ): void {
-  // Bụi cỏ hoa & cây xanh quanh khuôn viên quán tạo bối cảnh phố ấm sáng sủa
   const trees: { gx: number; gy: number; scale: number; flower: string }[] = [
-    { gx: -2.2, gy: 1.2, scale: 1.05, flower: '#FB7185' },
-    { gx: -2.5, gy: gridSize - 2.2, scale: 0.95, flower: '#FACC15' },
-    { gx: 1.5, gy: -2.3, scale: 0.9, flower: '#F472B6' },
-    { gx: gridSize + 1.6, gy: 1.4, scale: 1.05, flower: '#FACC15' },
-    { gx: gridSize + 1.8, gy: gridSize - 2.0, scale: 0.95, flower: '#FB7185' },
+    { gx: -2.4, gy: 1.2, scale: 1.05, flower: '#FB7185' },
+    { gx: -2.6, gy: gridSize - 2.2, scale: 0.95, flower: '#FACC15' },
+    { gx: 1.5, gy: -2.5, scale: 0.9, flower: '#F472B6' },
+    { gx: gridSize + 1.8, gy: 1.4, scale: 1.05, flower: '#FACC15' },
+    { gx: gridSize + 2.0, gy: gridSize - 2.0, scale: 0.95, flower: '#FB7185' },
     { gx: -4.8, gy: 4.0, scale: 1.1, flower: '#FDE047' },
-    { gx: gridSize + 4.2, gy: 4.2, scale: 1.1, flower: '#F472B6' },
+    { gx: gridSize + 4.4, gy: 4.2, scale: 1.1, flower: '#F472B6' },
   ];
 
   for (const t of trees) {
@@ -148,20 +144,17 @@ function drawParkTreeAndBush(
   ctx.ellipse(0, 5, 26, 12, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Thân cây gỗ ấm
   ctx.fillStyle = '#8C532B';
   ctx.beginPath();
   ctx.roundRect(-5, -24, 10, 26, 4);
   ctx.fill();
   strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
 
-  // Tán lá tròn 3 lớp vẽ tay
-  const puffs = [
+  for (const pf of [
     { x: -13, y: -28, r: 14, col: '#65A30D' },
     { x: 13, y: -27, r: 13.5, col: '#65A30D' },
     { x: 0, y: -39, r: 17.5, col: '#84CC16' },
-  ];
-  for (const pf of puffs) {
+  ]) {
     ctx.fillStyle = pf.col;
     ctx.beginPath();
     ctx.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
@@ -170,7 +163,6 @@ function drawParkTreeAndBush(
     drawGlossHighlight(ctx, pf.x - 4, pf.y - 5, pf.r * 0.34, pf.r * 0.18, -0.4, 0.42);
   }
 
-  // Bụi hoa nhỏ dưới gốc
   for (const [bx, by] of [
     [-16, 1],
     [15, 2],
@@ -186,33 +178,35 @@ function drawParkTreeAndBush(
   ctx.restore();
 }
 
-function drawFoundationSlab(ctx: CanvasRenderingContext2D, gridSize: GridSize): void {
-  const left = gridToWorld(0, gridSize);
+function drawFoundationSlabWithDoorGap(
+  ctx: CanvasRenderingContext2D,
+  gridSize: GridSize,
+  doorGx: number
+): void {
+  const depth = 9;
+  ctx.save();
+
+  // Tách phần móng cạnh trái thành 2 đoạn quanh cửa chính để không có nét cắt ngang thảm đỏ
+  for (const [g1, g2] of [
+    [0, Math.max(0, doorGx - 0.04)],
+    [Math.min(gridSize, doorGx + 1.04), gridSize],
+  ]) {
+    if (g2 <= g1) continue;
+    const p1 = gridToWorld(g1, gridSize);
+    const p2 = gridToWorld(g2, gridSize);
+    ctx.fillStyle = '#B07A4F';
+    ctx.beginPath();
+    ctx.moveTo(p1.wx, p1.wy);
+    ctx.lineTo(p2.wx, p2.wy);
+    ctx.lineTo(p2.wx, p2.wy + depth);
+    ctx.lineTo(p1.wx, p1.wy + depth);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+  }
+
   const bottom = gridToWorld(gridSize, gridSize);
   const right = gridToWorld(gridSize, 0);
-  const depth = 13;
-
-  ctx.save();
-  ctx.fillStyle = 'rgba(58, 85, 32, 0.28)';
-  ctx.beginPath();
-  ctx.moveTo(left.wx - 8, left.wy + depth + 5);
-  ctx.lineTo(bottom.wx, bottom.wy + depth + 10);
-  ctx.lineTo(right.wx + 8, right.wy + depth + 5);
-  ctx.lineTo(right.wx, right.wy);
-  ctx.lineTo(left.wx, left.wy);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = '#B07A4F';
-  ctx.beginPath();
-  ctx.moveTo(left.wx, left.wy);
-  ctx.lineTo(bottom.wx, bottom.wy);
-  ctx.lineTo(bottom.wx, bottom.wy + depth);
-  ctx.lineTo(left.wx, left.wy + depth);
-  ctx.closePath();
-  ctx.fill();
-  strokeHandDrawn(ctx, 2, ART_PALETTE.outlineDark);
-
   ctx.fillStyle = '#8F5F38';
   ctx.beginPath();
   ctx.moveTo(bottom.wx, bottom.wy);
@@ -221,6 +215,6 @@ function drawFoundationSlab(ctx: CanvasRenderingContext2D, gridSize: GridSize): 
   ctx.lineTo(bottom.wx, bottom.wy + depth);
   ctx.closePath();
   ctx.fill();
-  strokeHandDrawn(ctx, 2, ART_PALETTE.outlineDark);
+  strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
   ctx.restore();
 }

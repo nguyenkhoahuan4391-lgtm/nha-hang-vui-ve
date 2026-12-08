@@ -74,7 +74,7 @@ export function renderPlacedFurniture(
   }
 
   const drawOrigin = gridToWorld(placed.gx + offGx, placed.gy + offGy);
-  const spriteKey = `furn_v2:${catalog.id}:rot${rot}`;
+  const spriteKey = `furn_v201:${catalog.id}:rot${rot}`;
   const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
     drawFurnitureSprite(sCtx, catalog, rot);
   });
@@ -82,8 +82,8 @@ export function renderPlacedFurniture(
   ctx.drawImage(sprite, drawOrigin.wx - FURN_ANCHOR_X, drawOrigin.wy - FURN_ANCHOR_Y);
 
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
-    drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 4, timeSec);
-    drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 22, timeSec);
+    drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 1, timeSec);
+    drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 16, timeSec);
   } else if (catalog.visualVariant === 'lantern_stand') {
     drawLanternGlow(ctx, drawOrigin.wx, drawOrigin.wy - 46, timeSec);
   }
@@ -106,7 +106,7 @@ export function renderBuildGhost(
   drawFootprintOutline(ctx, gx, gy, spanX, spanY, stroke, fill);
 
   const topOrigin = gridToWorld(gx, gy);
-  const spriteKey = `furn_v2:${catalog.id}:rot${rotation}`;
+  const spriteKey = `furn_v201:${catalog.id}:rot${rotation}`;
   const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
     drawFurnitureSprite(sCtx, catalog, rotation);
   });

@@ -4,7 +4,7 @@ import { AI_NEIGHBORS } from '../data/neighbors';
 import { gameActions, useGameStore } from '../store/useGameStore';
 
 // ============================================================================
-// THANH HÀNG XÓM AI ZING ME (MẶC ĐỊNH THU GỌN TRÊN MOBILE LANDSCAPE 844x390)
+// THANH HÀNG XÓM AI ZING ME V2.0.1 (ĐỒNG BỘ SAFE AREA & 4 CHUẨN MÀN HÌNH)
 // ============================================================================
 
 export const NeighborBar: React.FC = () => {
@@ -12,7 +12,6 @@ export const NeighborBar: React.FC = () => {
   const neighborStates = useGameStore((s) => s.neighborStates);
   const buildMode = useGameStore((s) => s.buildMode);
 
-  // Mặc định thu gọn gọn gàng ở góc dưới-trái để không che sàn quán hay đè ActionDock
   const [expanded, setExpanded] = useState(false);
 
   if (buildMode) return null;
@@ -20,18 +19,14 @@ export const NeighborBar: React.FC = () => {
   return (
     <aside
       aria-label="Thanh hàng xóm AI Zing Me"
-      style={{
-        bottom: 'max(0.5rem, env(safe-area-inset-bottom))',
-        left: 'max(0.5rem, env(safe-area-inset-left))',
-      }}
-      className="fixed z-20 pointer-events-none max-w-[calc(100vw-80px)]"
+      className="fixed safe-bottom-left z-20 pointer-events-none max-w-[calc(100vw-24px)]"
     >
       {!expanded ? (
         <div className="pointer-events-auto flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setExpanded(true)}
-            className="min-h-11 px-3 rounded-2xl bg-[#FFF8EC]/96 hover:bg-[#FEF3C7] border-2 border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] flex items-center gap-1.5 text-xs font-extrabold text-[#4A2E1B] cursor-pointer"
+            className="min-h-10 md:min-h-11 [@media(max-height:460px)]:min-h-9.5 px-3 rounded-2xl bg-[#FFF8EC]/96 hover:bg-[#FEF3C7] border-2 border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] flex items-center gap-1.5 text-xs font-extrabold text-[#4A2E1B] cursor-pointer"
           >
             <Users className="w-4 h-4 text-[#EA580C]" />
             <span>Bạn bè ({AI_NEIGHBORS.length})</span>
@@ -41,14 +36,19 @@ export const NeighborBar: React.FC = () => {
             <button
               type="button"
               onClick={() => gameActions.visitNeighbor(null)}
-              className="min-h-11 px-3 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white border-2 border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] flex items-center gap-1 text-xs font-extrabold cursor-pointer"
+              className="min-h-10 md:min-h-11 [@media(max-height:460px)]:min-h-9.5 px-3 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white border-2 border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] flex items-center gap-1 text-xs font-extrabold cursor-pointer"
             >
               <Home className="w-4 h-4" /> Về quán
             </button>
           )}
         </div>
       ) : (
-        <div className="pointer-events-auto mb-14 bg-[#FFF8EC]/98 border-2 border-[#4A2E1B] rounded-2xl p-2 shadow-[0_4px_0_#4A2E1B] w-[min(560px,calc(100vw-24px))]">
+        <div
+          style={{
+            width: 'min(560px, calc(100vw - var(--safe-left) - var(--safe-right)))',
+          }}
+          className="pointer-events-auto mb-13 md:mb-14 bg-[#FFF8EC]/98 border-2 border-[#4A2E1B] rounded-2xl p-2 shadow-[0_4px_0_#4A2E1B]"
+        >
           <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
             <span className="text-xs font-extrabold text-[#4A2E1B] flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5 text-[#EA580C]" />
@@ -59,7 +59,7 @@ export const NeighborBar: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => gameActions.visitNeighbor(null)}
-                  className="min-h-7 px-2.5 rounded-lg bg-[#16A34A] text-white text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+                  className="min-h-8 px-2.5 rounded-lg bg-[#16A34A] text-white text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
                 >
                   <Home className="w-3 h-3" /> Về quán mình
                 </button>
@@ -68,7 +68,7 @@ export const NeighborBar: React.FC = () => {
                 type="button"
                 onClick={() => setExpanded(false)}
                 aria-label="Thu gọn thanh bạn bè"
-                className="min-w-7 min-h-7 rounded-lg bg-[#FDECC8] hover:bg-[#FCD34D]/60 border border-[#5C3A21]/40 flex items-center justify-center text-[#4A2E1B] cursor-pointer"
+                className="min-w-8 min-h-8 rounded-lg bg-[#FDECC8] hover:bg-[#FCD34D]/60 border border-[#5C3A21]/40 flex items-center justify-center text-[#4A2E1B] cursor-pointer"
               >
                 <ChevronDown className="w-4 h-4" />
               </button>

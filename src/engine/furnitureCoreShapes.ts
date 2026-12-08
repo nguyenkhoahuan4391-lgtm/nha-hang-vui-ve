@@ -58,66 +58,72 @@ export function drawStoveBody(
   item: FurnitureCatalogItem,
   rot: Direction
 ): void {
-  // Thân lò bếp chắc chắn có cửa lò lửa hồng và núm vặn đồng
+  // Thân lò bếp chắc chắn (mặt đỉnh rộng rx=29, ry=14.5, cao 24 -> tâm đúng tại (cx, cy - 24))
+  const stoveH = 24;
   drawIsoBox(
     ctx,
     cx,
     cy,
-    28,
-    14,
-    25,
+    29,
+    14.5,
+    stoveH,
     '#F5ECE0',
     item.primaryColor,
     item.secondaryColor
   );
 
   const frontX = rot === 0 || rot === 3 ? cx + 13 : cx - 13;
-  const frontY = cy - 8;
+  const frontY = cy - 7.5;
   ctx.fillStyle = '#3B1806';
   ctx.beginPath();
-  ctx.roundRect(frontX - 7, frontY - 4, 14, 9, 3);
+  ctx.roundRect(frontX - 7, frontY - 4, 14, 8.5, 3);
   ctx.fill();
   strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineDark);
 
-  // Ánh than hồng ấm trong cửa lò + 2 núm vặn lửa
   ctx.fillStyle = '#FB923C';
   ctx.beginPath();
-  ctx.ellipse(frontX, frontY + 1.5, 5, 2.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(frontX, frontY + 1.2, 5, 2.3, 0, 0, Math.PI * 2);
   ctx.fill();
   for (const kx of [-5, 5]) {
     ctx.fillStyle = '#FACC15';
     ctx.beginPath();
-    ctx.arc(frontX + kx, frontY - 8, 2, 0, Math.PI * 2);
+    ctx.arc(frontX + kx, frontY - 7.5, 1.9, 0, Math.PI * 2);
     ctx.fill();
     strokeHandDrawn(ctx, 1, ART_PALETTE.outlineDark);
   }
 
-  // Mặt bếp gang đen sẫm + Kiềng bếp 4 chân + Vòng lửa cam
-  const topY = cy - 25;
+  // Tâm chính xác 100% của mặt đỉnh hình thoi bếp: (cx, topY)
+  const topY = cy - stoveH;
+
+  // Khay họng bếp hình thoi đồng tâm song song 4 cạnh mặt bếp (không bao giờ tràn mép!)
   ctx.fillStyle = '#3B2618';
   ctx.beginPath();
-  ctx.ellipse(cx, topY, 17.5, 9, 0, 0, Math.PI * 2);
+  ctx.moveTo(cx, topY - 9.2);
+  ctx.lineTo(cx + 18.4, topY);
+  ctx.lineTo(cx, topY + 9.2);
+  ctx.lineTo(cx - 18.4, topY);
+  ctx.closePath();
   ctx.fill();
-  strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+  strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
 
-  // Vòng họng lửa cam rực dưới kiềng
+  // Vòng họng lửa cam nằm chính giữa tâm mặt bếp
   ctx.fillStyle = '#F97316';
   ctx.beginPath();
-  ctx.ellipse(cx, topY - 0.5, 11.5, 5.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, topY, 9.8, 4.9, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#FEF08A';
   ctx.beginPath();
-  ctx.ellipse(cx, topY - 0.5, 7.5, 3.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, topY, 6.2, 3.1, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 4 chân kiềng gang đỡ chảo
+  // 4 chân kiềng gang đối xứng tâm
   ctx.strokeStyle = '#57534E';
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2;
   for (const [gx1, gy1, gx2, gy2] of [
-    [-14, -1, -7, -2.5],
-    [14, -1, 7, -2.5],
-    [-2, -7.5, -1, -3.5],
-    [2, 6.5, 1, 2.5],
+    [-12.5, 0, -6.5, 0],
+    [12.5, 0, 6.5, 0],
+    [0, -6.2, 0, -3.2],
+    [0, 6.2, 0, 3.2],
   ]) {
     ctx.beginPath();
     ctx.moveTo(cx + gx1, topY + gy1);
@@ -125,27 +131,27 @@ export function drawStoveBody(
     ctx.stroke();
   }
 
-  // Chảo gang / nồi mở miệng đặt trên kiềng kèm cán gỗ rõ nét
+  // Chảo/nồi đặt chuẩn tâm (cx, topY - 1.5) kèm cán gỗ gọn bên trong biên bếp
   const handleDir = rot === 1 || rot === 2 ? -1 : 1;
   ctx.strokeStyle = '#78350F';
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3.6;
   ctx.beginPath();
-  ctx.moveTo(cx + handleDir * 10, topY - 5);
-  ctx.lineTo(cx + handleDir * 22, topY - 10);
+  ctx.moveTo(cx + handleDir * 9, topY - 2);
+  ctx.lineTo(cx + handleDir * 18.5, topY - 6.5);
   ctx.stroke();
-  strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
+  strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
 
   ctx.fillStyle = item.visualVariant === 'royal_stove' ? '#B45309' : '#44403C';
   ctx.beginPath();
-  ctx.ellipse(cx, topY - 4.5, 13.5, 7.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, topY - 1.4, 11.2, 5.6, 0, 0, Math.PI * 2);
   ctx.fill();
-  strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
+  strokeHandDrawn(ctx, 1.7, ART_PALETTE.outlineDark);
 
   ctx.fillStyle = '#292524';
   ctx.beginPath();
-  ctx.ellipse(cx, topY - 5.5, 10.8, 5.4, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, topY - 2.1, 9.0, 4.4, 0, 0, Math.PI * 2);
   ctx.fill();
-  drawGlossHighlight(ctx, cx - 4.5, topY - 7, 3.8, 1.3, -0.3, 0.45);
+  drawGlossHighlight(ctx, cx - 3.6, topY - 3.2, 3.2, 1.1, -0.3, 0.45);
 }
 
 export function drawCounterBody(

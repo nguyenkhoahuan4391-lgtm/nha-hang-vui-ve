@@ -1,0 +1,19 @@
+{
+  "name": "Nhà Hàng Vui Vẻ HD",
+  "short_name": "Nhà Hàng VV",
+  "description": "Game quản lý nhà hàng Isometric 2.5D vẽ tay chuẩn Zing Me 2009 HD (200 món ăn, 10 mốc mặt bằng, 10 hàng xóm AI)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#FFF8EE",
+  "theme_color": "#5C3A21",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

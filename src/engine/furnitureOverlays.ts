@@ -64,7 +64,7 @@ function renderStoveOverlay(
   if (!recipe) return;
 
   const isSpoiled = st.status === 'spoiled';
-  drawDishOnWorldSurface(ctx, recipe, wx, wy - 15, 32, isSpoiled);
+  drawDishOnWorldSurface(ctx, recipe, wx, wy - 7, 27, isSpoiled);
 
   ctx.save();
   if (st.status === 'cooking' && st.startedAt && st.finishAt) {

@@ -10,7 +10,7 @@ import type { AchievementCategory } from '../../types/game';
 import { LandscapeModal } from './LandscapeModal';
 
 // ============================================================================
-// BẢNG 60 THÀNH TỰU DÀI HẠN (2 CỘT NGANG): THANH TIẾN ĐỘ & NHẬN TẤT CẢ
+// BẢNG 60 THÀNH TỰU V2.0.1: SẮP XẾP TỪ TRÊN XUỐNG (NHẬN NGAY -> TIẾN ĐỘ -> ĐÃ NHẬN)
 // ============================================================================
 
 export const AchievementsModal: React.FC = () => {
@@ -31,15 +31,34 @@ export const AchievementsModal: React.FC = () => {
     [level, gridSize, popularity, luxuryScore, staff, recipeMastery, stats]
   );
 
+  const visibleList = useMemo(() => {
+    const raw = ACHIEVEMENTS.filter((a) => category === 'all' || a.category === category);
+    return [...raw].sort((a, b) => {
+      const claimA = claimed.includes(a.id);
+      const claimB = claimed.includes(b.id);
+      const valA = getAchievementMetricValue(a.metric, metricCtx);
+      const valB = getAchievementMetricValue(b.metric, metricCtx);
+      const readyA = !claimA && valA >= a.target;
+      const readyB = !claimB && valB >= b.target;
+
+      // Nhóm 1 (Trên cùng): Đã đạt chờ nhận thưởng -> Nhóm 2: Đang cày theo % giảm dần -> Nhóm 3: Đã nhận
+      const rankA = readyA ? 0 : !claimA ? 1 : 2;
+      const rankB = readyB ? 0 : !claimB ? 1 : 2;
+      if (rankA !== rankB) return rankA - rankB;
+
+      const pctA = Math.min(1, valA / a.target);
+      const pctB = Math.min(1, valB / b.target);
+      if (rankA === 1 && Math.abs(pctB - pctA) > 0.01) return pctB - pctA;
+      if (a.rewardCoins !== b.rewardCoins) return a.rewardCoins - b.rewardCoins;
+      return a.target - b.target;
+    });
+  }, [category, claimed, metricCtx]);
+
   if (activeModal !== 'achievements') return null;
 
   const readyCount = ACHIEVEMENTS.filter(
     (a) => !claimed.includes(a.id) && getAchievementMetricValue(a.metric, metricCtx) >= a.target
   ).length;
-
-  const visibleList = ACHIEVEMENTS.filter(
-    (a) => category === 'all' || a.category === category
-  );
 
   const sidebar = (
     <>

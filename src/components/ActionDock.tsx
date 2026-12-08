@@ -11,12 +11,12 @@ import {
   Store,
   Users,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ACHIEVEMENTS, getAchievementMetricValue } from '../data/achievements';
 import { computeLuxuryScore, gameActions, useGameStore } from '../store/useGameStore';
 
 // ============================================================================
-// THANH DOCK ĐẦY ĐỦ 9 CHỨC NĂNG ZING ME HD (CÓ CHẤM ĐỎ THÔNG BÁO & NÚT THU GỌN)
+// THANH DOCK 9 CHỨC NĂNG V2.0.1 (TỰ ẨN NÚT > TRÊN DESKTOP KHI ĐỦ CHIỀU NGANG)
 // ============================================================================
 
 export const ActionDock: React.FC = () => {
@@ -37,11 +37,30 @@ export const ActionDock: React.FC = () => {
   const luxuryScore = useGameStore(computeLuxuryScore);
 
   const [collapsed, setCollapsed] = useState(false);
+  const [needsCollapseBtn, setNeedsCollapseBtn] = useState(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
+
   const showDock = !collapsed || tutorialStep !== 'done';
 
-  const unreadJournal = journal.some((j) => j.unread);
+  useEffect(() => {
+    const checkOverflow = () => {
+      const el = listRef.current;
+      const isCompactScreen = window.innerWidth < 1180 || window.innerHeight < 520;
+      const hasHorizontalOverflow = el ? el.scrollWidth > el.clientWidth + 4 : false;
+      setNeedsCollapseBtn(collapsed || isCompactScreen || hasHorizontalOverflow);
+    };
 
-  // Kiểm tra có Đơn Tiệc VIP nào đang có sẵn đĩa trên Quầy để giao ngay không
+    checkOverflow();
+    window.addEventListener('resize', checkOverflow);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(checkOverflow) : null;
+    if (ro && listRef.current) ro.observe(listRef.current);
+    return () => {
+      window.removeEventListener('resize', checkOverflow);
+      ro?.disconnect();
+    };
+  }, [collapsed, visitingNeighborId]);
+
+  const unreadJournal = journal.some((j) => j.unread);
   const stockedIds = new Set(
     furniture
       .filter((f) => f.counterState?.recipeId && f.counterState.servingsRemaining > 0)
@@ -61,10 +80,18 @@ export const ActionDock: React.FC = () => {
   return (
     <nav
       aria-label="Thanh chức năng nhà hàng"
-      className="fixed safe-bottom-right z-20 flex items-center gap-2 pointer-events-none"
+      className="fixed safe-bottom-right z-20 flex items-center gap-1.5 pointer-events-none"
     >
       {showDock && (
-        <div className="pointer-events-auto bg-[#FFF8EC]/96 border-2 border-[#4A2E1B] rounded-2xl p-1.5 shadow-[0_4px_0_#4A2E1B] flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-[calc(100vw-195px)]">
+        <div
+          ref={listRef}
+          style={{
+            maxWidth: needsCollapseBtn
+              ? 'calc(100vw - var(--safe-left) - var(--safe-right) - 184px)'
+              : 'calc(100vw - var(--safe-left) - var(--safe-right) - 140px)',
+          }}
+          className="pointer-events-auto bg-[#FFF8EC]/96 border-2 border-[#4A2E1B] rounded-2xl p-1.5 shadow-[0_4px_0_#4A2E1B] flex items-center gap-1.5 overflow-x-auto"
+        >
           <DockButton
             icon={<BookOpen className="w-4 h-4" />}
             label="Thực đơn"
@@ -132,18 +159,21 @@ export const ActionDock: React.FC = () => {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => setCollapsed((c) => !c)}
-        aria-label={collapsed ? 'Mở thanh chức năng' : 'Thu gọn thanh chức năng'}
-        title={collapsed ? 'Mở menu chức năng' : 'Thu gọn menu'}
-        className="pointer-events-auto relative min-w-11 min-h-11 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white border-2 border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] flex items-center justify-center cursor-pointer shrink-0"
-      >
-        {collapsed ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
-        {collapsed && (unreadJournal || vipReady || achReady) && (
-          <span className="w-3 h-3 rounded-full bg-[#E11D48] border-2 border-white absolute -top-1 -right-1" />
-        )}
-      </button>
+      {needsCollapseBtn && (
+        <button
+          type="button"
+          data-testid="dock-collapse-toggle"
+          onClick={() => setCollapsed((c) => !c)}
+          aria-label={collapsed ? 'Mở thanh chức năng' : 'Thu gọn thanh chức năng'}
+          title={collapsed ? 'Mở menu chức năng' : 'Thu gọn menu'}
+          className="pointer-events-auto relative min-w-10 min-h-10 md:min-w-11 md:min-h-11 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white border-2 border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] flex items-center justify-center cursor-pointer shrink-0"
+        >
+          {collapsed ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+          {collapsed && (unreadJournal || vipReady || achReady) && (
+            <span className="w-3 h-3 rounded-full bg-[#E11D48] border-2 border-white absolute -top-1 -right-1" />
+          )}
+        </button>
+      )}
     </nav>
   );
 };
@@ -157,12 +187,19 @@ interface DockButtonProps {
   onClick: () => void;
 }
 
-const DockButton: React.FC<DockButtonProps> = ({ icon, label, active, notify, dataTutorial, onClick }) => (
+const DockButton: React.FC<DockButtonProps> = ({
+  icon,
+  label,
+  active,
+  notify,
+  dataTutorial,
+  onClick,
+}) => (
   <button
     type="button"
     data-tutorial={dataTutorial}
     onClick={onClick}
-    className={`relative min-h-10 px-2.5 py-1.5 rounded-xl border-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-transform active:scale-95 cursor-pointer shrink-0 ${
+    className={`relative min-h-10 md:min-h-11 [@media(max-height:460px)]:min-h-9.5 px-2.5 py-1.5 rounded-xl border-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-transform active:scale-95 cursor-pointer shrink-0 ${
       active
         ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
         : 'bg-[#FDECC8] hover:bg-[#FCD34D]/60 text-[#4A2E1B] border-[#5C3A21]/60'
