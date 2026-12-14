@@ -117,8 +117,17 @@ export const InventoryModal: React.FC = () => {
                 </div>
                 <p className="text-xs text-[#5C3A21] mt-1">{c.description}</p>
               </div>
-              <div className="text-[11px] font-bold text-[#B45309]">
-                Cách dùng: Chạm trực tiếp vào Bếp đang nấu hoặc mở bảng Nhân viên.
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#5C3A21]/15">
+                <span className="text-[11px] font-bold text-[#B45309]">{c.effectLabel}</span>
+                {c.id === 'rush_ticket' && (consumables.rush_ticket ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => gameActions.activateRushTicket()}
+                    className="min-h-8 px-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white border border-[#4A2E1B] text-xs font-extrabold cursor-pointer"
+                  >
+                    Kích hoạt ngay
+                  </button>
+                )}
               </div>
             </div>
           ))}

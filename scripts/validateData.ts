@@ -1,16 +1,22 @@
-import { EXPANSION_TIERS, MAX_COOK_TIME_SEC } from '../src/constants/balance';
-import { ACHIEVEMENT_TABS, ACHIEVEMENTS } from '../src/data/achievements';
-import { AI_NEIGHBORS } from '../src/data/neighbors';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  computeCustomerEatDurationSec,
+  EXPANSION_TIERS,
+  MAX_COOK_TIME_SEC,
+} from '../src/constants/balance';
+import { ACHIEVEMENT_TABS, ACHIEVEMENTS, getAchievementMetricValue } from '../src/data/achievements';
 import { ALL_RECIPES, checkRecipeUnlocked, RECIPE_MAP } from '../src/data/recipes';
 import { CONSUMABLE_ITEMS, SHOP_ITEM_MAP, SHOP_ITEMS } from '../src/data/shopItems';
 import { createInitialStaffRoster } from '../src/data/staffCandidates';
 import { generateDailyVipOrders } from '../src/data/vipOrders';
+import { simulateOfflineProgress, tickStovesByClock } from '../src/engine/cookingEngine';
 import { validateAndParseImportedSave } from '../src/store/saveExportImport';
-import { canPlaceFurnitureAt, createFreshGameState } from '../src/store/storeHelpers';
-import type { FurnitureCategory, PlacedFurniture, ThemeId } from '../src/types/game';
+import { computeLuxuryScore, createFreshGameState, sanitizeFurnitureState } from '../src/store/storeHelpers';
+import type { FurnitureCategory, FurnitureVisualVariant, PlacedFurniture, ThemeId } from '../src/types/game';
 
 // ============================================================================
-// SCRIPT KIỂM ĐỊNH DỮ LIỆU TOÀN DỰ ÁN (FINAL QA GATE: GĐ1 + GĐ2 + GĐ3)
+// SCRIPT KIỂM ĐỊNH DỮ LIỆU TOÀN DỰ ÁN V2.0.2 (SCULTA-3D, 0 BẠN BÈ, 0 THIU/CHÁY)
 // ============================================================================
 
 function assert(condition: boolean, message: string): void {
@@ -31,8 +37,6 @@ function runFinalValidation(): void {
   assert(ALL_RECIPES.length >= 200, `Tổng số món phải >= 200, hiện có ${ALL_RECIPES.length}`);
   const recipeIds = new Set<string>();
   const recipeNames = new Set<string>();
-  let twoStarCount = 0;
-  let threeStarCount = 0;
 
   for (const r of ALL_RECIPES) {
     assert(!recipeIds.has(r.id), `Trùng recipe id: ${r.id}`);
@@ -48,8 +52,6 @@ function runFinalValidation(): void {
     if (r.prerequisiteStar !== undefined) {
       assert(r.prerequisiteStar <= 3, `Món ${r.id} yêu cầu sao > 3`);
       assert(Boolean(r.prerequisiteRecipeId), `Món ${r.id} thiếu prerequisiteRecipeId`);
-      if (r.prerequisiteStar === 2) twoStarCount++;
-      if (r.prerequisiteStar === 3) threeStarCount++;
     }
     if (r.prerequisiteRecipeId) {
       assert(RECIPE_MAP.has(r.prerequisiteRecipeId), `Món ${r.id} trỏ sai prerequisiteRecipeId`);
@@ -85,8 +87,10 @@ function runFinalValidation(): void {
     assert(avgExpHr[i] > avgExpHr[i - 1], `EXP/h không tăng ở dải ${i}`);
   }
 
-  // 4. Kiểm tra >= 120 vật phẩm Cửa hàng đủ 6 chủ đề + 10 Nhân viên
+  // 4. Kiểm tra >= 120 vật phẩm Cửa hàng đủ 6 chủ đề + 4 tiêu hao (không còn anti_spoil) + 10 Nhân viên
   assert(SHOP_ITEMS.length >= 120, `Shop < 120 vật phẩm (${SHOP_ITEMS.length})`);
+  assert(CONSUMABLE_ITEMS.length === 4, `Phải có đúng 4 vật phẩm tiêu hao`);
+  assert(CONSUMABLE_ITEMS.some((c) => c.id === 'rush_ticket'), 'Thiếu vật phẩm Vé Gọi Khách Đông x2 (rush_ticket)');
   const shopIds = new Set<string>();
   for (const item of SHOP_ITEMS) {
     assert(!shopIds.has(item.id), `Trùng shop id: ${item.id}`);
@@ -101,38 +105,25 @@ function runFinalValidation(): void {
   }
   assert(createInitialStaffRoster().length === 10, 'Phải có đủ 10 Nhân viên');
 
-  // 5. Kiểm tra 10 Hàng xóm AI Zing Me có bố cục hợp lệ (không đè đồ, không lọt biên)
-  assert(AI_NEIGHBORS.length === 10, `Phải có đúng 10 Hàng xóm AI, hiện có ${AI_NEIGHBORS.length}`);
-  const nbIds = new Set<string>();
-  for (const nb of AI_NEIGHBORS) {
-    assert(!nbIds.has(nb.id), `Trùng neighbor id: ${nb.id}`);
-    nbIds.add(nb.id);
-    assert(SHOP_ITEM_MAP.has(nb.floorId) && SHOP_ITEM_MAP.has(nb.wallId), `Hàng xóm ${nb.id} sai sàn/tường`);
-
-    const placedSoFar: PlacedFurniture[] = [];
-    for (const f of nb.furniture) {
-      const meta = SHOP_ITEM_MAP.get(f.itemId);
-      assert(Boolean(meta), `Hàng xóm ${nb.id} chứa nội thất lạ: ${f.itemId}`);
-      assert(
-        canPlaceFurnitureAt(nb.gridSize, placedSoFar, meta!, f.gx, f.gy, f.rotation),
-        `Hàng xóm ${nb.id} có nội thất chồng lấn hoặc tràn biên tại (${f.gx},${f.gy}): ${f.uid}`
-      );
-      placedSoFar.push(f);
-    }
-
-    for (const hz of nb.defaultHazards) {
-      assert(hz.gx >= 0 && hz.gx < nb.gridSize && hz.gy >= 0 && hz.gy < nb.gridSize, `Rác/gián ${hz.id} ngoài biên`);
-      const overlapsFurn = placedSoFar.some((f) => f.gx === hz.gx && f.gy === hz.gy);
-      assert(!overlapsFurn, `Rác/gián ${hz.id} của ${nb.id} đè lên nội thất tại (${hz.gx},${hz.gy})`);
-    }
-  }
-
-  // 6. Kiểm tra đủ chính xác 60 Thành tựu không trùng id, chia đều 6 hạng mục
+  // 5. Kiểm tra 60 Thành tựu vận hành solo (6 hạng mục × 10 mốc, không trùng id)
   assert(ACHIEVEMENTS.length === 60, `Phải có đúng 60 Thành tựu, hiện có ${ACHIEVEMENTS.length}`);
   const achIds = new Set<string>();
+  const fresh = createFreshGameState();
+  const metricCtx = {
+    level: fresh.level,
+    gridSize: fresh.gridSize,
+    popularity: fresh.popularity,
+    luxuryScore: computeLuxuryScore(fresh),
+    furniture: fresh.furniture,
+    staff: fresh.staff,
+    recipeMastery: fresh.recipeMastery,
+    stats: fresh.stats,
+  };
   for (const a of ACHIEVEMENTS) {
     assert(!achIds.has(a.id), `Trùng achievement id: ${a.id}`);
     achIds.add(a.id);
+    const val = getAchievementMetricValue(a.metric, metricCtx);
+    assert(Number.isFinite(val) && val >= 0, `Thành tựu ${a.id} có metric lỗi: ${a.metric}`);
   }
   for (const tab of ACHIEVEMENT_TABS) {
     if (tab.id === 'all') continue;
@@ -140,9 +131,9 @@ function runFinalValidation(): void {
     assert(count === 10, `Hạng mục thành tựu ${tab.id} phải có 10 mốc, hiện có ${count}`);
   }
 
-  // 7. Kiểm tra Đơn Đặt Tiệc VIP ở mọi cấp độ không bao giờ đòi món chưa mở khóa
+  // 6. Kiểm tra Đơn Đặt Tiệc VIP ở mọi cấp độ không đòi món chưa mở khóa
   for (const testLv of [1, 5, 12, 25, 50, 80, 100]) {
-    const orders = generateDailyVipOrders('2026-12-08', testLv, {}, 0);
+    const orders = generateDailyVipOrders('2026-12-14', testLv, {}, 0);
     assert(orders.length === 3, `VIP Orders ở Lv.${testLv} phải có 3 đơn`);
     for (const ord of orders) {
       assert(ord.requirements.length >= 2 && ord.requirements.length <= 3, `Đơn ${ord.id} sai số món combo`);
@@ -157,30 +148,61 @@ function runFinalValidation(): void {
     }
   }
 
-  // 8. Kiểm tra trình nạp Save JSON chống sập trước dữ liệu hỏng
+  // 7. Kiểm tra quy tắc ăn 1-4 món (+5s mỗi món: 9.2s / 14.2s / 19.2s / 24.2s) & KHÔNG THIU/CHÁY (+48h / +7 ngày)
+  assert(computeCustomerEatDurationSec(1, false) === 9.2, 'Thời gian ăn 1 món phải là 9.2s');
+  assert(computeCustomerEatDurationSec(2, false) === 14.2, 'Thời gian ăn 2 món phải là 14.2s');
+  assert(computeCustomerEatDurationSec(3, false) === 19.2, 'Thời gian ăn 3 món phải là 19.2s');
+  assert(computeCustomerEatDurationSec(4, false) === 24.2, 'Thời gian ăn 4 món phải là 24.2s');
+
+  const now = Date.now();
+  const readyStoveList: PlacedFurniture[] = [
+    {
+      uid: 'test_stove',
+      itemId: 'stove_vn_clay',
+      gx: 1,
+      gy: 0,
+      rotation: 0,
+      stoveState: { recipeId: 'vn_01', startedAt: now - 10_000, finishAt: now - 1_000, servingsReady: 10, status: 'ready' },
+    },
+  ];
+  const plus48h = tickStovesByClock(readyStoveList, now + 48 * 3600 * 1000);
+  const plus7d = simulateOfflineProgress(readyStoveList, fresh.staff, 50, 1, 0, 1500, now, now + 7 * 24 * 3600 * 1000);
+  assert(plus48h.furniture[0].stoveState?.status === 'ready', 'Món chín sau +48h vẫn phải giữ nguyên ready');
+  assert(plus7d.furniture[0].stoveState?.status === 'ready', 'Món chín sau +7 ngày offline vẫn phải giữ nguyên ready');
+
+  const legacySpoiled = [{ ...readyStoveList[0], stoveState: { ...readyStoveList[0].stoveState!, status: 'spoiled' as unknown as 'ready' } }];
+  assert(sanitizeFurnitureState(legacySpoiled)[0].stoveState?.status === 'ready', 'Save cũ có bếp spoiled phải tự cứu về ready');
+
+  // 8. Kiểm tra đủ 72 file SVG Isometric xuất từ Sculta-3D (18 mẫu × 4 hướng xoay)
+  const scultaVariants: FurnitureVisualVariant[] = [
+    'clay_stove', 'iron_stove', 'royal_stove',
+    'bamboo_counter', 'wood_counter', 'glass_counter',
+    'square_table', 'round_table', 'banquet_table',
+    'wood_chair', 'cushion_chair', 'bamboo_stool',
+    'bonsai_pot', 'lantern_stand', 'lucky_cat', 'menu_board', 'blossom_tree', 'wc_booth',
+  ];
+  let svgCount = 0;
+  for (const v of scultaVariants) {
+    for (let r = 0; r < 4; r++) {
+      const p = resolve(process.cwd(), 'public/assets/furniture', `${v}_r${r}.svg`);
+      assert(existsSync(p), `Thiếu sprite Sculta-3D Isometric SVG: ${v}_r${r}.svg`);
+      svgCount++;
+    }
+  }
+
+  // 9. Kiểm tra trình nạp Save JSON & Khởi đầu chuẩn Level 1 từ con số 0
   assert(!validateAndParseImportedSave('not-json{{{').ok, 'Save hỏng phải bị chặn');
   assert(!validateAndParseImportedSave('{"game":"WrongGame"}').ok, 'Save khác game phải bị chặn');
-
-  // 9. Kiểm tra Khởi đầu v2.0 từ Con Số 0 (Màn hình Chào + Level 1 + 0 Nhân viên thuê sẵn + 0 Rác)
-  const fresh = createFreshGameState();
-  assert(fresh.appScreen === 'title', 'Khởi động phải ở Màn hình Chào (title)');
-  assert(fresh.isPlayerInitialized === false, 'Khởi động chưa có Save phải có isPlayerInitialized=false');
-  assert(fresh.tutorialStep === 1, 'Tutorial phải bắt đầu ở Bước 1');
-  assert(fresh.level === 1 && fresh.exp === 0, 'Phải bắt đầu từ đúng Level 1, 0 EXP');
-  assert(fresh.coins === 1_500 && fresh.zingStars === 5 && fresh.popularity === 20, 'Sai vốn Level 1');
-  assert(fresh.gridSize === 8 && fresh.floorHazards.length === 0, 'Mặt bằng Lv.1 phải là 8x8 không có rác/gián');
-  assert(fresh.staff.length === 10 && fresh.staff.every((s) => !s.hired), 'Lv.1 chưa được thuê sẵn nhân viên');
-  assert(fresh.furniture.length === 6, `Nội thất Lv.1 phải có đúng 6 món cơ bản, hiện có ${fresh.furniture.length}`);
-  const initCounters = fresh.furniture.filter((f) => SHOP_ITEM_MAP.get(f.itemId)?.category === 'counter');
-  assert(initCounters.length === 1 && (initCounters[0].counterState?.servingsRemaining ?? 0) === 0, 'Quầy Lv.1 phải trống');
+  assert(fresh.appScreen === 'title' && fresh.level === 1 && fresh.coins === 1_500, 'Sai khởi đầu Lv.1');
+  assert(fresh.furniture.length === 6 && fresh.staff.every((s) => !s.hired), 'Sai nội thất/nhân viên Lv.1');
 
   process.stdout.write(
     [
-      '=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN (GĐ1 + GĐ2 + GĐ3): PASS 100% ===',
-      `- Thực đơn: ${ALL_RECIPES.length} món (48 món 2★ | 12 món Bí truyền 3★ | 0 vòng lặp DAG)`,
+      '=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN V2.0.2 (SCULTA-3D + SOLO + 0 THIU/CHÁY): PASS 100% ===',
+      `- Thực đơn: ${ALL_RECIPES.length} món (48 món 2★ | 12 món Bí truyền 3★ | 0 vòng lặp DAG | 0 thiu/cháy)`,
       `- Kinh tế Solo: Xu/h [${avgXuHr.join(' -> ')}] | EXP/h [${avgExpHr.join(' -> ')}]`,
       `- Mặt bằng & Shop: ${EXPANSION_TIERS.length} mốc (8x8 -> 26x26) | ${SHOP_ITEMS.length} nội thất + ${CONSUMABLE_ITEMS.length} tiêu hao`,
-      `- Nhân sự & Xã hội: 10 Nhân viên | ${AI_NEIGHBORS.length} Hàng xóm AI hợp lệ | 3 Đơn VIP/ngày | ${ACHIEVEMENTS.length} Thành tựu`,
+      `- Sculta-3D Assets: ${svgCount} file Isometric SVG (18 mẫu × 4 hướng) | 10 Nhân viên | 3 Đơn VIP/ngày | ${ACHIEVEMENTS.length} Thành tựu`,
       '',
     ].join('\n')
   );

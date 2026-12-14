@@ -1,4 +1,4 @@
-import { ArrowDown, Crown, FastForward, Gift, Save, Sparkles, Users } from 'lucide-react';
+import { ArrowDown, Crown, FastForward, Gift, Hammer, Save, Sparkles } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { CATALOG_MAP } from '../constants/starterData';
 import { gameActions, useGameStore } from '../store/useGameStore';
@@ -11,6 +11,7 @@ export interface CameraBridgeHandle {
   zoomBy: (factor: number) => void;
   resetView: () => void;
   getTileScreenPos: (gx: number, gy: number) => { sx: number; sy: number } | null;
+  getTableDiningInfo?: (tableUid: string) => import('../types/game').TableDiningSnapshot;
 }
 
 interface TutorialOverlayProps {
@@ -132,10 +133,10 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ cameraActionRe
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             <div className="rounded-2xl bg-white border-2 border-[#5C3A21]/30 p-2.5">
               <div className="font-extrabold text-[#EA580C] flex items-center gap-1">
-                <Users className="w-3.5 h-3.5" /> 10 Hàng Xóm AI
+                <Hammer className="w-3.5 h-3.5" /> Nhân Viên & Sắp Xếp Quán
               </div>
               <p className="text-[11px] text-[#5C3A21] mt-0.5">
-                Nút <strong>Bạn bè</strong> góc dưới-trái: sang quét rác, đập gián, ăn chực nhận Xu & EXP mỗi ngày.
+                Thuê <strong>10 Nhân viên</strong> (Đầu bếp / Phục vụ / Lao công) và bấm <strong>Sắp xếp quán</strong> để tự do bài trí 6 chủ đề nội thất.
               </p>
             </div>
 
@@ -273,7 +274,7 @@ function getStepInstruction(
     return 'Chọn "Ghế Tựa Gỗ Mộc" hoặc "Chậu Bonsai Lộc Vừng" (Lv.1) rồi bấm nút "Đặt quán"!';
   }
   if (inDraftPlacement) {
-    return 'Chạm vào một ô gạch trống (khung xanh lá) trên sàn quán rồi bấm "Đặt ✓" để hoàn tất!';
+    return 'Chạm vào một ô gạch trống (khung xanh lá) trên sàn quán rồi bấm "✓ Đặt" ở thanh dưới để hoàn tất!';
   }
   return 'Giờ hãy bấm nút "Cửa hàng" ở thanh dưới để mua & đặt thêm 1 chiếc Ghế gỗ hoặc Chậu cây tăng Độ sang trọng!';
 }

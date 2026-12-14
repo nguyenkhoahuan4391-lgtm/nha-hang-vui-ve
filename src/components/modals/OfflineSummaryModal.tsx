@@ -67,10 +67,7 @@ export const OfflineSummaryModal: React.FC = () => {
             <Flame className="w-4 h-4 text-[#EA580C]" /> Tiến độ bếp nấu
           </div>
           <div className="text-base font-extrabold text-[#15803D] mt-1">
-            {report.dishesFinished} mẻ chín
-            {report.dishesSpoiled > 0 ? (
-              <span className="text-[#DC2626]"> ({report.dishesSpoiled} mẻ cháy)</span>
-            ) : null}
+            {report.dishesFinished} mẻ chín thơm ngon
           </div>
         </div>
 

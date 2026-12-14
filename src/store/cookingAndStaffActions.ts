@@ -19,7 +19,7 @@ import { createStaffAndConsumableActions } from './staffActions';
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
-// ACTIONS CHU TRÌNH BẾP NẤU, NÂNG SAO, FIRST-COOK BONUS & BƯNG RA QUẦY
+// ACTIONS CHU TRÌNH BẾP NẤU V2.0.2 (KHÔNG THIU/CHÁY, FIRST-COOK BONUS & QUẦY)
 // ============================================================================
 
 type StateGetter = () => GameStoreState;
@@ -64,7 +64,11 @@ export function createCookingAndStaffActions(
             (!f.stoveState || f.stoveState.status === 'idle')
         )?.uid ??
         null;
-      setState({ selectedStoveUid: targetUid, activeModal: 'cookbook' });
+      setState({
+        selectedStoveUid: targetUid,
+        inspectedFurnitureUid: null,
+        activeModal: 'cookbook',
+      });
     },
 
     handleStoveTap(stoveUid: string): void {
@@ -74,8 +78,13 @@ export function createCookingAndStaffActions(
       const st = stove.stoveState;
       if (!st || st.status === 'idle') return this.openCookbookForStove(stoveUid);
       if (st.status === 'ready') return this.serveStoveToCounter(stoveUid);
-      if (st.status === 'spoiled') return this.cleanSpoiledStove(stoveUid);
-      setState({ selectedStoveUid: s.selectedStoveUid === stoveUid ? null : stoveUid }, true);
+      setState(
+        {
+          selectedStoveUid: s.selectedStoveUid === stoveUid ? null : stoveUid,
+          inspectedFurnitureUid: null,
+        },
+        true
+      );
     },
 
     startCookingOnStove(recipeId: string, explicitStoveUid?: string | null): void {
@@ -132,10 +141,8 @@ export function createCookingAndStaffActions(
                   recipeId: recipe.id,
                   startedAt: now,
                   finishAt: now + cookMs,
-                  spoilAt: null,
                   servingsReady: servings,
                   status: 'cooking',
-                  antiSpoilProtected: false,
                 },
               }
             : f
@@ -213,7 +220,7 @@ export function createCookingAndStaffActions(
           if (f.uid === stove.uid) {
             return {
               ...f,
-              stoveState: { recipeId: null, startedAt: null, finishAt: null, spoilAt: null, servingsReady: 0, status: 'idle' },
+              stoveState: { recipeId: null, startedAt: null, finishAt: null, servingsReady: 0, status: 'idle' },
             };
           }
           if (f.uid === targetCounter!.uid) {
@@ -244,52 +251,58 @@ export function createCookingAndStaffActions(
       }
     },
 
-    cleanSpoiledStove(stoveUid: string): void {
+    clearCounterDish(counterUid: string): void {
       const s = getState();
+      const counter = s.furniture.find((f) => f.uid === counterUid);
+      const cs = counter?.counterState;
+      if (!counter || !cs || !cs.recipeId || cs.servingsRemaining <= 0) return;
+      const recipeName = RECIPE_MAP.get(cs.recipeId)?.name ?? 'món ăn';
+      const maxCap = CATALOG_MAP.get(counter.itemId)?.counterCapacity ?? cs.maxServings ?? 30;
+      soundEngine.playSfx('sweep_trash');
       setState({
-        selectedStoveUid: null,
+        inspectedFurnitureUid: null,
         furniture: s.furniture.map((f) =>
-          f.uid === stoveUid
+          f.uid === counterUid
             ? {
                 ...f,
-                stoveState: { recipeId: null, startedAt: null, finishAt: null, spoilAt: null, servingsReady: 0, status: 'idle' },
+                counterState: {
+                  recipeId: null,
+                  servingsRemaining: 0,
+                  maxServings: maxCap,
+                  starLevel: 1,
+                  unitPrice: 0,
+                },
               }
             : f
         ),
       });
-      showToast('Đã dọn sạch bếp cháy, sẵn sàng nấu mẻ mới!');
+      showToast(`Đã dọn bỏ ${recipeName} khỏi Quầy thức ăn!`);
     },
 
-    useStoveConsumable(stoveUid: string, kind: 'spice_speed' | 'anti_spoil'): void {
+    useStoveSpice(stoveUid: string): void {
       const s = getState();
-      const count = s.consumables[kind] ?? 0;
+      const count = s.consumables.spice_speed ?? 0;
       if (count <= 0) {
-        showToast('Đã hết vật phẩm này! Bạn có thể mua thêm trong Cửa hàng.');
+        showToast('Đã hết Gia vị tăng tốc! Bạn có thể mua thêm trong Cửa hàng.');
         return;
       }
       const stove = s.furniture.find((f) => f.uid === stoveUid);
       const st = stove?.stoveState;
-      if (!stove || !st || !st.recipeId) return;
+      if (!stove || !st || st.status !== 'cooking' || !st.startedAt || !st.finishAt) return;
 
-      if (kind === 'spice_speed' && st.status === 'cooking' && st.startedAt && st.finishAt) {
-        const cutMs = Math.max(15 * 60 * 1000, Math.round((st.finishAt - st.startedAt) * SPICE_INSTANT_REDUCTION_RATIO));
-        setState({
-          consumables: { ...s.consumables, spice_speed: count - 1 },
-          furniture: s.furniture.map((f) =>
-            f.uid === stoveUid ? { ...f, stoveState: { ...st, finishAt: Math.max(Date.now() + 500, st.finishAt! - cutMs) } } : f
-          ),
-        });
-        showToast('Đã rắc Gia vị tăng tốc! Món ăn sắp chín thơm lừng!');
-      } else if (kind === 'anti_spoil' && (st.status === 'cooking' || st.status === 'ready')) {
-        if (st.antiSpoilProtected) return showToast('Bếp này đã được gắn Thẻ chống thiu rồi!');
-        setState({
-          consumables: { ...s.consumables, anti_spoil: count - 1 },
-          furniture: s.furniture.map((f) =>
-            f.uid === stoveUid ? { ...f, stoveState: { ...st, antiSpoilProtected: true } } : f
-          ),
-        });
-        showToast('Đã gắn Thẻ chống thiu! Món ăn được giữ tươi vĩnh viễn trên bếp.');
-      }
+      const cutMs = Math.max(
+        15 * 60 * 1000,
+        Math.round((st.finishAt - st.startedAt) * SPICE_INSTANT_REDUCTION_RATIO)
+      );
+      setState({
+        consumables: { ...s.consumables, spice_speed: count - 1 },
+        furniture: s.furniture.map((f) =>
+          f.uid === stoveUid
+            ? { ...f, stoveState: { ...st, finishAt: Math.max(Date.now() + 500, st.finishAt! - cutMs) } }
+            : f
+        ),
+      });
+      showToast('Đã rắc Gia vị tăng tốc! Món ăn sắp chín thơm lừng!');
     },
   };
 }

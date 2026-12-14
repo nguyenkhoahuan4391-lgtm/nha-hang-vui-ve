@@ -9,6 +9,7 @@ import {
 } from './furnitureCoreShapes';
 import { drawChairBody, drawDecorBody, drawWcBooth } from './furnitureDecorShapes';
 import { renderFurnitureGameplayOverlay } from './furnitureOverlays';
+import { getScultaFurnitureSprite } from './furnitureScultaRenderer';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 
 // ============================================================================
@@ -74,12 +75,22 @@ export function renderPlacedFurniture(
   }
 
   const drawOrigin = gridToWorld(placed.gx + offGx, placed.gy + offGy);
-  const spriteKey = `furn_v201:${catalog.id}:rot${rot}`;
-  const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
-    drawFurnitureSprite(sCtx, catalog, rot);
-  });
-
-  ctx.drawImage(sprite, drawOrigin.wx - FURN_ANCHOR_X, drawOrigin.wy - FURN_ANCHOR_Y);
+  const scultaSprite = getScultaFurnitureSprite(catalog, rot);
+  if (scultaSprite) {
+    ctx.drawImage(
+      scultaSprite,
+      drawOrigin.wx - FURN_ANCHOR_X,
+      drawOrigin.wy - FURN_ANCHOR_Y,
+      SPRITE_W,
+      SPRITE_H
+    );
+  } else {
+    const spriteKey = `furn_v201:${catalog.id}:rot${rot}`;
+    const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
+      drawFurnitureSprite(sCtx, catalog, rot);
+    });
+    ctx.drawImage(sprite, drawOrigin.wx - FURN_ANCHOR_X, drawOrigin.wy - FURN_ANCHOR_Y);
+  }
 
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
     drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 1, timeSec);
@@ -106,14 +117,25 @@ export function renderBuildGhost(
   drawFootprintOutline(ctx, gx, gy, spanX, spanY, stroke, fill);
 
   const topOrigin = gridToWorld(gx, gy);
-  const spriteKey = `furn_v201:${catalog.id}:rot${rotation}`;
-  const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
-    drawFurnitureSprite(sCtx, catalog, rotation);
-  });
+  const scultaSprite = getScultaFurnitureSprite(catalog, rotation);
 
   ctx.save();
-  ctx.globalAlpha = isValid ? 0.82 : 0.48;
-  ctx.drawImage(sprite, topOrigin.wx - FURN_ANCHOR_X, topOrigin.wy - FURN_ANCHOR_Y);
+  ctx.globalAlpha = isValid ? 0.85 : 0.48;
+  if (scultaSprite) {
+    ctx.drawImage(
+      scultaSprite,
+      topOrigin.wx - FURN_ANCHOR_X,
+      topOrigin.wy - FURN_ANCHOR_Y,
+      SPRITE_W,
+      SPRITE_H
+    );
+  } else {
+    const spriteKey = `furn_v201:${catalog.id}:rot${rotation}`;
+    const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
+      drawFurnitureSprite(sCtx, catalog, rotation);
+    });
+    ctx.drawImage(sprite, topOrigin.wx - FURN_ANCHOR_X, topOrigin.wy - FURN_ANCHOR_Y);
+  }
   ctx.restore();
 
   drawDirectionIndicator(ctx, gx, gy, spanX, spanY, rotation, stroke);

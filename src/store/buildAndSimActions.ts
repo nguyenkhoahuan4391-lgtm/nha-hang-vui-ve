@@ -3,12 +3,12 @@ import { CATALOG_MAP } from '../constants/starterData';
 import { soundEngine } from '../engine/audio';
 import { getRotatedSpan, rotateDirectionCW } from '../engine/isoMath';
 import type { FurnitureCatalogItem, GridSize, PlacedFurniture } from '../types/game';
+import { canPlaceFurnitureAt, computeLuxuryScore, findInitialPlacementTile } from './placementHelpers';
 import { createSimTickActions } from './simTickActions';
-import { canPlaceFurnitureAt, computeLuxuryScore } from './storeHelpers';
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
-// ACTIONS XẾP QUÁN, MUA SẮM, XOAY 4 HƯỚNG, KHO ĐỒ & MỞ RỘNG 10 MỐC
+// ACTIONS SẮP XẾP QUÁN V2.0.2: TỰ ĐỘNG THOÁT SAU KHI ĐẶT XONG, KHÔNG BẬT DRAWER
 // ============================================================================
 
 type StateGetter = () => GameStoreState;
@@ -22,10 +22,9 @@ export function createBuildAndSimActions(
   setState: StateSetter,
   showToast: (msg: string) => void,
   pushFloatingText: (gx: number, gy: number, text: string, color: string) => void,
-  notifyListenersOnly: (next: GameStoreState) => void,
-  onTriggerNeighborEvent?: () => void
+  notifyListenersOnly: (next: GameStoreState) => void
 ) {
-  const simTick = createSimTickActions(getState, setState, pushFloatingText, onTriggerNeighborEvent);
+  const simTick = createSimTickActions(getState, setState, pushFloatingText);
 
   return {
     ...simTick,
@@ -37,6 +36,7 @@ export function createBuildAndSimActions(
         buildMode: next,
         selectedPlacedUid: null,
         selectedStoveUid: null,
+        inspectedFurnitureUid: null,
         draft: { ...s.draft, mode: 'none', itemId: null, placedUid: null, touchAnchored: false },
       });
     },
@@ -47,11 +47,16 @@ export function createBuildAndSimActions(
       if (!meta) return;
       if (s.level < meta.unlockLevel) return showToast(`Mở khóa ở Cấp ${meta.unlockLevel}!`);
       if (meta.category === 'floor' || meta.category === 'wall') return this.applySurface(meta);
+      if (s.coins < meta.priceCoins) {
+        return showToast(`Chưa đủ ${meta.priceCoins.toLocaleString('vi-VN')} Xu!`);
+      }
 
+      const spot = findInitialPlacementTile(s.gridSize, s.furniture, meta, 0);
       setState({
-        buildMode: true,
+        buildMode: false,
         selectedPlacedUid: null,
         selectedStoveUid: null,
+        inspectedFurnitureUid: null,
         activeModal: 'none',
         draft: {
           ...s.draft,
@@ -59,8 +64,8 @@ export function createBuildAndSimActions(
           itemId,
           placedUid: null,
           rotation: 0,
-          hoverGx: Math.floor(s.gridSize * 0.5),
-          hoverGy: Math.floor(s.gridSize * 0.5),
+          hoverGx: spot.gx,
+          hoverGy: spot.gy,
           touchAnchored: false,
         },
       });
@@ -84,10 +89,15 @@ export function createBuildAndSimActions(
 
     startPlaceFromInventory(itemId: string): void {
       const s = getState();
-      if ((s.inventory[itemId] ?? 0) <= 0) return;
+      const meta = CATALOG_MAP.get(itemId);
+      if (!meta || (s.inventory[itemId] ?? 0) <= 0) return;
+
+      const spot = findInitialPlacementTile(s.gridSize, s.furniture, meta, 0);
       setState({
-        buildMode: true,
+        buildMode: false,
         selectedPlacedUid: null,
+        selectedStoveUid: null,
+        inspectedFurnitureUid: null,
         activeModal: 'none',
         draft: {
           ...s.draft,
@@ -95,8 +105,8 @@ export function createBuildAndSimActions(
           itemId,
           placedUid: null,
           rotation: 0,
-          hoverGx: Math.floor(s.gridSize * 0.5),
-          hoverGy: Math.floor(s.gridSize * 0.5),
+          hoverGx: spot.gx,
+          hoverGy: spot.gy,
           touchAnchored: false,
         },
       });
@@ -179,6 +189,14 @@ export function createBuildAndSimActions(
       }
 
       soundEngine.playSfx('place_item');
+      const clearedDraft = {
+        ...draft,
+        mode: 'none' as const,
+        itemId: null,
+        placedUid: null,
+        touchAnchored: false,
+      };
+
       const createFreshPlaced = (): PlacedFurniture => ({
         uid: `furn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         itemId: meta.id,
@@ -187,7 +205,7 @@ export function createBuildAndSimActions(
         rotation: draft.rotation,
         stoveState:
           meta.category === 'stove'
-            ? { recipeId: null, startedAt: null, finishAt: null, spoilAt: null, servingsReady: 0, status: 'idle' }
+            ? { recipeId: null, startedAt: null, finishAt: null, servingsReady: 0, status: 'idle' }
             : undefined,
         counterState:
           meta.category === 'counter'
@@ -206,10 +224,9 @@ export function createBuildAndSimActions(
           furniture: [...s.furniture, createFreshPlaced()],
           layoutVersion: s.layoutVersion + 1,
           tutorialStep: finishTut4 ? 5 : s.tutorialStep,
-          buildMode: finishTut4 ? false : s.buildMode,
-          draft: finishTut4
-            ? { ...draft, mode: 'none', itemId: null, placedUid: null, touchAnchored: false }
-            : { ...draft, touchAnchored: false },
+          buildMode: false,
+          selectedPlacedUid: null,
+          draft: clearedDraft,
         });
         showToast(`Đã đặt ${meta.name} (-${meta.priceCoins} Xu)`);
       } else if (draft.mode === 'place_inventory') {
@@ -221,21 +238,21 @@ export function createBuildAndSimActions(
           furniture: [...s.furniture, createFreshPlaced()],
           layoutVersion: s.layoutVersion + 1,
           tutorialStep: finishTut4 ? 5 : s.tutorialStep,
-          buildMode: finishTut4 ? false : s.buildMode,
-          draft:
-            !finishTut4 && count - 1 > 0
-              ? { ...draft, touchAnchored: false }
-              : { ...draft, mode: 'none', itemId: null, placedUid: null, touchAnchored: false },
+          buildMode: false,
+          selectedPlacedUid: null,
+          draft: clearedDraft,
         });
+        showToast(`Đã đặt ${meta.name} từ Kho đồ ra quán!`);
       } else if (draft.mode === 'move_placed' && draft.placedUid) {
         setState({
           furniture: s.furniture.map((f) =>
             f.uid === draft.placedUid ? { ...f, gx, gy, rotation: draft.rotation } : f
           ),
-          selectedPlacedUid: draft.placedUid,
+          selectedPlacedUid: null,
           layoutVersion: s.layoutVersion + 1,
-          draft: { ...draft, mode: 'none', itemId: null, placedUid: null, touchAnchored: false },
+          draft: clearedDraft,
         });
+        showToast(`Đã dời vị trí ${meta.name}!`);
       }
     },
 
@@ -318,7 +335,10 @@ export function createBuildAndSimActions(
     cancelDraft(): void {
       const s = getState();
       setState(
-        { draft: { ...s.draft, mode: 'none', itemId: null, placedUid: null, touchAnchored: false } },
+        {
+          selectedPlacedUid: null,
+          draft: { ...s.draft, mode: 'none', itemId: null, placedUid: null, touchAnchored: false },
+        },
         true
       );
     },

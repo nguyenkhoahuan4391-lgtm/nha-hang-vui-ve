@@ -1,8 +1,8 @@
 import { CheckCircle2, Coins, Crown, Gift, RefreshCw, Star } from 'lucide-react';
 import React from 'react';
-import { getTodayDayKey } from '../../data/neighbors';
 import { RECIPE_MAP } from '../../data/recipes';
 import { CONSUMABLE_ITEMS } from '../../data/shopItems';
+import { getTodayDayKey } from '../../data/vipOrders';
 import { gameActions, useGameStore } from '../../store/useGameStore';
 import { DishArtwork } from '../DishArtwork';
 import { LandscapeModal } from './LandscapeModal';

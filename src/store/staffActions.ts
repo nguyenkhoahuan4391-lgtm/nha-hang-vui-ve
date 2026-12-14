@@ -1,4 +1,6 @@
+import { RUSH_TICKET_DURATION_MS } from '../constants/balance';
 import { CONSUMABLE_ITEMS } from '../data/shopItems';
+import { soundEngine } from '../engine/audio';
 import type { ChibiAppearance, ConsumableId, StaffRole } from '../types/game';
 import type { GameStoreState } from './useGameStore';
 
@@ -113,6 +115,23 @@ export function createStaffAndConsumableActions(
         ),
       });
       showToast('Nhân viên đã uống Nước tăng lực (+45% Thể lực)!');
+    },
+
+    activateRushTicket(): void {
+      const s = getState();
+      const count = s.consumables.rush_ticket ?? 0;
+      if (count <= 0) {
+        showToast('Chưa có Vé Gọi Khách Đông x2! Bạn có thể mua thêm ở Cửa hàng.');
+        return;
+      }
+      const now = Date.now();
+      const nextUntil = Math.max(now, s.rushBoostUntil) + RUSH_TICKET_DURATION_MS;
+      soundEngine.playSfx('fanfare');
+      setState({
+        consumables: { ...s.consumables, rush_ticket: count - 1 },
+        rushBoostUntil: nextUntil,
+      });
+      showToast('Đã kích hoạt Vé Gọi Khách Đông x2 tốc độ trong 3 phút!');
     },
   };
 }

@@ -1,12 +1,12 @@
-import { formatDurationVi, FRESHNESS_WARNING_RATIO } from '../constants/balance';
+import { formatDurationVi } from '../constants/balance';
 import { RECIPE_MAP } from '../data/recipes';
 import type { FloatingText, FurnitureCatalogItem, PlacedFurniture } from '../types/game';
 import { ART_PALETTE, strokeHandDrawn } from './artPalette';
 import { drawDishOnWorldSurface } from './dishRenderer';
-import { gridToWorld, tileCenterToWorld } from './isoMath';
+import { getRotatedSpan, gridToWorld, HALF_H, HALF_W, tileCenterToWorld } from './isoMath';
 
 // ============================================================================
-// TÍN HIỆU TƯƠNG TÁC TRÊN SÀN QUÁN V2.0: "+ NẤU", CHUÔNG VÀNG, ĐỘ TƯƠI & DỌN ĐĨA
+// TÍN HIỆU TƯƠNG TÁC TRÊN SÀN QUÁN V2.0.2: KHÔNG THIU/CHÁY & VẼ ĐỦ 1-4 MÓN TRÊN BÀN
 // ============================================================================
 
 export function renderFurnitureGameplayOverlay(
@@ -30,7 +30,10 @@ export function renderFurnitureGameplayOverlay(
   }
 
   if (catalog.category === 'table') {
-    renderTableOverlay(ctx, topOrigin.wx, topOrigin.wy, placed, timeSec);
+    const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, placed.rotation);
+    const tableCx = topOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
+    const tableCy = topOrigin.wy + (spanX + spanY - 2) * (HALF_H * 0.5);
+    renderTableOverlay(ctx, tableCx, tableCy, placed, spanX, spanY, timeSec);
   }
 }
 
@@ -45,7 +48,6 @@ function renderStoveOverlay(
 ): void {
   const st = placed.stoveState;
 
-  // Bếp trống: luôn hiện bong bóng "+ Nấu" nhấp nhô mời người chơi chạm vào
   if (!st || st.status === 'idle' || !st.recipeId) {
     const bob = Math.sin(timeSec * 3.8 + placed.gx) * 2;
     drawStatusBubble(
@@ -63,8 +65,7 @@ function renderStoveOverlay(
   const recipe = RECIPE_MAP.get(st.recipeId);
   if (!recipe) return;
 
-  const isSpoiled = st.status === 'spoiled';
-  drawDishOnWorldSurface(ctx, recipe, wx, wy - 7, 27, isSpoiled);
+  drawDishOnWorldSurface(ctx, recipe, wx, wy - 7, 27, false);
 
   ctx.save();
   if (st.status === 'cooking' && st.startedAt && st.finishAt) {
@@ -75,28 +76,10 @@ function renderStoveOverlay(
     drawBar(ctx, wx, wy - 44, 48, ratio, '#16A34A', '#DCFCE7');
     drawStatusBubble(ctx, wx, wy - 55, formatDurationVi(remSec), '#FFF8EC', '#4A2E1B');
   } else if (st.status === 'ready') {
-    // Chuông vàng nhấp nháy + Thanh đếm ngược độ tươi
+    // Món chín chờ vĩnh viễn: hiện chuông vàng nhấp nháy, KHÔNG có thanh tụt độ tươi hay cháy/thiu
     const bounce = Math.sin(timeSec * 6.5) * 2.8;
     const blinkBright = Math.sin(timeSec * 9) > 0;
-    let freshRatio = 1;
-    if (!st.antiSpoilProtected && st.finishAt && st.spoilAt) {
-      const windowMs = Math.max(1000, st.spoilAt - st.finishAt);
-      freshRatio = Math.min(1, Math.max(0, (st.spoilAt - nowMs) / windowMs));
-    }
-    const isWarning = !st.antiSpoilProtected && freshRatio <= FRESHNESS_WARNING_RATIO;
-    const barFill = st.antiSpoilProtected ? '#0EA5E9' : isWarning ? '#F59E0B' : '#22C55E';
-
-    drawBar(ctx, wx, wy - 43, 48, freshRatio, barFill, '#FFFBEB');
-    drawGoldenBellBadge(
-      ctx,
-      wx,
-      wy - 57 + bounce,
-      st.antiSpoilProtected ? 'Bưng! (Khóa tươi)' : isWarning ? 'Sắp nguội!' : 'Chín! Bưng ra',
-      blinkBright
-    );
-  } else if (st.status === 'spoiled') {
-    const bob = Math.sin(timeSec * 4) * 1.8;
-    drawStatusBubble(ctx, wx, wy - 49 + bob, 'Cháy! Chạm dọn', '#FEE2E2', '#991B1B', '#DC2626');
+    drawGoldenBellBadge(ctx, wx, wy - 49 + bounce, 'Chín! Bưng ra', blinkBright);
   }
   ctx.restore();
 }
@@ -118,8 +101,46 @@ function renderCounterOverlay(
   const recipe = RECIPE_MAP.get(cs.recipeId);
   if (!recipe) return;
 
-  drawDishOnWorldSurface(ctx, recipe, wx, wy - 11, 34, false);
-  drawStatusBubble(ctx, wx + 15, wy - 31, `×${cs.servingsRemaining}`, '#FEF3C7', '#9A3412', '#D97706');
+  drawDishOnWorldSurface(ctx, recipe, wx, wy - 11, 32, false);
+  drawStatusBubble(ctx, wx + 16, wy - 32, `×${cs.servingsRemaining}`, '#FEF3C7', '#9A3412', '#D97706');
+}
+
+function getTablePlateLayout(
+  count: number,
+  isBanquet: boolean
+): { offsets: readonly [number, number][]; size: number } {
+  const sx = isBanquet ? 1.35 : 1;
+  if (count <= 1) {
+    return { offsets: [[0, -5]], size: 28 };
+  }
+  if (count === 2) {
+    return {
+      offsets: [
+        [-13 * sx, -7],
+        [13 * sx, -3],
+      ],
+      size: 23,
+    };
+  }
+  if (count === 3) {
+    return {
+      offsets: [
+        [0, -11],
+        [-14 * sx, -2],
+        [14 * sx, -2],
+      ],
+      size: 21,
+    };
+  }
+  return {
+    offsets: [
+      [0, -12],
+      [-15 * sx, -5],
+      [15 * sx, -5],
+      [0, 2],
+    ],
+    size: 19,
+  };
 }
 
 function renderTableOverlay(
@@ -127,23 +148,31 @@ function renderTableOverlay(
   wx: number,
   wy: number,
   placed: PlacedFurniture,
+  spanX: number,
+  spanY: number,
   timeSec: number
 ): void {
-  if (placed.activeDishId) {
-    const recipe = RECIPE_MAP.get(placed.activeDishId);
-    if (recipe) {
-      drawDishOnWorldSurface(ctx, recipe, wx, wy - 5, 29, false);
-      return;
+  const dishes = placed.activeDishes ?? [];
+  if (dishes.length > 0) {
+    const shown = dishes.slice(0, 4);
+    const { offsets, size } = getTablePlateLayout(shown.length, spanX > 1 || spanY > 1);
+    for (let i = 0; i < shown.length; i++) {
+      const rec = RECIPE_MAP.get(shown[i].recipeId);
+      if (!rec) continue;
+      const [ox, oy] = offsets[i];
+      drawDishOnWorldSurface(ctx, rec, wx + ox, wy + oy, size, false);
     }
+    return;
   }
 
   const dirty = placed.dirtyPlates ?? 0;
   if (dirty > 0) {
     ctx.save();
-    for (let i = 0; i < Math.min(3, dirty); i++) {
+    const stackCount = Math.min(4, dirty);
+    for (let i = 0; i < stackCount; i++) {
       ctx.fillStyle = '#E2E8F0';
       ctx.beginPath();
-      ctx.ellipse(wx, wy - 3 - i * 3, 10, 5.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(wx, wy - 3 - i * 2.8, 10, 5.2, 0, 0, Math.PI * 2);
       ctx.fill();
       strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineDark);
     }
@@ -151,7 +180,7 @@ function renderTableOverlay(
     drawStatusBubble(
       ctx,
       wx,
-      wy - 26 + bob,
+      wy - 26 - stackCount * 1.5 + bob,
       `Dọn đĩa ×${dirty}`,
       '#E0F2FE',
       '#0369A1',
@@ -228,7 +257,6 @@ function drawGoldenBellBadge(
   ctx.fill();
   strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
 
-  // Quả chuông vàng vẽ tay bên trái nhãn
   const bx = left + 9;
   ctx.fillStyle = '#EA580C';
   ctx.beginPath();

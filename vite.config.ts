@@ -14,7 +14,6 @@ export default defineConfig({
           gamedata: [
             './src/data/recipes/index.ts',
             './src/data/shopItems.ts',
-            './src/data/neighbors.ts',
             './src/data/achievements.ts',
           ],
         },

@@ -138,7 +138,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onOpenIosFullscreenGui
               <div className="text-left space-y-1 text-xs font-bold text-[#5C3A21]">
                 <div>• 200 Món ăn vẽ tay 8 nền ẩm thực</div>
                 <div>• 10 Mốc mở rộng quán (8×8 ➔ 26×26)</div>
-                <div>• 10 Hàng xóm AI, Tiệc VIP & 60 Thành tựu</div>
+                <div>• 126 Nội thất 6 chủ đề, 10 Nhân viên, Tiệc VIP & 60 Thành tựu</div>
               </div>
             </div>
           </div>

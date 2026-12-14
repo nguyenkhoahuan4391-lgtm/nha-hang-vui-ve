@@ -22,7 +22,6 @@ export function createInitialFurniture(): PlacedFurniture[] {
         recipeId: null,
         startedAt: null,
         finishAt: null,
-        spoilAt: null,
         servingsReady: 0,
         status: 'idle',
       },

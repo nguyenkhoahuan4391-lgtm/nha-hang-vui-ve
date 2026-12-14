@@ -3,13 +3,12 @@ import { AUTO_SAVE_INTERVAL_MS, getExpRequiredForLevel } from '../constants/bala
 import { soundEngine } from '../engine/audio';
 import type {
   AppScreen, AudioSettings, BuildDraft, ChibiAppearance, ConsumableId,
-  FloatingText, FloorHazard, GridPos, GridSize, JournalEntry,
-  NeighborDailyState, OfflineReport, OwnerProfile, PlacedFurniture,
+  FloatingText, FloorHazard, GridPos, GridSize,
+  OfflineReport, OwnerProfile, PlacedFurniture,
   PlayerStats, RecipeMastery, StaffMember, TutorialStep, VipOrder,
 } from '../types/game';
 import { createBuildAndSimActions } from './buildAndSimActions';
 import { createCookingAndStaffActions } from './cookingAndStaffActions';
-import { createNeighborActions } from './neighborActions';
 import { exportSavePayloadToJson, validateAndParseImportedSave } from './saveExportImport';
 import {
   applyPersistedPayloadToState, canPlaceFurnitureAt, computeLuxuryScore,
@@ -21,7 +20,7 @@ import { createVipAndAchievementActions } from './vipAndAchievementActions';
 export { canPlaceFurnitureAt, computeLuxuryScore };
 
 // ============================================================================
-// STORE TRUNG TÂM V2.0 (TITLE SCREEN, KHỞI ĐẦU LV.1, TUTORIAL 5 BƯỚC & TOÀN BỘ GAME)
+// STORE TRUNG TÂM V2.0.2 (SOLO EDITION, TỐI GIẢN UX SẮP XẾP QUÁN & INSPECT BÀN/QUẦY)
 // ============================================================================
 
 export type ActiveModalId =
@@ -33,7 +32,6 @@ export type ActiveModalId =
   | 'expansion'
   | 'vip'
   | 'achievements'
-  | 'journal'
   | 'settings'
   | 'offline_summary';
 
@@ -58,22 +56,21 @@ export interface GameStoreState {
   recipeMastery: Record<string, RecipeMastery>;
   owner: OwnerProfile;
   staff: StaffMember[];
-  visitingNeighborId: string | null;
   floorHazards: FloorHazard[];
-  neighborStates: Record<string, NeighborDailyState>;
-  journal: JournalEntry[];
   vipDayKey: string;
   vipRefreshCount: number;
   vipOrders: VipOrder[];
   claimedAchievements: string[];
   stats: PlayerStats;
   audio: AudioSettings;
+  rushBoostUntil: number;
   lastSavedAt: number;
   offlineReport: OfflineReport | null;
   layoutVersion: number;
   buildMode: boolean;
   selectedPlacedUid: string | null;
   selectedStoveUid: string | null;
+  inspectedFurnitureUid: string | null;
   hoveredTile: GridPos | null;
   draft: BuildDraft;
   activeModal: ActiveModalId;
@@ -107,12 +104,6 @@ function showToast(msg: string): void {
 }
 
 const cookingStaffActions = createCookingAndStaffActions(() => state, setState, showToast);
-const neighborActions = createNeighborActions(
-  () => state,
-  setState,
-  showToast,
-  cookingStaffActions.pushFloatingText
-);
 const vipAchActions = createVipAndAchievementActions(() => state, setState, showToast);
 const buildSimActions = createBuildAndSimActions(
   () => state,
@@ -122,13 +113,11 @@ const buildSimActions = createBuildAndSimActions(
   (next) => {
     state = next;
     notifyAll();
-  },
-  () => neighborActions.simulateNeighborVisitToPlayer()
+  }
 );
 
 export const gameActions = {
   ...cookingStaffActions,
-  ...neighborActions,
   ...vipAchActions,
   ...buildSimActions,
   showToast,
@@ -191,7 +180,16 @@ export const gameActions = {
 
   returnToTitleScreen(): void {
     persistGameState(state);
-    setState({ appScreen: 'title', activeModal: 'none', buildMode: false }, true);
+    setState(
+      {
+        appScreen: 'title',
+        activeModal: 'none',
+        buildMode: false,
+        inspectedFurnitureUid: null,
+        selectedStoveUid: null,
+      },
+      true
+    );
   },
 
   skipTutorial(): void {
@@ -226,12 +224,21 @@ export const gameActions = {
     notifyAll();
   },
 
+  setInspectedFurniture(uid: string | null): void {
+    setState(
+      {
+        inspectedFurnitureUid: uid,
+        selectedStoveUid: uid ? null : state.selectedStoveUid,
+      },
+      true
+    );
+  },
+
   setActiveModal(modal: ActiveModalId): void {
-    if (modal === 'journal') {
-      neighborActions.markAllJournalRead();
-    }
     setState({
       activeModal: modal,
+      inspectedFurnitureUid: modal === 'none' ? state.inspectedFurnitureUid : null,
+      selectedStoveUid: modal === 'none' ? state.selectedStoveUid : null,
       offlineReport: modal === 'none' ? null : state.offlineReport,
     });
   },

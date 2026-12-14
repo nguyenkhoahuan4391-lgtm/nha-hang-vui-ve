@@ -1,9 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FURN_ICON_SIZE, getFurnitureIconSprite } from '../engine/furnitureIconRenderer';
+import { subscribeScultaReady } from '../engine/furnitureScultaRenderer';
 import type { FurnitureCatalogItem } from '../types/game';
 
 // ============================================================================
-// HÌNH VẼ THẬT NỘI THẤT & GẠCH/TƯỜNG 2.5D (THAY HOÀN TOÀN Ô MÀU TRƠN TRONG SHOP/KHO)
+// HÌNH KHỐI NỘI THẤT ISOMETRIC SCULTA-3D 1:1 (ĐỒNG BỘ GIỮA SÀN QUÁN, CỬA HÀNG & KHO)
 // ============================================================================
 
 interface FurnitureArtworkProps {
@@ -18,6 +19,9 @@ export const FurnitureArtwork: React.FC<FurnitureArtworkProps> = ({
   className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [scultaTick, setScultaTick] = useState(0);
+
+  useEffect(() => subscribeScultaReady(() => setScultaTick((t) => t + 1)), []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -26,8 +30,8 @@ export const FurnitureArtwork: React.FC<FurnitureArtworkProps> = ({
     if (!ctx) return;
     ctx.clearRect(0, 0, FURN_ICON_SIZE, FURN_ICON_SIZE);
     const sprite = getFurnitureIconSprite(item);
-    ctx.drawImage(sprite, 0, 0);
-  }, [item]);
+    ctx.drawImage(sprite, 0, 0, FURN_ICON_SIZE, FURN_ICON_SIZE);
+  }, [item, scultaTick]);
 
   return (
     <canvas

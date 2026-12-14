@@ -7,7 +7,6 @@ import {
   Hammer,
   Maximize2,
   Package,
-  ScrollText,
   Store,
   Users,
 } from 'lucide-react';
@@ -16,14 +15,12 @@ import { ACHIEVEMENTS, getAchievementMetricValue } from '../data/achievements';
 import { computeLuxuryScore, gameActions, useGameStore } from '../store/useGameStore';
 
 // ============================================================================
-// THANH DOCK 9 CHỨC NĂNG V2.0.1 (TỰ ẨN NÚT > TRÊN DESKTOP KHI ĐỦ CHIỀU NGANG)
+// THANH DOCK 8 CHỨC NĂNG V2.0.2 (ĐỔI TÊN "SẮP XẾP QUÁN", GỠ BẠN BÈ & NHẬT KÝ)
 // ============================================================================
 
 export const ActionDock: React.FC = () => {
   const buildMode = useGameStore((s) => s.buildMode);
   const activeModal = useGameStore((s) => s.activeModal);
-  const visitingNeighborId = useGameStore((s) => s.visitingNeighborId);
-  const journal = useGameStore((s) => s.journal);
   const vipOrders = useGameStore((s) => s.vipOrders);
   const furniture = useGameStore((s) => s.furniture);
   const claimed = useGameStore((s) => s.claimedAchievements);
@@ -45,7 +42,7 @@ export const ActionDock: React.FC = () => {
   useEffect(() => {
     const checkOverflow = () => {
       const el = listRef.current;
-      const isCompactScreen = window.innerWidth < 1180 || window.innerHeight < 520;
+      const isCompactScreen = window.innerWidth < 980 || window.innerHeight < 500;
       const hasHorizontalOverflow = el ? el.scrollWidth > el.clientWidth + 4 : false;
       setNeedsCollapseBtn(collapsed || isCompactScreen || hasHorizontalOverflow);
     };
@@ -58,9 +55,8 @@ export const ActionDock: React.FC = () => {
       window.removeEventListener('resize', checkOverflow);
       ro?.disconnect();
     };
-  }, [collapsed, visitingNeighborId]);
+  }, [collapsed]);
 
-  const unreadJournal = journal.some((j) => j.unread);
   const stockedIds = new Set(
     furniture
       .filter((f) => f.counterState?.recipeId && f.counterState.servingsRemaining > 0)
@@ -72,7 +68,7 @@ export const ActionDock: React.FC = () => {
       o.requirements.some((r) => r.platesDelivered < r.platesRequired && stockedIds.has(r.recipeId))
   );
 
-  const metricCtx = { level, gridSize, popularity, luxuryScore, staff, recipeMastery, stats };
+  const metricCtx = { level, gridSize, popularity, luxuryScore, furniture, staff, recipeMastery, stats };
   const achReady = ACHIEVEMENTS.some(
     (a) => !claimed.includes(a.id) && getAchievementMetricValue(a.metric, metricCtx) >= a.target
   );
@@ -80,6 +76,7 @@ export const ActionDock: React.FC = () => {
   return (
     <nav
       aria-label="Thanh chức năng nhà hàng"
+      data-testid="action-dock"
       className="fixed safe-bottom-right z-20 flex items-center gap-1.5 pointer-events-none"
     >
       {showDock && (
@@ -87,8 +84,8 @@ export const ActionDock: React.FC = () => {
           ref={listRef}
           style={{
             maxWidth: needsCollapseBtn
-              ? 'calc(100vw - var(--safe-left) - var(--safe-right) - 184px)'
-              : 'calc(100vw - var(--safe-left) - var(--safe-right) - 140px)',
+              ? 'calc(100vw - var(--safe-left) - var(--safe-right) - 52px)'
+              : 'calc(100vw - var(--safe-left) - var(--safe-right))',
           }}
           className="pointer-events-auto bg-[#FFF8EC]/96 border-2 border-[#4A2E1B] rounded-2xl p-1.5 shadow-[0_4px_0_#4A2E1B] flex items-center gap-1.5 overflow-x-auto"
         >
@@ -97,10 +94,7 @@ export const ActionDock: React.FC = () => {
             label="Thực đơn"
             dataTutorial="dock-cookbook"
             active={activeModal === 'cookbook'}
-            onClick={() => {
-              if (visitingNeighborId) gameActions.visitNeighbor(null);
-              gameActions.openCookbookForStove(null);
-            }}
+            onClick={() => gameActions.openCookbookForStove(null)}
           />
           <DockButton
             icon={<Store className="w-4 h-4" />}
@@ -121,14 +115,12 @@ export const ActionDock: React.FC = () => {
             active={activeModal === 'staff'}
             onClick={() => gameActions.setActiveModal('staff')}
           />
-          {!visitingNeighborId && (
-            <DockButton
-              icon={<Hammer className="w-4 h-4" />}
-              label="Xếp quán"
-              active={buildMode}
-              onClick={() => gameActions.toggleBuildMode()}
-            />
-          )}
+          <DockButton
+            icon={<Hammer className="w-4 h-4" />}
+            label="Sắp xếp quán"
+            active={buildMode}
+            onClick={() => gameActions.toggleBuildMode()}
+          />
           <DockButton
             icon={<Crown className="w-4 h-4" />}
             label="Tiệc VIP"
@@ -142,13 +134,6 @@ export const ActionDock: React.FC = () => {
             active={activeModal === 'achievements'}
             notify={achReady}
             onClick={() => gameActions.setActiveModal('achievements')}
-          />
-          <DockButton
-            icon={<ScrollText className="w-4 h-4" />}
-            label="Nhật ký"
-            active={activeModal === 'journal'}
-            notify={unreadJournal}
-            onClick={() => gameActions.setActiveModal('journal')}
           />
           <DockButton
             icon={<Maximize2 className="w-4 h-4" />}
@@ -169,7 +154,7 @@ export const ActionDock: React.FC = () => {
           className="pointer-events-auto relative min-w-10 min-h-10 md:min-w-11 md:min-h-11 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white border-2 border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] flex items-center justify-center cursor-pointer shrink-0"
         >
           {collapsed ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
-          {collapsed && (unreadJournal || vipReady || achReady) && (
+          {collapsed && (vipReady || achReady) && (
             <span className="w-3 h-3 rounded-full bg-[#E11D48] border-2 border-white absolute -top-1 -right-1" />
           )}
         </button>

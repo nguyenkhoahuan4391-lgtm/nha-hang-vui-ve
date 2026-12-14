@@ -1,6 +1,4 @@
-import { STAFF_WALK_SPEED_TILES_PER_SEC } from '../constants/balance';
-import { CATALOG_MAP, getDoorGx } from '../constants/starterData';
-import { NEIGHBOR_MAP } from '../data/neighbors';
+import { CATALOG_MAP } from '../constants/starterData';
 import { canPlaceFurnitureAt, type GameStoreState } from '../store/useGameStore';
 import type { Direction, PlacedFurniture, SceneAgent } from '../types/game';
 import type { CameraState } from './camera';
@@ -19,7 +17,7 @@ import {
 import type { RestaurantSimulation } from './sceneSimulation';
 
 // ============================================================================
-// TỔNG HỢP RENDER TOÀN CẢNH 2.5D V2.0 (NỀN CỎ PHỐ SÁNG, DỊCH GHẾ SÁT BÀN & Z-ORDER)
+// TỔNG HỢP RENDER TOÀN CẢNH 2.5D V2.0.2 (SOLO EDITION, DỊCH GHẾ SÁT BÀN & Z-ORDER)
 // ============================================================================
 
 interface DrawableEntity {
@@ -97,30 +95,13 @@ export function renderFullRestaurantScene(
   timeSec: number,
   nowMs: number
 ): void {
-  const visitingNb = st.visitingNeighborId ? NEIGHBOR_MAP.get(st.visitingNeighborId) : null;
-  const activeGridSize = visitingNb ? visitingNb.gridSize : st.gridSize;
-  const activeFloorId = visitingNb ? visitingNb.floorId : st.floorId;
-  const activeWallId = visitingNb ? visitingNb.wallId : st.wallId;
-  const activeFurniture = visitingNb ? visitingNb.furniture : st.furniture;
-  const activeRestName = visitingNb ? visitingNb.name : st.restaurantName;
-  const activeHazards = visitingNb
-    ? (st.neighborStates[visitingNb.id]?.activeHazards ?? visitingNb.defaultHazards)
-    : st.floorHazards;
-
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  // Nền công viên phố nắng ấm xanh mát thay hoàn toàn cho nền nâu tối cắt cụt
   const bg = ctx.createLinearGradient(0, 0, 0, viewH);
-  if (visitingNb) {
-    bg.addColorStop(0, '#E9F2C7');
-    bg.addColorStop(0.45, '#B2D982');
-    bg.addColorStop(1, '#85B858');
-  } else {
-    bg.addColorStop(0, '#DFF2BE');
-    bg.addColorStop(0.45, '#AED97E');
-    bg.addColorStop(1, '#88BC5B');
-  }
+  bg.addColorStop(0, '#DFF2BE');
+  bg.addColorStop(0.45, '#AED97E');
+  bg.addColorStop(1, '#88BC5B');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, viewW, viewH);
 
@@ -131,21 +112,21 @@ export function renderFullRestaurantScene(
 
   renderRestaurantEnvironment(
     ctx,
-    activeGridSize,
-    activeFloorId,
-    activeWallId,
-    !visitingNb && st.buildMode,
+    st.gridSize,
+    st.floorId,
+    st.wallId,
+    st.buildMode || st.draft.mode !== 'none',
     cam,
     viewW,
     viewH,
-    activeRestName
+    st.restaurantName
   );
 
   const hover = st.hoveredTile;
-  const chairTucks = buildChairTableTuckMap(activeFurniture);
+  const chairTucks = buildChairTableTuckMap(st.furniture);
   const drawables: DrawableEntity[] = [];
 
-  for (const hz of activeHazards) {
+  for (const hz of st.floorHazards) {
     const pos = tileCenterToWorld(hz.gx, hz.gy);
     if (!isWorldPointInViewport(pos.wx, pos.wy, 45, 45, 45, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;
@@ -157,8 +138,8 @@ export function renderFullRestaurantScene(
     });
   }
 
-  for (const placed of activeFurniture) {
-    if (!visitingNb && st.draft.mode === 'move_placed' && st.draft.placedUid === placed.uid) {
+  for (const placed of st.furniture) {
+    if (st.draft.mode === 'move_placed' && st.draft.placedUid === placed.uid) {
       continue;
     }
     const meta = CATALOG_MAP.get(placed.itemId);
@@ -175,7 +156,9 @@ export function renderFullRestaurantScene(
     const effRot = tuck?.faceDir ?? placed.rotation;
 
     const isSel =
-      !visitingNb && (st.selectedPlacedUid === placed.uid || st.selectedStoveUid === placed.uid);
+      st.selectedPlacedUid === placed.uid ||
+      st.selectedStoveUid === placed.uid ||
+      st.inspectedFurnitureUid === placed.uid;
     const hitHover = Boolean(
       hover &&
         hover.gx >= placed.gx &&
@@ -187,12 +170,11 @@ export function renderFullRestaurantScene(
       st.buildMode ||
       meta.category === 'stove' ||
       meta.category === 'counter' ||
-      (meta.category === 'table' && (placed.dirtyPlates ?? 0) > 0);
+      meta.category === 'table';
     const isTutTarget =
-      !visitingNb &&
-      ((st.tutorialStep === 1 && meta.category === 'stove') ||
-        (st.tutorialStep === 2 && meta.category === 'stove' && placed.stoveState?.status === 'ready') ||
-        (st.tutorialStep === 3 && meta.category === 'table' && (placed.dirtyPlates ?? 0) > 0));
+      (st.tutorialStep === 1 && meta.category === 'stove') ||
+      (st.tutorialStep === 2 && meta.category === 'stove' && placed.stoveState?.status === 'ready') ||
+      (st.tutorialStep === 3 && meta.category === 'table' && (placed.dirtyPlates ?? 0) > 0);
 
     const bias = meta.category === 'chair' ? -0.04 : 0;
     drawables.push({
@@ -209,10 +191,7 @@ export function renderFullRestaurantScene(
     });
   }
 
-  const agentsToDraw: readonly SceneAgent[] = visitingNb
-    ? buildNeighborPreviewAgents(visitingNb, st, timeSec)
-    : sim.getAgents();
-
+  const agentsToDraw: readonly SceneAgent[] = sim.getAgents();
   for (const agent of agentsToDraw) {
     const chairTuck = agent.seatedChairUid ? chairTucks.get(agent.seatedChairUid) : undefined;
     const aOffGx = chairTuck && (agent.state === 'sitting' || agent.state === 'eating') ? chairTuck.dGx : 0;
@@ -231,7 +210,7 @@ export function renderFullRestaurantScene(
   drawables.sort((a, b) => a.depth - b.depth);
   for (const d of drawables) d.draw(ctx);
 
-  if (!visitingNb && st.draft.mode !== 'none' && st.draft.itemId) {
+  if (st.draft.mode !== 'none' && st.draft.itemId) {
     const draftMeta = CATALOG_MAP.get(st.draft.itemId);
     if (draftMeta) {
       const ignoreUid = st.draft.mode === 'move_placed' ? st.draft.placedUid : null;
@@ -254,55 +233,4 @@ export function renderFullRestaurantScene(
 
   ctx.restore();
   ctx.restore();
-}
-
-function buildNeighborPreviewAgents(
-  nb: NonNullable<ReturnType<typeof NEIGHBOR_MAP.get>>,
-  st: GameStoreState,
-  timeSec: number
-): SceneAgent[] {
-  const doorGx = getDoorGx(nb.gridSize);
-  const hostAgent: SceneAgent = {
-    id: `host_${nb.id}`,
-    name: nb.ownerName,
-    kind: 'owner',
-    gx: 3,
-    gy: 1,
-    targetGx: 3,
-    targetGy: 1,
-    facing: 1,
-    path: [],
-    pathIndex: 0,
-    speed: STAFF_WALK_SPEED_TILES_PER_SEC,
-    state: 'idle',
-    waitTimer: 0,
-    bubble: 'heart',
-    bubbleTimer: 1,
-    appearance: nb.ownerAppearance,
-    animPhase: timeSec,
-    stamina: 100,
-  };
-
-  const visitorAgent: SceneAgent = {
-    id: 'visiting_player',
-    name: st.owner.name,
-    kind: 'owner',
-    gx: doorGx,
-    gy: nb.gridSize - 2,
-    targetGx: doorGx,
-    targetGy: nb.gridSize - 2,
-    facing: 3,
-    path: [],
-    pathIndex: 0,
-    speed: STAFF_WALK_SPEED_TILES_PER_SEC,
-    state: 'idle',
-    waitTimer: 0,
-    bubble: null,
-    bubbleTimer: 0,
-    appearance: st.owner.appearance,
-    animPhase: timeSec,
-    stamina: 100,
-  };
-
-  return [hostAgent, visitorAgent];
 }

@@ -11,6 +11,11 @@ import type {
 // ĐƠN ĐẶT TIỆC VIP HẰNG NGÀY (CHỈ YÊU CẦU COMBO 2-3 MÓN NGƯỜI CHƠI ĐÃ MỞ KHÓA)
 // ============================================================================
 
+export function getTodayDayKey(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 interface VipClientProfile {
   tier: VipOrderTier;
   clientName: string;
@@ -50,7 +55,7 @@ const VIP_PROFILES: readonly VipClientProfile[] = [
     comboCount: 3,
     plateScale: 10,
     starReward: 4,
-    consumable: 'anti_spoil',
+    consumable: 'rush_ticket',
     appearance: { skinColor: '#FDE2C4', hairStyle: 'short', hairColor: '#292524', outfitColor: '#DC2626', accentColor: '#FACC15' },
   },
 ];

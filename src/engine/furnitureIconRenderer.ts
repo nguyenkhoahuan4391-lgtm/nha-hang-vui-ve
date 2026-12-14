@@ -8,24 +8,53 @@ import {
   FURN_ANCHOR_Y,
 } from './furnitureCoreShapes';
 import { drawChairBody, drawDecorBody, drawWcBooth } from './furnitureDecorShapes';
+import { getScultaFurnitureSprite, isScultaHardSurfaceVariant } from './furnitureScultaRenderer';
 import { HALF_H, HALF_W } from './isoMath';
 
 // ============================================================================
-// BỘ VẼ HÌNH THẬT NỘI THẤT 96x96 CHO CỬA HÀNG, KHO ĐỒ & KHAY XẾP QUÁN (O(1) CACHE)
+// BỘ VẼ HÌNH THẬT NỘI THẤT 96x96 ĐỒNG BỘ 1:1 VỚI SCULTA-3D SVG (O(1) CACHE)
 // ============================================================================
 
-export const FURN_ICON_SIZE = 96;
+export const FURN_ICON_SIZE = 128;
 
 export function getFurnitureIconSprite(item: FurnitureCatalogItem): HTMLCanvasElement {
+  if (isScultaHardSurfaceVariant(item.visualVariant)) {
+    const scultaSprite = getScultaFurnitureSprite(item, 0);
+    if (scultaSprite) {
+      return getCachedSprite(`furn_sculta_icon:${item.id}`, FURN_ICON_SIZE, FURN_ICON_SIZE, (ctx) => {
+        ctx.clearRect(0, 0, FURN_ICON_SIZE, FURN_ICON_SIZE);
+        const isBanquet = item.width > 1 || item.depth > 1;
+        const isTall =
+          item.visualVariant === 'lantern_stand' ||
+          item.visualVariant === 'blossom_tree' ||
+          item.visualVariant === 'wc_booth';
+        // Cắt đúng vùng chứa vật thể từ sprite Sculta 392x392 (tâm chân 1x1 ~ 196, 300)
+        if (isBanquet) {
+          ctx.drawImage(scultaSprite, 74, 210, 290, 178, 4, 24, 120, 82);
+        } else if (isTall) {
+          ctx.drawImage(scultaSprite, 108, 128, 176, 216, 12, 4, 104, 120);
+        } else if (item.category === 'chair') {
+          ctx.drawImage(scultaSprite, 134, 198, 124, 146, 14, 10, 100, 112);
+        } else {
+          ctx.drawImage(scultaSprite, 108, 182, 176, 168, 8, 8, 112, 112);
+        }
+      });
+    }
+  }
+
   return getCachedSprite(`furn_icon_v201:${item.id}`, FURN_ICON_SIZE, FURN_ICON_SIZE, (ctx) => {
     ctx.clearRect(0, 0, FURN_ICON_SIZE, FURN_ICON_SIZE);
+    ctx.save();
+    ctx.scale(FURN_ICON_SIZE / 96, FURN_ICON_SIZE / 96);
 
     if (item.category === 'floor') {
       drawFloorPreviewIcon(ctx, item);
+      ctx.restore();
       return;
     }
     if (item.category === 'wall') {
       drawWallPreviewIcon(ctx, item);
+      ctx.restore();
       return;
     }
 
@@ -69,6 +98,7 @@ export function getFurnitureIconSprite(item: FurnitureCatalogItem): HTMLCanvasEl
       drawShadow(ctx, 0, 3, 18, 9);
       drawDecorBody(ctx, 0, 0, item, 0);
     }
+    ctx.restore();
     ctx.restore();
   });
 }

@@ -1,9 +1,11 @@
+import { CATALOG_MAP } from '../constants/starterData';
 import { soundEngine } from '../engine/audio';
 import { applyExpAndLevelUp, tickStaffStamina, tickStovesByClock } from '../engine/cookingEngine';
+import type { OrderedDishItem } from '../types/game';
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
-// CALLBACK MÔ PHỎNG THỰC KHÁCH THANH TOÁN, DỌN ĐĨA/RÁC & ĐỒNG HỒ THỰC 1 GIÂY
+// CALLBACK MÔ PHỎNG V2.0.2: CHỌN RANDOM ĐỀU 1-4 MÓN TỪ MỌI QUẦY & THANH TOÁN ĐỦ
 // ============================================================================
 
 type StateGetter = () => GameStoreState;
@@ -12,47 +14,97 @@ type StateSetter = (
   skipSave?: boolean
 ) => void;
 
-let tickCounter = 0;
+function shuffleArray<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
 export function createSimTickActions(
   getState: StateGetter,
   setState: StateSetter,
-  pushFloatingText: (gx: number, gy: number, text: string, color: string) => void,
-  onTriggerNeighborEvent?: () => void
+  pushFloatingText: (gx: number, gy: number, text: string, color: string) => void
 ) {
   return {
-    consumeCounterPlate(counterUid: string): { recipeId: string; unitPrice: number } | null {
+    // Chọn ngẫu nhiên đều 1-4 món giữa TẤT CẢ các quầy có hàng (ưu tiên đa dạng món khác nhau trước)
+    consumeRandomCustomerOrder(wantedCount: number): OrderedDishItem[] {
       const s = getState();
-      const counter = s.furniture.find((f) => f.uid === counterUid);
-      const cs = counter?.counterState;
-      if (!counter || !cs || !cs.recipeId || cs.servingsRemaining <= 0) return null;
-      const rem = cs.servingsRemaining - 1;
-      setState(
-        {
-          furniture: s.furniture.map((f) =>
-            f.uid === counterUid
-              ? {
-                  ...f,
-                  counterState: {
-                    ...cs,
-                    recipeId: rem > 0 ? cs.recipeId : null,
-                    servingsRemaining: rem,
-                  },
-                }
-              : f
-          ),
-        },
-        true
+      const targetQty = Math.min(4, Math.max(1, Math.round(wantedCount)));
+      const nextFurniture = s.furniture.map((f) => ({
+        ...f,
+        counterState: f.counterState ? { ...f.counterState } : undefined,
+      }));
+
+      const stocked = () =>
+        nextFurniture.filter(
+          (f) =>
+            CATALOG_MAP.get(f.itemId)?.category === 'counter' &&
+            f.counterState?.recipeId &&
+            f.counterState.servingsRemaining > 0
+        );
+
+      const availableInitial = stocked();
+      if (availableInitial.length === 0) return [];
+
+      const picked: OrderedDishItem[] = [];
+
+      const takeFromCounter = (counterIdx: number): void => {
+        const list = stocked();
+        const counter = list[counterIdx];
+        const cs = counter?.counterState;
+        if (!counter || !cs || !cs.recipeId || cs.servingsRemaining <= 0) return;
+        picked.push({
+          recipeId: cs.recipeId,
+          unitPrice: cs.unitPrice,
+          starLevel: cs.starLevel,
+        });
+        cs.servingsRemaining -= 1;
+        if (cs.servingsRemaining <= 0) {
+          cs.recipeId = null;
+        }
+      };
+
+      // Vòng 1: ưu tiên chọn ngẫu nhiên đều các loại món (recipeId) khác nhau đang có trên quầy
+      const distinctRecipes = shuffleArray(
+        Array.from(new Set(availableInitial.map((c) => c.counterState!.recipeId!)))
       );
-      return { recipeId: cs.recipeId, unitPrice: cs.unitPrice };
+      for (const recId of distinctRecipes) {
+        if (picked.length >= targetQty) break;
+        const matching = stocked().filter((c) => c.counterState?.recipeId === recId);
+        if (matching.length === 0) continue;
+        const chosen = matching[Math.floor(Math.random() * matching.length)];
+        const cs = chosen.counterState!;
+        picked.push({
+          recipeId: cs.recipeId!,
+          unitPrice: cs.unitPrice,
+          starLevel: cs.starLevel,
+        });
+        cs.servingsRemaining -= 1;
+        if (cs.servingsRemaining <= 0) cs.recipeId = null;
+      }
+
+      // Vòng 2: nếu khách gọi nhiều món hơn số loại món hiện có, lấy ngẫu nhiên đều từ mọi quầy còn hàng
+      while (picked.length < targetQty) {
+        const pool = stocked();
+        if (pool.length === 0) break;
+        takeFromCounter(Math.floor(Math.random() * pool.length));
+      }
+
+      if (picked.length > 0) {
+        setState({ furniture: nextFurniture }, true);
+      }
+      return picked;
     },
 
-    setTableActiveDish(tableUid: string, recipeId: string | null): void {
+    setTableActiveDishes(tableUid: string, dishes: OrderedDishItem[]): void {
       const s = getState();
       setState(
         {
           furniture: s.furniture.map((f) =>
-            f.uid === tableUid ? { ...f, activeDishId: recipeId } : f
+            f.uid === tableUid ? { ...f, activeDishes: dishes } : f
           ),
         },
         true
@@ -61,40 +113,46 @@ export function createSimTickActions(
 
     recordCustomerPayment(
       tableUid: string | null,
-      unitPrice: number,
+      dishes: readonly OrderedDishItem[],
       gx: number,
       gy: number
     ): void {
       const s = getState();
-      const lvRes = applyExpAndLevelUp(s.level, s.exp, 2);
+      const plateCount = Math.max(1, dishes.length);
+      const totalCoins = dishes.reduce((sum, d) => sum + d.unitPrice, 0) || 12;
+      const totalExp = plateCount * 2;
+      const lvRes = applyExpAndLevelUp(s.level, s.exp, totalExp);
       soundEngine.playSfx(lvRes.leveledUp ? 'fanfare' : 'coin_gain');
       setState(
         {
-          coins: s.coins + unitPrice,
+          coins: s.coins + totalCoins,
           level: lvRes.level,
           exp: lvRes.exp,
           popularity: Math.min(100, s.popularity + 1),
           stats: {
             ...s.stats,
-            totalPlatesSold: s.stats.totalPlatesSold + 1,
-            totalCoinsEarned: s.stats.totalCoinsEarned + unitPrice,
+            totalPlatesSold: s.stats.totalPlatesSold + plateCount,
+            totalCoinsEarned: s.stats.totalCoinsEarned + totalCoins,
           },
           furniture: tableUid
             ? s.furniture.map((f) =>
-                f.uid === tableUid ? { ...f, dirtyPlates: (f.dirtyPlates ?? 0) + 1 } : f
+                f.uid === tableUid ? { ...f, dirtyPlates: (f.dirtyPlates ?? 0) + plateCount } : f
               )
             : s.furniture,
         },
         true
       );
-      pushFloatingText(gx, gy, `+${unitPrice} Xu`, '#F59E0B');
+      const label =
+        plateCount > 1 ? `+${totalCoins} Xu (${plateCount} món)` : `+${totalCoins} Xu`;
+      pushFloatingText(gx, gy, label, '#F59E0B');
     },
 
     cleanTablePlates(tableUid: string, gx: number, gy: number): void {
       const s = getState();
       const tbl = s.furniture.find((f) => f.uid === tableUid);
       if (!tbl || (tbl.dirtyPlates ?? 0) <= 0) return;
-      const lvRes = applyExpAndLevelUp(s.level, s.exp, 1);
+      const expGain = Math.max(1, Math.min(4, tbl.dirtyPlates ?? 1));
+      const lvRes = applyExpAndLevelUp(s.level, s.exp, expGain);
       const nextTut = s.tutorialStep === 3 ? 4 : s.tutorialStep;
       soundEngine.playSfx('sweep_trash');
       setState(
@@ -102,11 +160,36 @@ export function createSimTickActions(
           level: lvRes.level,
           exp: lvRes.exp,
           tutorialStep: nextTut,
+          inspectedFurnitureUid:
+            s.inspectedFurnitureUid === tableUid ? null : s.inspectedFurnitureUid,
+          stats: {
+            ...s.stats,
+            totalTablesCleaned: (s.stats.totalTablesCleaned ?? 0) + 1,
+          },
           furniture: s.furniture.map((f) => (f.uid === tableUid ? { ...f, dirtyPlates: 0 } : f)),
         },
         nextTut === s.tutorialStep
       );
-      pushFloatingText(gx, gy, '+1 EXP', '#0EA5E9');
+      pushFloatingText(gx, gy, `+${expGain} EXP`, '#0EA5E9');
+    },
+
+    cleanOwnFloorHazard(hazardId: string, byJanitor = false): void {
+      const s = getState();
+      const target = s.floorHazards.find((h) => h.id === hazardId);
+      if (!target) return;
+      const gainCoins = byJanitor ? 6 : 10;
+      const lvRes = applyExpAndLevelUp(s.level, s.exp, 3);
+      if (!byJanitor) {
+        soundEngine.playSfx(target.kind === 'trash' ? 'sweep_trash' : 'stomp_roach');
+      }
+      setState({
+        coins: s.coins + gainCoins,
+        level: lvRes.level,
+        exp: lvRes.exp,
+        stats: { ...s.stats, totalCoinsEarned: s.stats.totalCoinsEarned + gainCoins },
+        floorHazards: s.floorHazards.filter((h) => h.id !== hazardId),
+      });
+      pushFloatingText(target.gx, target.gy, `+${gainCoins} Xu`, '#16A34A');
     },
 
     adjustPopularity(delta: number): void {
@@ -145,21 +228,6 @@ export function createSimTickActions(
           },
           nextTut === s.tutorialStep
         );
-      }
-
-      // Chỉ kích hoạt hàng xóm AI ghé thăm sau khi đã hoàn thành Tutorial & quán đang bán hàng
-      tickCounter++;
-      const hasCounterFood = stoveTick.furniture.some(
-        (f) => (f.counterState?.servingsRemaining ?? 0) > 0
-      );
-      if (
-        tickCounter % 75 === 0 &&
-        s.tutorialStep === 'done' &&
-        hasCounterFood &&
-        !s.visitingNeighborId &&
-        onTriggerNeighborEvent
-      ) {
-        onTriggerNeighborEvent();
       }
     },
   };

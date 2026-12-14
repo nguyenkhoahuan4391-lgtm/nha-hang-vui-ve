@@ -18,6 +18,7 @@ export const AchievementsModal: React.FC = () => {
   const level = useGameStore((s) => s.level);
   const gridSize = useGameStore((s) => s.gridSize);
   const popularity = useGameStore((s) => s.popularity);
+  const furniture = useGameStore((s) => s.furniture);
   const staff = useGameStore((s) => s.staff);
   const recipeMastery = useGameStore((s) => s.recipeMastery);
   const stats = useGameStore((s) => s.stats);
@@ -27,8 +28,8 @@ export const AchievementsModal: React.FC = () => {
   const [category, setCategory] = useState<AchievementCategory | 'all'>('all');
 
   const metricCtx = useMemo(
-    () => ({ level, gridSize, popularity, luxuryScore, staff, recipeMastery, stats }),
-    [level, gridSize, popularity, luxuryScore, staff, recipeMastery, stats]
+    () => ({ level, gridSize, popularity, luxuryScore, furniture, staff, recipeMastery, stats }),
+    [level, gridSize, popularity, luxuryScore, furniture, staff, recipeMastery, stats]
   );
 
   const visibleList = useMemo(() => {

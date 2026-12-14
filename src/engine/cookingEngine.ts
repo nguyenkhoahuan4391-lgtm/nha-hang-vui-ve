@@ -2,7 +2,6 @@ import {
   calculateStarServings,
   CHEF_COOK_SPEED_BONUS_EACH,
   getExpRequiredForLevel,
-  getFreshnessWindowMs,
   MAX_PLAYER_LEVEL,
   MIN_OFFLINE_REPORT_SEC,
   STAFF_REST_RECOVERY_PER_MIN,
@@ -19,7 +18,7 @@ import type {
 } from '../types/game';
 
 // ============================================================================
-// ENGINE ĐỒNG HỒ THỰC TẾ (DATE.NOW): NẤU MÓN, ĐẾM NGƯỢC TƯƠI/CHÁY & OFFLINE CATCH-UP
+// ENGINE ĐỒNG HỒ THỰC TẾ V2.0.2 (DATE.NOW): MÓN CHÍN CHỜ VĨNH VIỄN, 0 THIU/CHÁY
 // ============================================================================
 
 export function computeEffectiveCookTimeMs(
@@ -67,14 +66,13 @@ export function applyExpAndLevelUp(
   return { level: lv, exp: xp, leveledUp };
 }
 
-// Cập nhật trạng thái toàn bộ bếp theo Date.now() (Chuyển Đang nấu -> Chín -> Cháy/Hỏng)
+// Cập nhật trạng thái toàn bộ bếp theo Date.now(): chín -> ready vĩnh viễn (không bao giờ thiu/cháy)
 export function tickStovesByClock(
   furniture: readonly PlacedFurniture[],
   nowMs: number
-): { furniture: PlacedFurniture[]; newlyFinished: number; newlySpoiled: number; changed: boolean } {
+): { furniture: PlacedFurniture[]; newlyFinished: number; changed: boolean } {
   let changed = false;
   let newlyFinished = 0;
-  let newlySpoiled = 0;
 
   const updated = furniture.map((item) => {
     const st = item.stoveState;
@@ -83,36 +81,40 @@ export function tickStovesByClock(
     const recipe = RECIPE_MAP.get(st.recipeId);
     if (!recipe) return item;
 
-    let nextSt = st;
-    if (nextSt.status === 'cooking' && nextSt.finishAt !== null && nowMs >= nextSt.finishAt) {
-      const spoilWindow = getFreshnessWindowMs(recipe.cookTimeSec);
-      nextSt = {
-        ...nextSt,
-        status: 'ready',
-        spoilAt: nextSt.finishAt + spoilWindow,
+    const rawStatus = st.status as string;
+    if (rawStatus === 'spoiled' || rawStatus === 'burnt') {
+      changed = true;
+      return {
+        ...item,
+        stoveState: {
+          recipeId: st.recipeId,
+          startedAt: st.startedAt,
+          finishAt: st.finishAt,
+          servingsReady: st.servingsReady || recipe.baseServings,
+          status: 'ready' as const,
+        },
       };
+    }
+
+    if (st.status === 'cooking' && st.finishAt !== null && nowMs >= st.finishAt) {
       newlyFinished++;
       changed = true;
-    }
-
-    if (
-      nextSt.status === 'ready' &&
-      !nextSt.antiSpoilProtected &&
-      nextSt.spoilAt !== null &&
-      nowMs >= nextSt.spoilAt
-    ) {
-      nextSt = {
-        ...nextSt,
-        status: 'spoiled',
+      return {
+        ...item,
+        stoveState: {
+          recipeId: st.recipeId,
+          startedAt: st.startedAt,
+          finishAt: st.finishAt,
+          servingsReady: st.servingsReady,
+          status: 'ready' as const,
+        },
       };
-      newlySpoiled++;
-      changed = true;
     }
 
-    return nextSt === st ? item : { ...item, stoveState: nextSt };
+    return item;
   });
 
-  return { furniture: updated, newlyFinished, newlySpoiled, changed };
+  return { furniture: updated, newlyFinished, changed };
 }
 
 // Cập nhật thể lực nhân viên theo khoảng thời gian trôi qua (giây)
@@ -133,7 +135,7 @@ export function tickStaffStamina(
   });
 }
 
-// Mô phỏng ngoại tuyến khi người chơi tắt tab / đóng trình duyệt và quay lại
+// Mô phỏng ngoại tuyến khi người chơi tắt tab / đóng trình duyệt và quay lại (0 món cháy/thiu)
 export function simulateOfflineProgress(
   furnitureInput: readonly PlacedFurniture[],
   staffInput: readonly StaffMember[],
@@ -164,11 +166,11 @@ export function simulateOfflineProgress(
     };
   }
 
-  // 1. Tính tiếp mọi bếp đang nấu hoặc chờ bưng
+  // 1. Tính tiếp mọi bếp đang nấu -> chín ready vĩnh viễn
   const stoveRes = tickStovesByClock(furnitureInput, nowMs);
   let nextFurniture = stoveRes.furniture;
 
-  // 2. Tính lượng khách ăn đĩa trên Quầy khi vắng mặt
+  // 2. Tính lượng khách ăn đĩa trên các Quầy phân bổ đều khi vắng mặt
   const chairCount = nextFurniture.filter(
     (f) => CATALOG_MAP.get(f.itemId)?.category === 'chair'
   ).length;
@@ -176,7 +178,6 @@ export function simulateOfflineProgress(
     (s) => s.hired && !s.isResting && s.role === 'waiter' && s.stamina > 5
   ).length;
 
-  // Tốc độ tiêu thụ đĩa mỗi phút tùy theo số ghế, độ nổi tiếng và nhân viên phục vụ
   const platesPerMin =
     chairCount > 0
       ? Math.max(0.5, Math.min(chairCount * 1.4, (0.6 + activeWaiters * 1.1) * (0.4 + popularity / 100)))
@@ -187,36 +188,36 @@ export function simulateOfflineProgress(
   let coinsEarned = 0;
 
   if (maxPlatesCanSell > 0) {
-    nextFurniture = nextFurniture.map((item) => {
-      const cs = item.counterState;
-      if (!cs || !cs.recipeId || cs.servingsRemaining <= 0 || maxPlatesCanSell <= 0) {
-        return item;
+    nextFurniture = nextFurniture.map((item) => ({
+      ...item,
+      counterState: item.counterState ? { ...item.counterState } : undefined,
+    }));
+    const stockedCounters = nextFurniture.filter(
+      (f) => f.counterState?.recipeId && f.counterState.servingsRemaining > 0
+    );
+    // Chia đều lượt tiêu thụ luân phiên qua tất cả các quầy đang có món
+    let cursor = 0;
+    while (maxPlatesCanSell > 0 && stockedCounters.length > 0) {
+      const idx = cursor % stockedCounters.length;
+      const cs = stockedCounters[idx].counterState!;
+      cs.servingsRemaining -= 1;
+      platesSold += 1;
+      coinsEarned += cs.unitPrice;
+      maxPlatesCanSell -= 1;
+      if (cs.servingsRemaining <= 0) {
+        cs.recipeId = null;
+        stockedCounters.splice(idx, 1);
+      } else {
+        cursor++;
       }
-      const soldHere = Math.min(cs.servingsRemaining, maxPlatesCanSell);
-      maxPlatesCanSell -= soldHere;
-      platesSold += soldHere;
-      coinsEarned += soldHere * cs.unitPrice;
-      const rem = cs.servingsRemaining - soldHere;
-      return {
-        ...item,
-        counterState: {
-          ...cs,
-          recipeId: rem > 0 ? cs.recipeId : null,
-          servingsRemaining: rem,
-        },
-      };
-    });
+    }
   }
 
   const expEarned = platesSold * 2;
   const nextStaff = tickStaffStamina(staffInput, Math.min(awaySeconds, 4 * 3600));
   const lvRes = applyExpAndLevelUp(level, exp, expEarned);
 
-  const hasMeaningfulNews =
-    awaySeconds >= 60 ||
-    stoveRes.newlyFinished > 0 ||
-    stoveRes.newlySpoiled > 0 ||
-    platesSold > 0;
+  const hasMeaningfulNews = awaySeconds >= 60 || stoveRes.newlyFinished > 0 || platesSold > 0;
 
   return {
     furniture: nextFurniture,
@@ -228,7 +229,6 @@ export function simulateOfflineProgress(
       ? {
           awaySeconds,
           dishesFinished: stoveRes.newlyFinished,
-          dishesSpoiled: stoveRes.newlySpoiled,
           platesSold,
           coinsEarned,
           expEarned,

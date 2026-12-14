@@ -1,13 +1,11 @@
 import type {
   ChibiAppearance,
   ConsumableId,
-  GridSize,
-  PlacedFurniture,
-  ThemeId,
+  OrderedDishItem,
 } from './game';
 
 // ============================================================================
-// KIỂU DỮ LIỆU GIAI ĐOẠN 3 & V2.0: MÀN HÌNH CHÀO, TUTORIAL, HÀNG XÓM AI, VIP & AUDIO
+// KIỂU DỮ LIỆU V2.0.2: MÀN HÌNH CHÀO, TUTORIAL, TIỆC VIP, 60 THÀNH TỰU & INSPECT
 // ============================================================================
 
 export type AppScreen = 'title' | 'playing';
@@ -24,40 +22,15 @@ export interface FloorHazard {
   seed: number;
 }
 
-export interface NeighborRestaurant {
-  id: string;
-  name: string;
-  ownerName: string;
-  level: number;
-  gridSize: GridSize;
-  theme: ThemeId;
-  floorId: string;
-  wallId: string;
-  ownerAppearance: ChibiAppearance;
-  furniture: PlacedFurniture[];
-  defaultHazards: FloorHazard[];
-  motto: string;
-}
-
-export interface NeighborDailyState {
-  dayKey: string;
-  friendlyPoints: number;
-  sweptCount: number;
-  stompedCount: number;
-  tastedCount: number;
-  prankedCount: number;
-  activeHazards: FloorHazard[];
-}
-
-export type JournalEventType = 'gift' | 'help' | 'prank' | 'player_action' | 'vip';
-
-export interface JournalEntry {
-  id: string;
-  timestamp: number;
-  actorName: string;
-  type: JournalEventType;
-  message: string;
-  unread: boolean;
+export interface TableDiningSnapshot {
+  status: 'waiting_food' | 'eating' | 'dirty' | 'empty';
+  customerName: string | null;
+  dishes: OrderedDishItem[];
+  totalCoins: number;
+  totalExp: number;
+  remainingSec: number;
+  totalSec: number;
+  progressRatio: number;
 }
 
 export type VipOrderTier = 'casual' | 'premium' | 'royal';
@@ -87,7 +60,7 @@ export type AchievementCategory =
   | 'encyclopedia'
   | 'tycoon'
   | 'manager'
-  | 'neighbor'
+  | 'interior'
   | 'vip';
 
 export type AchievementMetric =
@@ -101,9 +74,9 @@ export type AchievementMetric =
   | 'hired_staff'
   | 'popularity'
   | 'player_level'
-  | 'neighbor_helps'
-  | 'neighbor_tastes'
-  | 'neighbor_pranks'
+  | 'placed_decor_count'
+  | 'stove_counter_count'
+  | 'tables_cleaned'
   | 'vip_completed';
 
 export interface AchievementDef {
@@ -122,9 +95,7 @@ export interface PlayerStats {
   totalBatchesCooked: number;
   totalPlatesSold: number;
   totalCoinsEarned: number;
-  neighborHelps: number;
-  neighborTastes: number;
-  neighborPranks: number;
+  totalTablesCleaned: number;
   vipCompleted: number;
 }
 

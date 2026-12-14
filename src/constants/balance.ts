@@ -1,7 +1,7 @@
 import type { ExpansionTier, GridSize, RecipeMastery } from '../types/game';
 
 // ============================================================================
-// HỆ SỐ CÂN BẰNG CÀY CUỐC SOLO (-20% ĐỘ GẮT SO VỚI BẢN GỐC ZING ME 2009)
+// HỆ SỐ CÂN BẰNG SOLO V2.0.2 (KHÔNG THIU/CHÁY + ĂN RANDOM 1-4 MÓN THEO TỶ LỆ)
 // ============================================================================
 
 export const EXPANSION_TIERS: readonly ExpansionTier[] = [
@@ -30,18 +30,6 @@ export function getExpRequiredForLevel(level: number): number {
     return Math.round(65 * Math.pow(level - 1, 1.48));
   }
   return Math.round(240 * Math.pow(level - 1, 1.76) * 0.8);
-}
-
-// Thời gian giữ tươi trên bếp sau khi chín: max(45p, 2.5x cookTime); tối thiểu 12h cho món >= 5h
-export function getFreshnessWindowMs(cookTimeSec: number): number {
-  const min45m = 45 * 60 * 1000;
-  const scaled = cookTimeSec * 1000 * 2.5;
-  const fiveHoursSec = 5 * 3600;
-  const minOvernight12h = 12 * 3600 * 1000;
-  if (cookTimeSec >= fiveHoursSec) {
-    return Math.max(minOvernight12h, scaled);
-  }
-  return Math.max(min45m, scaled);
 }
 
 // Ngưỡng mẻ nấu lên [2★, 3★, 4★, 5★, Vương Miện] theo độ dài món
@@ -81,18 +69,27 @@ export function calculateStarServings(baseServings: number, starLevel: number): 
   return Math.max(1, Math.round(baseServings * (1 + Math.max(0, starLevel - 1) * STAR_YIELD_BONUS_PER_LEVEL)));
 }
 
-// Tốc độ khách & thể lực nhân viên ưu ái chế độ chơi một mình (+20% / -20% / 1.5x)
+// Thời gian ăn bản v2.0.1 = 4.2s -> v2.0.2 cộng +5s thành 9.2s cho 1 món, thêm +5s mỗi món gọi thêm (2: 14.2s, 3: 19.2s, 4: 24.2s)
+export const LEGACY_V201_EAT_DURATION_SEC = 4.2;
+export const EXTRA_EAT_SEC_PER_DISH = 5;
+export const CUSTOMER_EAT_DURATION_SEC = LEGACY_V201_EAT_DURATION_SEC + EXTRA_EAT_SEC_PER_DISH; // 9.2s
 export const CUSTOMER_WALK_SPEED_TILES_PER_SEC = 2.45;
-export const CUSTOMER_EAT_DURATION_SEC = 4.2;
+export const RUSH_TICKET_DURATION_MS = 3 * 60 * 1000; // 3 phút x2 tốc độ khách vào
+
+export function computeCustomerEatDurationSec(dishCount: number, isTutorialStep3: boolean): number {
+  if (isTutorialStep3) return 7.4; // Tutorial Bước 3 giữ 1 món (2.4s + 5s)
+  const count = Math.min(4, Math.max(1, Math.round(dishCount)));
+  return Number((CUSTOMER_EAT_DURATION_SEC + (count - 1) * EXTRA_EAT_SEC_PER_DISH).toFixed(1));
+}
+
 export const STAFF_WALK_SPEED_TILES_PER_SEC = 2.85;
 export const STAFF_LOW_STAMINA_THRESHOLD = 20;
 export const STAFF_LOW_STAMINA_SPEED_FACTOR = 0.52;
 export const STAFF_STAMINA_DRAIN_PER_MIN = 1.6;
 export const STAFF_REST_RECOVERY_PER_MIN = 6.0;
-export const CHEF_COOK_SPEED_BONUS_EACH = 0.04; // Mỗi Đầu bếp tỉnh táo tăng 4% tốc độ nấu (tối đa +24%)
-export const SPICE_INSTANT_REDUCTION_RATIO = 0.35; // Gia vị tăng tốc giảm ngay 35% tổng thời gian món (tối thiểu 15p)
+export const CHEF_COOK_SPEED_BONUS_EACH = 0.04;
+export const SPICE_INSTANT_REDUCTION_RATIO = 0.35;
 
-export const FRESHNESS_WARNING_RATIO = 0.25;
 export const AUTO_SAVE_INTERVAL_MS = 5_000;
 export const MIN_OFFLINE_REPORT_SEC = 45;
 

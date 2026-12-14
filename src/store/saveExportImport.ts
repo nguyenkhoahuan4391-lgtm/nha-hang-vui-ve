@@ -1,7 +1,7 @@
 import { EXPANSION_TIERS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import type { GridSize, PlacedFurniture } from '../types/game';
-import type { PersistedSavePayload } from './storeHelpers';
+import { type PersistedSavePayload, sanitizeFurnitureState } from './storeHelpers';
 
 // ============================================================================
 // XUẤT / NHẬP FILE SAVE (.JSON) AN TOÀN + KIỂM ĐỊNH CẤU TRÚC CHỐNG FILE HỎNG
@@ -112,6 +112,7 @@ export function validateAndParseImportedSave(
     ok: true,
     data: {
       ...verifiedData,
+      furniture: sanitizeFurnitureState(verifiedData.furniture),
       schemaVersion: SAVE_SCHEMA_VERSION,
       isPlayerInitialized: true,
       tutorialStep: verifiedData.tutorialStep ?? 'done',

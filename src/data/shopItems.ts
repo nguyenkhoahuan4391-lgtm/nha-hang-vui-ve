@@ -37,12 +37,12 @@ export const CONSUMABLE_ITEMS: readonly ConsumableItem[] = [
     accentColor: '#EA580C',
   },
   {
-    id: 'anti_spoil',
-    name: 'Thẻ Chống Thiu Hoàng Kim',
-    priceCoins: 320,
+    id: 'rush_ticket',
+    name: 'Vé Gọi Khách Đông x2',
+    priceCoins: 280,
     priceStars: 1,
-    description: 'Gắn lên bếp bảo vệ món ăn không bao giờ bị cháy/thiu kể cả khi để qua nhiều ngày.',
-    effectLabel: 'Khóa tươi vĩnh viễn',
+    description: 'Phát tờ rơi khuyến mãi giúp gấp đôi tốc độ thực khách ghé quán trong 3 phút.',
+    effectLabel: 'x2 Khách vào (3p)',
     accentColor: '#EAB308',
   },
   {

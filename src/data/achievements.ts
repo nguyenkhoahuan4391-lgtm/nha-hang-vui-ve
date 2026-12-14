@@ -1,16 +1,18 @@
-import { ALL_RECIPES, checkRecipeUnlocked } from './recipes';
+import { CATALOG_MAP } from '../constants/starterData';
 import type {
   AchievementCategory,
   AchievementDef,
   AchievementMetric,
   GridSize,
+  PlacedFurniture,
   PlayerStats,
   RecipeMastery,
   StaffMember,
 } from '../types/game';
+import { ALL_RECIPES, checkRecipeUnlocked } from './recipes';
 
 // ============================================================================
-// ĐỦ CHÍNH XÁC 60 THÀNH TỰU DÀI HẠN (6 HẠNG MỤC × 10 MỐC = 60 THÀNH TỰU)
+// ĐỦ CHÍNH XÁC 60 THÀNH TỰU DÀI HẠN (6 HẠNG MỤC × 10 MỐC = 60 THÀNH TỰU SOLO)
 // ============================================================================
 
 export const ACHIEVEMENT_TABS: readonly { id: AchievementCategory | 'all'; label: string }[] = [
@@ -19,7 +21,7 @@ export const ACHIEVEMENT_TABS: readonly { id: AchievementCategory | 'all'; label
   { id: 'encyclopedia', label: 'Bách Khoa Ẩm Thực (10)' },
   { id: 'tycoon', label: 'Đại Gia Nhà Hàng (10)' },
   { id: 'manager', label: 'Quản Lý Tài Ba (10)' },
-  { id: 'neighbor', label: 'Hàng Xóm Thân Thiện (10)' },
+  { id: 'interior', label: 'Không Gian & Vệ Sinh (10)' },
   { id: 'vip', label: 'Chủ Tiệc VIP (10)' },
 ] as const;
 
@@ -64,7 +66,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'ach_31', category: 'manager', title: 'Đồng Đội Mới', description: 'Sở hữu đội ngũ từ 4 nhân viên trở lên.', metric: 'hired_staff', target: 4, rewardCoins: 600, rewardExp: 140, rewardStars: 1 },
   { id: 'ach_32', category: 'manager', title: 'Biệt Đội Sáu Người', description: 'Tuyển dụng 6 nhân viên phục vụ nhà hàng.', metric: 'hired_staff', target: 6, rewardCoins: 2800, rewardExp: 600, rewardStars: 2 },
   { id: 'ach_33', category: 'manager', title: 'Đội Hình Tinh Nhuệ', description: 'Tuyển dụng 8 nhân viên chuyên nghiệp.', metric: 'hired_staff', target: 8, rewardCoins: 9500, rewardExp: 2100, rewardStars: 3 },
-  { id: 'ach_34', category: 'manager', title: 'Thập Đại Danh Trù', description: 'Tuyển đủ trọn bộ 10 nhân viên bạn bè!', metric: 'hired_staff', target: 10, rewardCoins: 28000, rewardExp: 5500, rewardStars: 6 },
+  { id: 'ach_34', category: 'manager', title: 'Thập Đại Danh Trù', description: 'Tuyển đủ trọn bộ 10 nhân viên đắc lực!', metric: 'hired_staff', target: 10, rewardCoins: 28000, rewardExp: 5500, rewardStars: 6 },
   { id: 'ach_35', category: 'manager', title: 'Quán Quen Đầu Phố', description: 'Đưa chỉ số Độ nổi tiếng đạt mốc 85/100.', metric: 'popularity', target: 85, rewardCoins: 900, rewardExp: 200, rewardStars: 1 },
   { id: 'ach_36', category: 'manager', title: 'Trăm Khách Hài Lòng', description: 'Đạt tuyệt đối 100/100 điểm Độ nổi tiếng!', metric: 'popularity', target: 100, rewardCoins: 3200, rewardExp: 750, rewardStars: 3 },
   { id: 'ach_37', category: 'manager', title: 'Chủ Quán Vững Tay', description: 'Đạt Cấp độ người chơi Lv.15.', metric: 'player_level', target: 15, rewardCoins: 2000, rewardExp: 450, rewardStars: 2 },
@@ -72,17 +74,17 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'ach_39', category: 'manager', title: 'Đại Sư Quản Trị', description: 'Đạt Cấp độ người chơi Lv.70.', metric: 'player_level', target: 70, rewardCoins: 38000, rewardExp: 7500, rewardStars: 6 },
   { id: 'ach_40', category: 'manager', title: 'Đỉnh Cao Cấp 100', description: 'Chạm đỉnh Cấp độ tối đa Lv.100!', metric: 'player_level', target: 100, rewardCoins: 150000, rewardExp: 30000, rewardStars: 15 },
 
-  // --- 5. HÀNG XÓM THÂN THIỆN (10) ---
-  { id: 'ach_41', category: 'neighbor', title: 'Láng Giềng Tốt Bụng', description: 'Giúp hàng xóm quét rác hoặc đập gián 3 lần.', metric: 'neighbor_helps', target: 3, rewardCoins: 350, rewardExp: 80, rewardStars: 1 },
-  { id: 'ach_42', category: 'neighbor', title: 'Cây Chổi Vàng Khu Phố', description: 'Giúp hàng xóm quét rác / đập gián 15 lần.', metric: 'neighbor_helps', target: 15, rewardCoins: 1400, rewardExp: 320, rewardStars: 1 },
-  { id: 'ach_43', category: 'neighbor', title: 'Hiệp Sĩ Vệ Sinh', description: 'Giúp hàng xóm quét rác / đập gián 45 lần.', metric: 'neighbor_helps', target: 45, rewardCoins: 4500, rewardExp: 980, rewardStars: 2 },
-  { id: 'ach_44', category: 'neighbor', title: 'Đại Sứ Tình Thân Zing Me', description: 'Giúp hàng xóm quét rác / đập gián 120 lần.', metric: 'neighbor_helps', target: 120, rewardCoins: 14000, rewardExp: 3000, rewardStars: 4 },
-  { id: 'ach_45', category: 'neighbor', title: 'Sang Nhà Ăn Chực', description: 'Nếm thử món ngon tại quầy hàng xóm 2 lần.', metric: 'neighbor_tastes', target: 2, rewardCoins: 300, rewardExp: 75, rewardStars: 1 },
-  { id: 'ach_46', category: 'neighbor', title: 'Thực Thần Giao Lưu', description: 'Ăn chực món ngon nhà hàng xóm 12 lần.', metric: 'neighbor_tastes', target: 12, rewardCoins: 1500, rewardExp: 350, rewardStars: 2 },
-  { id: 'ach_47', category: 'neighbor', title: 'Khách Quen Mười Quán', description: 'Ăn chực món ngon nhà hàng xóm 40 lần.', metric: 'neighbor_tastes', target: 40, rewardCoins: 5800, rewardExp: 1250, rewardStars: 3 },
-  { id: 'ach_48', category: 'neighbor', title: 'Trò Đùa Tinh Nghịch', description: 'Rải rác hoặc thả gián trêu hàng xóm 2 lần.', metric: 'neighbor_pranks', target: 2, rewardCoins: 280, rewardExp: 65, rewardStars: 1 },
-  { id: 'ach_49', category: 'neighbor', title: 'Chúa Hề Khu Ẩm Thực', description: 'Trêu chọc vui vẻ quán hàng xóm 15 lần.', metric: 'neighbor_pranks', target: 15, rewardCoins: 1600, rewardExp: 360, rewardStars: 2 },
-  { id: 'ach_50', category: 'neighbor', title: 'Siêu Quậy Phố Cổ', description: 'Trêu chọc vui vẻ quán hàng xóm 50 lần.', metric: 'neighbor_pranks', target: 50, rewardCoins: 6200, rewardExp: 1300, rewardStars: 3 },
+  // --- 5. KHÔNG GIAN & VỆ SINH (10) ---
+  { id: 'ach_41', category: 'interior', title: 'Góc Quán Xinh Xắn', description: 'Bài trí từ 2 vật phẩm Trang trí hoặc WC trên sàn quán.', metric: 'placed_decor_count', target: 2, rewardCoins: 350, rewardExp: 80, rewardStars: 1 },
+  { id: 'ach_42', category: 'interior', title: 'Không Gian Nghệ Thuật', description: 'Bài trí từ 6 vật phẩm Trang trí hoặc WC làm đẹp nhà hàng.', metric: 'placed_decor_count', target: 6, rewardCoins: 1400, rewardExp: 320, rewardStars: 1 },
+  { id: 'ach_43', category: 'interior', title: 'Tuyệt Tác Sảnh Hoa', description: 'Bài trí từ 14 vật phẩm Trang trí hoặc WC khắp sảnh quán.', metric: 'placed_decor_count', target: 14, rewardCoins: 4500, rewardExp: 980, rewardStars: 2 },
+  { id: 'ach_44', category: 'interior', title: 'Mở Thêm Bếp Hồng', description: 'Lắp đặt tổng cộng từ 3 Bếp nấu & Quầy thức ăn trong quán.', metric: 'stove_counter_count', target: 3, rewardCoins: 650, rewardExp: 150, rewardStars: 1 },
+  { id: 'ach_45', category: 'interior', title: 'Dây Chuyền Bếp Trưởng', description: 'Lắp đặt tổng cộng từ 6 Bếp nấu & Quầy thức ăn trong quán.', metric: 'stove_counter_count', target: 6, rewardCoins: 2400, rewardExp: 520, rewardStars: 2 },
+  { id: 'ach_46', category: 'interior', title: 'Đại Gian Bếp Hoàng Gia', description: 'Vận hành cùng lúc từ 10 Bếp nấu & Quầy thức ăn trên sàn.', metric: 'stove_counter_count', target: 10, rewardCoins: 8200, rewardExp: 1750, rewardStars: 3 },
+  { id: 'ach_47', category: 'interior', title: 'Bàn Ăn Tinh Tươm', description: 'Dọn sạch đĩa bẩn trên bàn ăn tổng cộng 5 lần.', metric: 'tables_cleaned', target: 5, rewardCoins: 300, rewardExp: 75, rewardStars: 1 },
+  { id: 'ach_48', category: 'interior', title: 'Chuẩn Vệ Sinh Năm Sao', description: 'Dọn sạch đĩa bẩn trên bàn ăn tổng cộng 40 lần.', metric: 'tables_cleaned', target: 40, rewardCoins: 1500, rewardExp: 350, rewardStars: 2 },
+  { id: 'ach_49', category: 'interior', title: 'Sàn Quán Sáng Bóng', description: 'Dọn sạch đĩa bẩn trên bàn ăn tổng cộng 180 lần.', metric: 'tables_cleaned', target: 180, rewardCoins: 5800, rewardExp: 1250, rewardStars: 3 },
+  { id: 'ach_50', category: 'interior', title: 'Biểu Tượng Sạch Đẹp', description: 'Dọn sạch đĩa bẩn trên bàn ăn tổng cộng 600 lần.', metric: 'tables_cleaned', target: 600, rewardCoins: 16000, rewardExp: 3400, rewardStars: 4 },
 
   // --- 6. CHỦ TIỆC VIP (10) ---
   { id: 'ach_51', category: 'vip', title: 'Bàn Tiệc VIP Đầu Tiên', description: 'Hoàn thành giao 1 Đơn Đặt Tiệc VIP.', metric: 'vip_completed', target: 1, rewardCoins: 600, rewardExp: 150, rewardStars: 1 },
@@ -97,17 +99,20 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'ach_60', category: 'vip', title: 'Huyền Thoại Tiệc Hoàng Gia', description: 'Hoàn thành giao 180 Đơn Đặt Tiệc VIP!', metric: 'vip_completed', target: 180, rewardCoins: 180000, rewardExp: 36000, rewardStars: 15 },
 ];
 
+export interface AchievementMetricContext {
+  level: number;
+  gridSize: GridSize;
+  popularity: number;
+  luxuryScore: number;
+  furniture: readonly PlacedFurniture[];
+  staff: readonly StaffMember[];
+  recipeMastery: Record<string, RecipeMastery>;
+  stats: PlayerStats;
+}
+
 export function getAchievementMetricValue(
   metric: AchievementMetric,
-  ctx: {
-    level: number;
-    gridSize: GridSize;
-    popularity: number;
-    luxuryScore: number;
-    staff: readonly StaffMember[];
-    recipeMastery: Record<string, RecipeMastery>;
-    stats: PlayerStats;
-  }
+  ctx: AchievementMetricContext
 ): number {
   switch (metric) {
     case 'total_batches_cooked':
@@ -116,12 +121,18 @@ export function getAchievementMetricValue(
       return ctx.stats.totalPlatesSold;
     case 'total_coins_earned':
       return ctx.stats.totalCoinsEarned;
-    case 'neighbor_helps':
-      return ctx.stats.neighborHelps;
-    case 'neighbor_tastes':
-      return ctx.stats.neighborTastes;
-    case 'neighbor_pranks':
-      return ctx.stats.neighborPranks;
+    case 'tables_cleaned':
+      return ctx.stats.totalTablesCleaned;
+    case 'placed_decor_count':
+      return ctx.furniture.filter((f) => {
+        const cat = CATALOG_MAP.get(f.itemId)?.category;
+        return cat === 'decor' || cat === 'wc';
+      }).length;
+    case 'stove_counter_count':
+      return ctx.furniture.filter((f) => {
+        const cat = CATALOG_MAP.get(f.itemId)?.category;
+        return cat === 'stove' || cat === 'counter';
+      }).length;
     case 'vip_completed':
       return ctx.stats.vipCompleted;
     case 'grid_size':

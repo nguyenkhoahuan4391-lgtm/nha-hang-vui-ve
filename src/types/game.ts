@@ -78,10 +78,14 @@ export interface StoveSlotState {
   recipeId: string | null;
   startedAt: number | null;
   finishAt: number | null;
-  spoilAt: number | null;
   servingsReady: number;
-  status: 'idle' | 'cooking' | 'ready' | 'spoiled';
-  antiSpoilProtected?: boolean;
+  status: 'idle' | 'cooking' | 'ready';
+}
+
+export interface OrderedDishItem {
+  recipeId: string;
+  unitPrice: number;
+  starLevel: number;
 }
 
 export interface CounterSlotState {
@@ -101,7 +105,7 @@ export interface PlacedFurniture {
   stoveState?: StoveSlotState;
   counterState?: CounterSlotState;
   dirtyPlates?: number;
-  activeDishId?: string | null;
+  activeDishes?: OrderedDishItem[];
 }
 
 // 8 nền ẩm thực chuẩn Sổ Thực Đơn 200 món
@@ -190,7 +194,7 @@ export interface RecipeMastery {
   hasCrown: boolean;
 }
 
-export type ConsumableId = 'spice_speed' | 'anti_spoil' | 'energy_drink' | 'feast_meal';
+export type ConsumableId = 'spice_speed' | 'rush_ticket' | 'energy_drink' | 'feast_meal';
 
 export interface ConsumableItem {
   id: ConsumableId;
@@ -263,13 +267,13 @@ export interface SceneAgent {
   speed: number;
   state: 'idle' | 'walking' | 'working' | 'sitting' | 'eating' | 'leaving';
   waitTimer: number;
+  eatDurationSec?: number;
   bubble: AgentMoodBubble;
   bubbleTimer: number;
   seatedChairUid?: string;
   diningTableUid?: string;
-  orderedRecipeId?: string;
-  orderedUnitPrice?: number;
-  carryingRecipeId?: string;
+  orderedDishes?: OrderedDishItem[];
+  carryingDishes?: OrderedDishItem[];
   targetCustomerAgentId?: string;
   targetFurnitureUid?: string;
   appearance: ChibiAppearance;
@@ -290,7 +294,6 @@ export interface FloatingText {
 export interface OfflineReport {
   awaySeconds: number;
   dishesFinished: number;
-  dishesSpoiled: number;
   platesSold: number;
   coinsEarned: number;
   expEarned: number;

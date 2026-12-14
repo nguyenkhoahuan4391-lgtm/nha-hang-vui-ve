@@ -1,9 +1,7 @@
 import { ACHIEVEMENTS, getAchievementMetricValue } from '../data/achievements';
-import { getTodayDayKey } from '../data/neighbors';
-import { generateDailyVipOrders } from '../data/vipOrders';
+import { generateDailyVipOrders, getTodayDayKey } from '../data/vipOrders';
 import { soundEngine } from '../engine/audio';
 import { applyExpAndLevelUp } from '../engine/cookingEngine';
-import { prependJournalEntry } from './neighborActions';
 import { computeLuxuryScore } from './storeHelpers';
 import type { GameStoreState } from './useGameStore';
 
@@ -83,13 +81,6 @@ export function createVipAndAchievementActions(
             totalCoinsEarned: s.stats.totalCoinsEarned + order.rewardCoins,
             vipCompleted: s.stats.vipCompleted + 1,
           },
-          journal: prependJournalEntry(
-            s.journal,
-            order.clientName,
-            'vip',
-            `Hoàn thành ${order.title} cho ${order.clientName} (+${order.rewardCoins.toLocaleString('vi-VN')} Xu, +${order.rewardStars} Sao)!`,
-            false
-          ),
         });
         showToast(
           `Hoàn tất ${order.title}! Nhận +${order.rewardCoins.toLocaleString('vi-VN')} Xu & +${order.rewardStars} Zing Sao!`
@@ -129,6 +120,7 @@ export function createVipAndAchievementActions(
         gridSize: s.gridSize,
         popularity: s.popularity,
         luxuryScore: computeLuxuryScore(s),
+        furniture: s.furniture,
         staff: s.staff,
         recipeMastery: s.recipeMastery,
         stats: s.stats,
@@ -160,6 +152,7 @@ export function createVipAndAchievementActions(
           gridSize: s.gridSize,
           popularity: s.popularity,
           luxuryScore: lux,
+          furniture: s.furniture,
           staff: s.staff,
           recipeMastery: s.recipeMastery,
           stats: s.stats,

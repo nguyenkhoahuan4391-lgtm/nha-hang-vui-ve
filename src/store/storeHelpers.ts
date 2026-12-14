@@ -1,19 +1,13 @@
-import { CATALOG_MAP, createInitialFurniture } from '../constants/starterData';
-import { ensureDailyNeighborStates, getTodayDayKey } from '../data/neighbors';
+import { createInitialFurniture } from '../constants/starterData';
 import { createInitialStaffRoster, DEFAULT_OWNER_PROFILE } from '../data/staffCandidates';
-import { generateDailyVipOrders } from '../data/vipOrders';
+import { generateDailyVipOrders, getTodayDayKey } from '../data/vipOrders';
 import { soundEngine } from '../engine/audio';
 import { simulateOfflineProgress } from '../engine/cookingEngine';
-import { getRotatedSpan } from '../engine/isoMath';
 import type {
   AudioSettings,
   ConsumableId,
-  Direction,
   FloorHazard,
-  FurnitureCatalogItem,
   GridSize,
-  JournalEntry,
-  NeighborDailyState,
   OwnerProfile,
   PlacedFurniture,
   PlayerStats,
@@ -22,11 +16,18 @@ import type {
   TutorialStep,
   VipOrder,
 } from '../types/game';
+import {
+  canPlaceFurnitureAt,
+  computeLuxuryScore,
+  sanitizeFurnitureState,
+} from './placementHelpers';
 import { SAVE_SCHEMA_VERSION } from './saveExportImport';
 import type { GameStoreState } from './useGameStore';
 
+export { canPlaceFurnitureAt, computeLuxuryScore, sanitizeFurnitureState };
+
 // ============================================================================
-// LƯU TRỮ LOCALSTORAGE V4 (KHỞI ĐẦU LEVEL 1 TỪ CON SỐ 0 + MIGRATION DEMO CŨ)
+// LƯU TRỮ LOCALSTORAGE V4 (SOLO V2.0.2 — TỰ ĐỘNG CỨU BẾP THIU/CHÁY SAVE CŨ)
 // ============================================================================
 
 export const SAVE_KEY = 'nha_hang_vui_ve_hd_save_v4';
@@ -57,14 +58,13 @@ export interface PersistedSavePayload {
   owner: OwnerProfile;
   staff: StaffMember[];
   floorHazards: FloorHazard[];
-  neighborStates: Record<string, NeighborDailyState>;
-  journal: JournalEntry[];
   vipDayKey: string;
   vipRefreshCount: number;
   vipOrders: VipOrder[];
   claimedAchievements: string[];
   stats: PlayerStats;
   audio: AudioSettings;
+  rushBoostUntil: number;
   lastSavedAt: number;
 }
 
@@ -95,24 +95,12 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     wallId: 'wall_vn_cream',
     furniture: createInitialFurniture(),
     inventory: {},
-    consumables: { spice_speed: 0, anti_spoil: 0, energy_drink: 0, feast_meal: 0 },
+    consumables: { spice_speed: 0, rush_ticket: 0, energy_drink: 0, feast_meal: 0 },
     ownedSurfaces: ['floor_vn_terracotta', 'wall_vn_cream'],
     recipeMastery: {},
     owner: DEFAULT_OWNER_PROFILE,
     staff: createInitialStaffRoster(),
-    visitingNeighborId: null,
     floorHazards: [],
-    neighborStates: ensureDailyNeighborStates(undefined, nowMs),
-    journal: [
-      {
-        id: 'welcome_lv1_log',
-        timestamp: nowMs,
-        actorName: 'Bếp Trưởng Tèo',
-        type: 'gift',
-        message: 'Chúc mừng bạn mở quán mới từ Level 1! Hãy nấu mẻ Trứng Chiên đầu tiên để đón khách nhé!',
-        unread: false,
-      },
-    ],
     vipDayKey: today,
     vipRefreshCount: 0,
     vipOrders: generateDailyVipOrders(today, 1, {}, 0),
@@ -121,18 +109,18 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
       totalBatchesCooked: 0,
       totalPlatesSold: 0,
       totalCoinsEarned: 0,
-      neighborHelps: 0,
-      neighborTastes: 0,
-      neighborPranks: 0,
+      totalTablesCleaned: 0,
       vipCompleted: 0,
     },
     audio: defaultAudio,
+    rushBoostUntil: 0,
     lastSavedAt: nowMs,
     offlineReport: null,
     layoutVersion: 1,
     buildMode: false,
     selectedPlacedUid: null,
     selectedStoveUid: null,
+    inspectedFurnitureUid: null,
     hoveredTile: null,
     draft: {
       mode: 'none',
@@ -159,6 +147,7 @@ export function applyPersistedPayloadToState(
     return base;
   }
 
+  const rescuedFurniture = sanitizeFurnitureState(parsed.furniture);
   const savedStaff =
     Array.isArray(parsed.staff) && parsed.staff.length > 0 ? parsed.staff : base.staff;
   const savedAt = typeof parsed.lastSavedAt === 'number' ? parsed.lastSavedAt : nowMs;
@@ -169,10 +158,10 @@ export function applyPersistedPayloadToState(
 
   const sim = runOfflineSim
     ? simulateOfflineProgress(
-        parsed.furniture, savedStaff, savedPop, savedLv, savedExp, savedCoins, savedAt, nowMs
+        rescuedFurniture, savedStaff, savedPop, savedLv, savedExp, savedCoins, savedAt, nowMs
       )
     : {
-        furniture: parsed.furniture,
+        furniture: rescuedFurniture,
         staff: savedStaff,
         level: savedLv,
         exp: savedExp,
@@ -187,7 +176,22 @@ export function applyPersistedPayloadToState(
   const audio: AudioSettings = { ...base.audio, ...(parsed.audio ?? {}) };
   soundEngine.syncSettings(audio);
 
-  const prevStats = { ...base.stats, ...(parsed.stats ?? {}) };
+  // Quy đổi thẻ anti_spoil cũ sang Vé Gọi Khách Đông x2 để người chơi không mất vật phẩm
+  const rawCons = (parsed.consumables ?? {}) as Partial<Record<ConsumableId | 'anti_spoil', number>>;
+  const migratedConsumables: Record<ConsumableId, number> = {
+    spice_speed: rawCons.spice_speed ?? 0,
+    rush_ticket: (rawCons.rush_ticket ?? 0) + (rawCons.anti_spoil ?? 0),
+    energy_drink: rawCons.energy_drink ?? 0,
+    feast_meal: rawCons.feast_meal ?? 0,
+  };
+
+  const rawVipOrders = isSameVipDay ? parsed.vipOrders! : generateDailyVipOrders(today, sim.level, mastery, 0);
+  const safeVipOrders: VipOrder[] = rawVipOrders.map((o) => ({
+    ...o,
+    rewardConsumable: (o.rewardConsumable as string) === 'anti_spoil' ? 'rush_ticket' : o.rewardConsumable,
+  }));
+
+  const rawStats = parsed.stats ?? base.stats;
   const offlineCoins = sim.report?.coinsEarned ?? 0;
   const offlinePlates = sim.report?.platesSold ?? 0;
   const validTutorial: TutorialStep =
@@ -217,24 +221,25 @@ export function applyPersistedPayloadToState(
     wallId: parsed.wallId ?? base.wallId,
     furniture: sim.furniture,
     inventory: parsed.inventory ?? base.inventory,
-    consumables: { ...base.consumables, ...(parsed.consumables ?? {}) },
+    consumables: migratedConsumables,
     ownedSurfaces: parsed.ownedSurfaces ?? base.ownedSurfaces,
     recipeMastery: mastery,
     owner: parsed.owner ?? base.owner,
     staff: sim.staff,
     floorHazards: Array.isArray(parsed.floorHazards) ? parsed.floorHazards : [],
-    neighborStates: ensureDailyNeighborStates(parsed.neighborStates, nowMs),
-    journal: Array.isArray(parsed.journal) && parsed.journal.length > 0 ? parsed.journal : base.journal,
     vipDayKey: today,
     vipRefreshCount: isSameVipDay ? (parsed.vipRefreshCount ?? 0) : 0,
-    vipOrders: isSameVipDay ? parsed.vipOrders! : generateDailyVipOrders(today, sim.level, mastery, 0),
+    vipOrders: safeVipOrders,
     claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
     stats: {
-      ...prevStats,
-      totalCoinsEarned: prevStats.totalCoinsEarned + offlineCoins,
-      totalPlatesSold: prevStats.totalPlatesSold + offlinePlates,
+      totalBatchesCooked: rawStats.totalBatchesCooked ?? 0,
+      totalPlatesSold: (rawStats.totalPlatesSold ?? 0) + offlinePlates,
+      totalCoinsEarned: (rawStats.totalCoinsEarned ?? 0) + offlineCoins,
+      totalTablesCleaned: rawStats.totalTablesCleaned ?? 0,
+      vipCompleted: rawStats.vipCompleted ?? 0,
     },
     audio,
+    rushBoostUntil: typeof parsed.rushBoostUntil === 'number' ? parsed.rushBoostUntil : 0,
     lastSavedAt: nowMs,
     offlineReport: sim.report,
     activeModal: 'none',
@@ -244,7 +249,6 @@ export function applyPersistedPayloadToState(
 
 export function loadInitialGameState(): GameStoreState {
   try {
-    // Dọn sạch các save demo Lv.8 cũ (v1/v2/v3) để đưa người chơi về Màn hình Chào sạch
     for (const oldKey of LEGACY_DEMO_KEYS) {
       if (localStorage.getItem(oldKey) !== null) {
         localStorage.removeItem(oldKey);
@@ -284,14 +288,13 @@ export function extractPersistedPayload(state: GameStoreState): PersistedSavePay
     owner: state.owner,
     staff: state.staff,
     floorHazards: state.floorHazards,
-    neighborStates: state.neighborStates,
-    journal: state.journal,
     vipDayKey: state.vipDayKey,
     vipRefreshCount: state.vipRefreshCount,
     vipOrders: state.vipOrders,
     claimedAchievements: state.claimedAchievements,
     stats: state.stats,
     audio: state.audio,
+    rushBoostUntil: state.rushBoostUntil,
     lastSavedAt: Date.now(),
   };
 }
@@ -303,40 +306,4 @@ export function persistGameState(state: GameStoreState): void {
   } catch {
     // Bỏ qua nếu trình duyệt khóa localStorage
   }
-}
-
-export function computeLuxuryScore(s: GameStoreState): number {
-  let score = 0;
-  for (const placed of s.furniture) score += CATALOG_MAP.get(placed.itemId)?.luxury ?? 0;
-  score += CATALOG_MAP.get(s.floorId)?.luxury ?? 0;
-  score += CATALOG_MAP.get(s.wallId)?.luxury ?? 0;
-  return score;
-}
-
-export function canPlaceFurnitureAt(
-  gridSize: GridSize,
-  furniture: readonly PlacedFurniture[],
-  catalog: FurnitureCatalogItem,
-  gx: number,
-  gy: number,
-  rotation: Direction,
-  ignoreUid: string | null = null
-): boolean {
-  const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, rotation);
-  if (gx < 0 || gy < 0 || gx + spanX > gridSize || gy + spanY > gridSize) return false;
-  for (const other of furniture) {
-    if (other.uid === ignoreUid) continue;
-    const otherMeta = CATALOG_MAP.get(other.itemId);
-    if (!otherMeta) continue;
-    const otherSpan = getRotatedSpan(otherMeta.width, otherMeta.depth, other.rotation);
-    if (
-      gx < other.gx + otherSpan.spanX &&
-      gx + spanX > other.gx &&
-      gy < other.gy + otherSpan.spanY &&
-      gy + spanY > other.gy
-    ) {
-      return false;
-    }
-  }
-  return true;
 }

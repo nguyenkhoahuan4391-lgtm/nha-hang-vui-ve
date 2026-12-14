@@ -1,31 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActionDock } from './components/ActionDock';
-import { BuildDrawer } from './components/BuildDrawer';
 import { ExpansionModal } from './components/ExpansionModal';
+import { FloorInspectPopover } from './components/FloorInspectPopover';
 import { GameCanvas } from './components/GameCanvas';
 import { AchievementsModal } from './components/modals/AchievementsModal';
 import { CookbookModal } from './components/modals/CookbookModal';
 import { CreateRestaurantModal } from './components/modals/CreateRestaurantModal';
 import { InventoryModal } from './components/modals/InventoryModal';
 import { IosFullscreenModal } from './components/modals/IosFullscreenModal';
-import { JournalModal } from './components/modals/JournalModal';
 import { OfflineSummaryModal } from './components/modals/OfflineSummaryModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { ShopModal } from './components/modals/ShopModal';
 import { StaffModal } from './components/modals/StaffModal';
 import { VipPartyModal } from './components/modals/VipPartyModal';
-import { NeighborBar } from './components/NeighborBar';
 import { OrientationOverlay } from './components/OrientationOverlay';
+import { PlacementToolbar } from './components/PlacementToolbar';
 import { StartScreen } from './components/StartScreen';
 import { StoveQuickPopover } from './components/StoveQuickPopover';
 import { TopHud } from './components/TopHud';
 import { type CameraBridgeHandle, TutorialOverlay } from './components/TutorialOverlay';
-import { VisitNeighborBanner } from './components/VisitNeighborBanner';
 import { useGameStore } from './store/useGameStore';
 import { installVisualViewportSync } from './utils/fullscreen';
 
 // ============================================================================
-// ROOT APP V2.0.1 — ĐỒNG BỘ 4 CHUẨN MÀN HÌNH + VISUALVIEWPORT + FULLSCREEN iOS
+// ROOT APP V2.0.2 — SOLO EDITION, SCULTA-3D SVG, SẮP XẾP QUÁN & INSPECT BÀN/QUẦY
 // ============================================================================
 
 export const App: React.FC = () => {
@@ -57,10 +55,9 @@ export const App: React.FC = () => {
           <GameCanvas cameraActionRef={cameraActionRef} />
 
           <TutorialOverlay cameraActionRef={cameraActionRef} />
-          <VisitNeighborBanner />
           <StoveQuickPopover />
-          <BuildDrawer />
-          <NeighborBar />
+          <FloorInspectPopover cameraActionRef={cameraActionRef} />
+          <PlacementToolbar />
           <ActionDock />
 
           <CookbookModal />
@@ -69,7 +66,6 @@ export const App: React.FC = () => {
           <StaffModal />
           <VipPartyModal />
           <AchievementsModal />
-          <JournalModal />
           <ExpansionModal />
           <SettingsModal />
           <OfflineSummaryModal />

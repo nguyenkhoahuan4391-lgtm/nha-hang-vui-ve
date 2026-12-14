@@ -9,6 +9,7 @@ import {
   Star,
   Volume2,
   VolumeX,
+  Zap,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -49,6 +50,7 @@ export const TopHud: React.FC<TopHudProps> = ({
   const popularity = useGameStore((s) => s.popularity);
   const gridSize = useGameStore((s) => s.gridSize);
   const audio = useGameStore((s) => s.audio);
+  const rushBoostUntil = useGameStore((s) => s.rushBoostUntil);
   const luxury = useGameStore(computeLuxuryScore);
   const [isFullscreen, setIsFullscreen] = useState(() => isCurrentlyFullscreen());
 
@@ -75,6 +77,7 @@ export const TopHud: React.FC<TopHudProps> = ({
   const nextExp = getNextLevelExp(level);
   const expPct = Math.min(100, Math.round((exp / nextExp) * 100));
   const soundOn = audio.bgmEnabled || audio.sfxEnabled;
+  const rushRemSec = rushBoostUntil > Date.now() ? Math.ceil((rushBoostUntil - Date.now()) / 1000) : 0;
 
   return (
     <header className="pointer-events-none fixed top-0 inset-x-0 z-20 safe-top flex items-center justify-between gap-1.5">
@@ -101,6 +104,13 @@ export const TopHud: React.FC<TopHudProps> = ({
       </div>
 
       <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto">
+        {rushRemSec > 0 && (
+          <CompactPill
+            icon={<Zap className="w-3.5 h-3.5 text-[#EA580C] fill-[#FACC15]" />}
+            value={`x2 (${rushRemSec}s)`}
+            bg="bg-[#FEF9C3]"
+          />
+        )}
         <CompactPill
           icon={<Coins className="w-3.5 h-3.5 text-[#D97706]" />}
           value={coins.toLocaleString('vi-VN')}
