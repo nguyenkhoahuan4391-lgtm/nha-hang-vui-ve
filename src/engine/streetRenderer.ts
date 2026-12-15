@@ -11,6 +11,7 @@ import {
 } from './isoMath';
 import { drawSeasonalOuterSidewalkDecor } from './seasonalAtmosphereRenderer';
 import { drawDoorPillar, drawSidewalkLampWithPedestal } from './wallFixturesRenderer';
+import { drawDoorwaySeasonalWreath } from './wallSeasonArt';
 
 // ============================================================================
 // BỜ TƯỜNG THẤP MẶT TIỀN, VỈA HÈ 4 Ô (Ô 1-2 ĐẶT ĐỒ NGOÀI TRỜI, Ô 3-4 PHỐ MÙA)
@@ -130,7 +131,7 @@ export function drawFrontStreetAndPerimeter(
   }
 
   drawSidewalkCurbs3D(ctx, gridSize, minGx, maxGx);
-  drawLowPerimeterWallsWithDoorCutout(ctx, gridSize, doorGx, wallItem);
+  drawLowPerimeterWallsWithDoorCutout(ctx, gridSize, doorGx, wallItem, seasonId);
 
   // Đẩy đèn đường ra rìa Ô 4 sát lòng đường & trang trí lễ hội dọc Ô 3-4
   for (const lampGx of [-2.4, doorGx - 2.6, doorGx + 3.5, gridSize + 2.5]) {
@@ -184,6 +185,22 @@ function drawSidewalkCurbs3D(
     ctx.fill();
     strokeHandDrawn(ctx, 1.2, ART_PALETTE.outlineMid);
   }
+  // Đường viền đá nổi tinh tế ngăn cách vùng 2 ô sân hiên đặt đồ (Ô 1-2) với 2 ô đi bộ ngoài (Ô 3-4)
+  const sep1 = gridToWorld(0, gridSize + 2);
+  const sep2 = gridToWorld(gridSize, gridSize + 2);
+  ctx.strokeStyle = 'rgba(146, 98, 52, 0.55)';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(sep1.wx, sep1.wy + 6);
+  ctx.lineTo(sep2.wx, sep2.wy + 6);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 248, 232, 0.75)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(sep1.wx, sep1.wy + 4.5);
+  ctx.lineTo(sep2.wx, sep2.wy + 4.5);
+  ctx.stroke();
+
   ctx.restore();
 }
 
@@ -191,7 +208,8 @@ function drawLowPerimeterWallsWithDoorCutout(
   ctx: CanvasRenderingContext2D,
   gridSize: GridSize,
   doorGx: number,
-  wallItem: FurnitureCatalogItem
+  wallItem: FurnitureCatalogItem,
+  seasonId: SeasonId | null
 ): void {
   const t = 0.2;
   const h = 11;
@@ -250,17 +268,14 @@ function drawLowPerimeterWallsWithDoorCutout(
   const pRight = gridToWorld(doorGx + 1.04, gridSize + t * 0.5);
   drawDoorPillar(ctx, pLeft.wx, pLeft.wy + 4);
   drawDoorPillar(ctx, pRight.wx, pRight.wy + 4);
+  drawDoorwaySeasonalWreath(ctx, pLeft.wx, pLeft.wy - 10, seasonId);
+  drawDoorwaySeasonalWreath(ctx, pRight.wx, pRight.wy - 10, seasonId);
   ctx.restore();
 }
 
 function drawLowWallStripX(
   ctx: CanvasRenderingContext2D,
-  gx1: number,
-  gx2: number,
-  gy: number,
-  t: number,
-  h: number,
-  wallItem: FurnitureCatalogItem
+  gx1: number, gx2: number, gy: number, t: number, h: number, wallItem: FurnitureCatalogItem
 ): void {
   const in1 = gridToWorld(gx1, gy);
   const in2 = gridToWorld(gx2, gy);
@@ -300,12 +315,7 @@ function drawLowWallStripX(
 
 function drawLowWallStripY(
   ctx: CanvasRenderingContext2D,
-  gx: number,
-  gy1: number,
-  gy2: number,
-  t: number,
-  h: number,
-  wallItem: FurnitureCatalogItem
+  gx: number, gy1: number, gy2: number, t: number, h: number, wallItem: FurnitureCatalogItem
 ): void {
   const in1 = gridToWorld(gx, gy1);
   const in2 = gridToWorld(gx, gy2);

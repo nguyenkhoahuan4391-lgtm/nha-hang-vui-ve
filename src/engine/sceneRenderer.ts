@@ -133,7 +133,7 @@ export function renderFullRestaurantScene(
   );
 
   // Gian hàng Quay Hòm CS2 ngoài trời ở khu đất bên trái góc mặt tiền quán
-  renderOutdoorGachaBooth(ctx, st.gridSize, timeSec, hoveredGachaBooth);
+  renderOutdoorGachaBooth(ctx, st.gridSize, timeSec, hoveredGachaBooth, seasonId);
 
   const hover = st.hoveredTile;
   const chairTucks = buildChairTableTuckMap(st.furniture);

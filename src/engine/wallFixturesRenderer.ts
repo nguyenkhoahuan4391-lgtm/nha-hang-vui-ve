@@ -69,6 +69,21 @@ export function drawRecessedWindow3D(
   ctx.lineTo(g1x + (g2x - g1x) * 0.46, g1Top + 8);
   ctx.stroke();
 
+  // Rèm vải mềm 2 bên góc trên trong ô cửa sổ tạo không khí tiệm ăn ấm cúng
+  ctx.fillStyle = 'rgba(254, 215, 170, 0.85)';
+  ctx.beginPath();
+  ctx.moveTo(g1x, g1Top);
+  ctx.lineTo(g1x + (g2x - g1x) * 0.28, g1Top + (g2Top - g1Top) * 0.28);
+  ctx.quadraticCurveTo(g1x + (g2x - g1x) * 0.12, (g1Top + g1Bot) * 0.46, g1x, g1Top + 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(g2x, g2Top);
+  ctx.lineTo(g2x - (g2x - g1x) * 0.28, g2Top - (g2Top - g1Top) * 0.28);
+  ctx.quadraticCurveTo(g2x - (g2x - g1x) * 0.12, (g2Top + g2Bot) * 0.46, g2x, g2Top + 16);
+  ctx.closePath();
+  ctx.fill();
+
   // Đố cửa chữ thập gỗ
   const midX = (g1x + g2x) * 0.5;
   ctx.beginPath();
@@ -177,6 +192,22 @@ export function drawExtrudedSignboard3D(
   }
 
   drawGlossHighlight(ctx, -halfW + 14, -9, 10, 1.9, 0, 0.32);
+
+  // Hai đèn rọi đồng mini trên đỉnh bảng hiệu hắt luồng sáng ấm xuống chữ tên quán
+  for (const lx of [-ropeX, ropeX]) {
+    const cone = ctx.createRadialGradient(lx, -14, 1, lx, -2, 26);
+    cone.addColorStop(0, 'rgba(254, 240, 138, 0.48)');
+    cone.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.ellipse(lx, -2, 24, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#F59E0B';
+    ctx.beginPath();
+    ctx.arc(lx, -15, 3.2, Math.PI, 0);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.1, ART_PALETTE.outlineDark);
+  }
 
   ctx.fillStyle = '#FEF3C7';
   ctx.textAlign = 'center';

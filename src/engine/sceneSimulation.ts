@@ -9,7 +9,8 @@ import {
   computeChairFacingTowardTable, computeTableDiningSnapshot,
   findAdjacentTable, rollCustomerWantedDishCount,
 } from './diningHelpers';
-import { buildNavigationGrid, findPathAStar, type NavigationGrid, vectorToDirection } from './pathfinding';
+import { buildNavigationGrid, type NavigationGrid, vectorToDirection } from './pathfinding';
+import { repathAllWalkingAgents } from './simStaffActions';
 import { assignAgentNextTask, handleStaffArrivalAtTarget, sendCustomerToExit } from './simTaskRouter';
 
 // ============================================================================
@@ -24,7 +25,7 @@ export interface SimulationCallbacks {
     isNobleCustomer?: boolean, otherEatingTablesCount?: number
   ) => void;
   onCleanTablePlates: (tableUid: string, gx: number, gy: number, staffId?: string) => void;
-  onChefAutoServeStove: (stoveUid: string, staffId?: string) => void;
+  onChefAutoServeStove: (stoveUid: string, staffId?: string, preferredCounterUid?: string) => void;
   onCleanFloorHazard: (hazardId: string) => void;
   onPopularityDelta: (delta: number) => void;
 }
@@ -70,35 +71,12 @@ export class RestaurantSimulation {
       this.navGrid = buildNavigationGrid(gridSize, furniture, layoutVersion);
       this.lastLayoutVersion = layoutVersion;
       if (sizeChanged) this.agents = [];
-      this.repathWalkingAgents();
+      repathAllWalkingAgents(this.navGrid, this.agents);
     }
 
     if (this.agents.length === 0 || staffSig !== this.lastStaffSignature) {
       this.lastStaffSignature = staffSig;
       this.agents = syncStaffSceneAgents(this.agents, gridSize, this.navGrid, owner, staff, isGoldenHour);
-    }
-  }
-
-  private repathWalkingAgents(): void {
-    if (!this.navGrid) return;
-    for (const agent of this.agents) {
-      if (agent.kind === 'pedestrian' || agent.state !== 'walking') continue;
-      const allowGoal = agent.kind === 'customer' && Boolean(agent.seatedChairUid);
-      const repath = findPathAStar(
-        this.navGrid, Math.round(agent.gx), Math.round(agent.gy), agent.targetGx, agent.targetGy, allowGoal
-      );
-      if (repath.blocked) {
-        agent.path = [];
-        agent.pathIndex = 0;
-        agent.state = 'idle';
-        agent.bubble = 'blocked';
-        agent.bubbleTimer = 3.5;
-        agent.waitTimer = 1.0;
-      } else {
-        agent.path = repath.path;
-        agent.pathIndex = 0;
-        if (agent.bubble === 'blocked') agent.bubble = null;
-      }
     }
   }
 
@@ -122,7 +100,7 @@ export class RestaurantSimulation {
     for (const agent of this.agents) {
       if (agent.bubbleTimer > 0) {
         agent.bubbleTimer -= dt;
-        if (agent.bubbleTimer <= 0 && agent.bubble !== 'blocked' && agent.bubble !== 'sleep') {
+        if (agent.bubbleTimer <= 0 && agent.bubble !== 'sleep') {
           agent.bubble = null;
         }
       }

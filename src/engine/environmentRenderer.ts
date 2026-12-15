@@ -10,13 +10,15 @@ import { drawVolumetricBackWalls, drawWallAmbientOcclusion } from './wallRendere
 // RENDER SÂN VƯỜN PHỐ, NỀN MÓNG KHOÉT CỬA, TƯỜNG 2.5D + AO SHADOW & GẠCH SÀN
 // ============================================================================
 
-function getFloorTileSprite(floorItem: FurnitureCatalogItem, isAlt: boolean): HTMLCanvasElement {
-  const key = `floor_v211:${floorItem.id}:${isAlt ? '1' : '0'}`;
+function getFloorTileSprite(floorItem: FurnitureCatalogItem, variantIdx: number): HTMLCanvasElement {
+  const key = `floor_v212:${floorItem.id}:v${variantIdx}`;
   const pad = 4;
   return getCachedSprite(key, TILE_W + pad * 2, TILE_H + pad * 2, (ctx) => {
     const cx = HALF_W + pad;
     const topY = pad;
-    const baseFill = isAlt ? floorItem.secondaryColor : floorItem.primaryColor;
+    const isAlt = variantIdx >= 2;
+    const toneShift = variantIdx % 2 === 0 ? 4 : -4;
+    const baseFill = shadeHex(isAlt ? floorItem.secondaryColor : floorItem.primaryColor, toneShift);
 
     ctx.beginPath();
     ctx.moveTo(cx, topY);
@@ -26,34 +28,33 @@ function getFloorTileSprite(floorItem: FurnitureCatalogItem, isAlt: boolean): HT
     ctx.closePath();
 
     const grad = ctx.createLinearGradient(cx - HALF_W, topY, cx + HALF_W, topY + TILE_H);
-    grad.addColorStop(0, shadeHex(baseFill, 10));
-    grad.addColorStop(0.55, baseFill);
-    grad.addColorStop(1, shadeHex(baseFill, -8));
+    grad.addColorStop(0, shadeHex(baseFill, 12));
+    grad.addColorStop(0.52, baseFill);
+    grad.addColorStop(1, shadeHex(baseFill, -9));
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Vân gạch/gỗ chéo tinh tế bên trong viên gạch (được bake 1 lần vào cache sprite -> 0 cost mỗi frame)
+    // Vân gạch/gỗ chéo tinh tế bên trong viên gạch (bake 1 lần vào cache sprite -> 0 cost mỗi frame)
     ctx.save();
     ctx.clip();
-    ctx.strokeStyle = 'rgba(255, 250, 240, 0.18)';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(255, 250, 240, 0.22)';
+    ctx.lineWidth = 1.15;
     for (let k = -1; k <= 1; k++) {
       ctx.beginPath();
-      ctx.moveTo(cx - 20 + k * 12, topY + HALF_H + 8);
-      ctx.lineTo(cx + 12 + k * 12, topY + HALF_H - 8);
+      ctx.moveTo(cx - 22 + k * 13, topY + HALF_H + 9);
+      ctx.lineTo(cx + 14 + k * 13, topY + HALF_H - 9);
       ctx.stroke();
     }
-    // Viền sáng vát cạnh trên-trái (top-left bevel highlight) & bóng cạnh dưới-phải
-    ctx.strokeStyle = 'rgba(255, 252, 242, 0.42)';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(255, 252, 242, 0.48)';
+    ctx.lineWidth = 1.65;
     ctx.beginPath();
     ctx.moveTo(cx - HALF_W + 2, topY + HALF_H);
     ctx.lineTo(cx, topY + 1.5);
     ctx.lineTo(cx + HALF_W - 2, topY + HALF_H);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(74, 46, 27, 0.16)';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(74, 46, 27, 0.18)';
+    ctx.lineWidth = 1.45;
     ctx.beginPath();
     ctx.moveTo(cx - HALF_W + 2, topY + HALF_H);
     ctx.lineTo(cx, topY + TILE_H - 1.5);
@@ -61,26 +62,24 @@ function getFloorTileSprite(floorItem: FurnitureCatalogItem, isAlt: boolean): HT
     ctx.stroke();
     ctx.restore();
 
-    // Đường ron gạch sắc nét
     ctx.beginPath();
     ctx.moveTo(cx, topY);
     ctx.lineTo(cx + HALF_W, topY + HALF_H);
     ctx.lineTo(cx, topY + TILE_H);
     ctx.lineTo(cx - HALF_W, topY + HALF_H);
     ctx.closePath();
-    strokeHandDrawn(ctx, 1.35, 'rgba(92, 58, 33, 0.38)');
+    strokeHandDrawn(ctx, 1.35, 'rgba(92, 58, 33, 0.42)');
 
-    // Họa tiết tâm viên gạch tinh tế
     ctx.beginPath();
     ctx.moveTo(cx, topY + HALF_H - 5.5);
     ctx.lineTo(cx + 11, topY + HALF_H);
     ctx.lineTo(cx, topY + HALF_H + 5.5);
     ctx.lineTo(cx - 11, topY + HALF_H);
     ctx.closePath();
-    ctx.fillStyle = `${floorItem.accentColor}2A`;
+    ctx.fillStyle = `${floorItem.accentColor}2D`;
     ctx.fill();
 
-    drawGlossHighlight(ctx, cx - 9, topY + HALF_H - 4.5, 7.5, 2.4, -0.42, 0.28);
+    drawGlossHighlight(ctx, cx - 9, topY + HALF_H - 4.5, 7.5, 2.4, -0.42, 0.3);
   });
 }
 
@@ -102,7 +101,7 @@ export function renderRestaurantEnvironment(
   const wallItem = CATALOG_MAP.get(wallId) ?? CATALOG_MAP.get('wall_vn_cream')!;
   const doorGx = getDoorGx(gridSize);
 
-  drawOutdoorParkScenery(ctx, gridSize, cam, viewW, viewH);
+  drawOutdoorParkScenery(ctx, gridSize, cam, viewW, viewH, seasonId);
   drawFoundationSlabWithDoorGap(ctx, gridSize, doorGx);
   drawVolumetricBackWalls(ctx, gridSize, wallItem, restaurantName, seasonId, timeSec);
 
@@ -119,7 +118,8 @@ export function renderRestaurantEnvironment(
       ) {
         continue;
       }
-      const sprite = getFloorTileSprite(floorItem, (gx + gy) % 2 === 1);
+      const variantIdx = ((gx + gy) % 2) * 2 + ((gx * 3 + gy * 7) & 1);
+      const sprite = getFloorTileSprite(floorItem, variantIdx);
       ctx.drawImage(sprite, top.wx - HALF_W - 4, top.wy - 4);
       drawnTiles++;
 
@@ -148,8 +148,37 @@ function drawOutdoorParkScenery(
   gridSize: GridSize,
   cam: CameraState,
   viewW: number,
-  viewH: number
+  viewH: number,
+  seasonId: SeasonId | null
 ): void {
+  // Đồi cỏ / bãi tuyết mềm ngoài trời tạo lớp chiều sâu thay cho nền phẳng trơn
+  const patches: readonly [number, number, number, number][] = [
+    [-3.2, 2.4, 96, 42],
+    [gridSize + 2.6, 2.6, 118, 52],
+    [gridSize + 2.8, gridSize - 1.2, 108, 46],
+    [1.8, -3.1, 102, 44],
+  ];
+  const isSnow = seasonId === 'christmas';
+  for (const [gx, gy, rx, ry] of patches) {
+    const p = gridToWorld(gx, gy);
+    if (!isWorldPointInViewport(p.wx, p.wy, rx, ry, ry, cam.x, cam.y, cam.zoom, viewW, viewH)) continue;
+    // Dùng radialGradient mờ dần tự nhiên để bãi tuyết/thảm cỏ hòa mượt vào nền, không bị viền elip cứng
+    const pg = ctx.createRadialGradient(p.wx, p.wy, rx * 0.12, p.wx, p.wy, rx);
+    if (isSnow) {
+      pg.addColorStop(0, 'rgba(248, 252, 255, 0.56)');
+      pg.addColorStop(0.58, 'rgba(232, 246, 255, 0.24)');
+      pg.addColorStop(1, 'rgba(232, 246, 255, 0)');
+    } else {
+      pg.addColorStop(0, 'rgba(174, 224, 120, 0.36)');
+      pg.addColorStop(0.62, 'rgba(156, 208, 102, 0.14)');
+      pg.addColorStop(1, 'rgba(156, 208, 102, 0)');
+    }
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.ellipse(p.wx, p.wy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   const trees: { gx: number; gy: number; scale: number; flower: string }[] = [
     { gx: -2.4, gy: 1.2, scale: 1.05, flower: '#FB7185' },
     { gx: -2.6, gy: gridSize - 2.2, scale: 0.95, flower: '#FACC15' },
@@ -165,7 +194,7 @@ function drawOutdoorParkScenery(
     if (!isWorldPointInViewport(p.wx, p.wy, 80, 90, 60, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;
     }
-    drawParkTreeAndBush(ctx, p.wx, p.wy, t.scale, t.flower);
+    drawParkTreeAndBush(ctx, p.wx, p.wy, t.scale, t.flower, isSnow);
   }
 }
 
@@ -174,7 +203,8 @@ function drawParkTreeAndBush(
   wx: number,
   wy: number,
   scale: number,
-  flowerColor: string
+  flowerColor: string,
+  snowCapped: boolean
 ): void {
   ctx.save();
   ctx.translate(wx, wy);
@@ -217,13 +247,25 @@ function drawParkTreeAndBush(
     }
   }
 
+  // Mũ tuyết đọng tự nhiên trên đỉnh tán cây vào mùa Noel
+  if (snowCapped) {
+    ctx.fillStyle = '#F8FAFC';
+    ctx.beginPath();
+    ctx.arc(-1, -43.5, 14.5, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.quadraticCurveTo(5, -36, -1, -39);
+    ctx.quadraticCurveTo(-8, -36, -14.5, -41);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.25, '#93C5FD');
+  }
+
   for (const [bx, by] of [
     [-16, 1],
     [15, 2],
     [-4, -36],
     [9, -29],
   ]) {
-    ctx.fillStyle = flowerColor;
+    ctx.fillStyle = snowCapped ? '#EF4444' : flowerColor;
     ctx.beginPath();
     ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
     ctx.fill();

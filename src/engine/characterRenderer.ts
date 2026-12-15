@@ -34,6 +34,17 @@ export function renderSceneAgent(
 
   ctx.save();
 
+  // Hào quang hoàng kim dịu dưới chân Chủ quán giúp nhận diện ngay giữa đông đúc nhân viên
+  if (agent.kind === 'owner') {
+    const oGrad = ctx.createRadialGradient(baseX, world.wy + 4, 2, baseX, world.wy + 4, 19);
+    oGrad.addColorStop(0, 'rgba(250, 204, 21, 0.34)');
+    oGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = oGrad;
+    ctx.beginPath();
+    ctx.ellipse(baseX, world.wy + 4, 19, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // Vầng hào quang & hạt sáng xoay tinh tế dưới chân Nhân viên Độc quyền Hòm báu & Khách Quý Tộc
   if (agent.gachaRarity || agent.isNobleCustomer) {
     const auraRgb =
@@ -97,7 +108,12 @@ export function renderSceneAgent(
 
   drawRoleOutfit(ctx, baseX, bodyY, agent, showRearBackOnly, dirSign, seasonId);
 
-  if ((agent.kind === 'waiter' || Boolean(agent.carryingDishes?.length)) && !showRearBackOnly) {
+  if (
+    (agent.kind === 'waiter' ||
+      agent.platingPhase === 'to_counter' ||
+      Boolean(agent.carryingDishes?.length)) &&
+    !showRearBackOnly
+  ) {
     const trayBob = isWalking ? Math.sin(agent.animPhase * 9) * 1.4 : 0;
     drawWaiterTray(ctx, baseX + dirSign * 13, bodyY - 2 + trayBob, agent.carryingColor);
   } else if (agent.kind === 'janitor') {
@@ -233,7 +249,9 @@ function drawChibiHairAndHat(
     ctx.closePath();
     ctx.fill();
     strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
-    drawGlossHighlight(ctx, hx - 4, hy - 10, 5.2, 2, -0.3, 0.38);
+    // Vầng sáng ngang 2 lớp trên mái tóc Chibi tạo chiều sâu mềm mại
+    drawGlossHighlight(ctx, hx - 4.2, hy - 10.2, 5.8, 2.1, -0.28, 0.48);
+    drawGlossHighlight(ctx, hx + 4.5, hy - 9.2, 2.4, 1.2, 0.3, 0.34);
 
     if (style === 'spiky') {
       ctx.fillStyle = hairGrad;

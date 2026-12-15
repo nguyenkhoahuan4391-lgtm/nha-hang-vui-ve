@@ -15,11 +15,12 @@ import {
   getTableMaxSeats,
   rollCustomerWantedDishCount,
 } from './diningHelpers';
-import { findPathAStar, type NavigationGrid } from './pathfinding';
+import { findPathAStar, findPathToFurnitureInteraction, type NavigationGrid } from './pathfinding';
 import type { SimulationCallbacks } from './sceneSimulation';
 import {
   applyEatDurationWithTablePassive,
   findAvailableCounterForRecipe,
+  findAvailableCountersForRecipe,
   handleStaffArrivalAtTarget,
   routeStaffToFurnitureList,
 } from './simStaffActions';
@@ -207,7 +208,10 @@ export function assignAgentNextTask(
     }
     if (tutorialStep !== 3) {
       const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
-      if (dirtyTables.length > 0) return routeStaffToFurnitureList(navGrid, agent, dirtyTables);
+      if (dirtyTables.length > 0) {
+        routeStaffToFurnitureList(navGrid, agent, dirtyTables);
+        return;
+      }
     }
   }
 
@@ -215,40 +219,100 @@ export function assignAgentNextTask(
     if (tryAssignServeCustomerTask(navGrid, agent, allAgents, furniture, cb, tutorialStep)) return;
     if (tutorialStep !== 3) {
       const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
-      if (dirtyTables.length > 0) return routeStaffToFurnitureList(navGrid, agent, dirtyTables);
+      if (dirtyTables.length > 0) {
+        routeStaffToFurnitureList(navGrid, agent, dirtyTables);
+        return;
+      }
     }
     const countersAndTables = furniture.filter((f) => {
       const cat = CATALOG_MAP.get(f.itemId)?.category;
       return cat === 'counter' || cat === 'table';
     });
-    return routeStaffToFurnitureList(navGrid, agent, countersAndTables);
+    routeStaffToFurnitureList(navGrid, agent, countersAndTables);
+    return;
   }
 
   if (agent.kind === 'chef') {
     const claimedStoves = new Set(
-      allAgents.map((a) => a.platingStoveUid).filter((id): id is string => Boolean(id))
+      allAgents
+        .filter((a) => a.id !== agent.id && a.platingStoveUid)
+        .map((a) => a.platingStoveUid!)
     );
-    const readyStove = furniture.find(
-      (f) =>
-        CATALOG_MAP.get(f.itemId)?.category === 'stove' &&
-        f.stoveState?.status === 'ready' &&
-        Boolean(f.stoveState.recipeId) &&
-        !claimedStoves.has(f.uid) &&
-        findAvailableCounterForRecipe(furniture, f.stoveState.recipeId!) !== null
-    );
-    if (readyStove && readyStove.stoveState?.recipeId) {
-      const counter = findAvailableCounterForRecipe(furniture, readyStove.stoveState.recipeId);
-      if (counter) {
-        agent.platingStoveUid = readyStove.uid;
-        agent.platingCounterUid = counter.uid;
-        return routeStaffToFurnitureList(navGrid, agent, [readyStove]);
-      }
+    // Quét TOÀN BỘ bếp chín (gần nhất trước), tuyệt đối không dừng kẹt ở bếp đầu tiên!
+    const readyStoves = furniture
+      .filter(
+        (f) =>
+          CATALOG_MAP.get(f.itemId)?.category === 'stove' &&
+          f.stoveState?.status === 'ready' &&
+          Boolean(f.stoveState.recipeId) &&
+          !claimedStoves.has(f.uid)
+      )
+      .sort(
+        (a, b) =>
+          Math.abs(a.gx - agent.gx) +
+          Math.abs(a.gy - agent.gy) -
+          (Math.abs(b.gx - agent.gx) + Math.abs(b.gy - agent.gy))
+      );
+
+    let anyHasAvailableCounter = false;
+    for (const stove of readyStoves) {
+      const recId = stove.stoveState!.recipeId!;
+      const counters = findAvailableCountersForRecipe(furniture, recId);
+      if (counters.length === 0) continue;
+      anyHasAvailableCounter = true;
+      const stoveMeta = CATALOG_MAP.get(stove.itemId);
+      if (!stoveMeta) continue;
+      const toStove = findPathToFurnitureInteraction(
+        navGrid,
+        Math.round(agent.gx),
+        Math.round(agent.gy),
+        stove,
+        stoveMeta.width,
+        stoveMeta.depth
+      );
+      if (toStove.blocked) continue;
+      const stoveStand = toStove.path[toStove.path.length - 1] ?? {
+        gx: Math.round(agent.gx),
+        gy: Math.round(agent.gy),
+      };
+      // Đảm bảo có ít nhất 1 quầy khả dụng tìm được đường đi từ bếp tới quầy
+      const reachableCounter = counters.find((c) => {
+        const cm = CATALOG_MAP.get(c.itemId);
+        if (!cm) return false;
+        return !findPathToFurnitureInteraction(navGrid, stoveStand.gx, stoveStand.gy, c, cm.width, cm.depth)
+          .blocked;
+      });
+      if (!reachableCounter) continue;
+
+      agent.platingStoveUid = stove.uid;
+      agent.platingCounterUid = reachableCounter.uid;
+      agent.platingPhase = 'to_stove';
+      agent.targetFurnitureUid = stove.uid;
+      agent.targetGx = stoveStand.gx;
+      agent.targetGy = stoveStand.gy;
+      agent.path = toStove.path;
+      agent.pathIndex = 0;
+      agent.state = 'walking';
+      agent.bubble = null;
+      return;
     }
+
+    // Chỉ hiện icon (!) khi có bếp chín mà 100% quầy thực sự kín (hoặc không có đường tới bất kỳ cặp bếp-quầy nào)
+    if (readyStoves.length > 0 && !anyHasAvailableCounter) {
+      agent.bubble = 'blocked';
+      agent.bubbleTimer = 2.0;
+      agent.state = 'idle';
+      agent.waitTimer = 1.0;
+      return;
+    }
+
+    agent.bubble = null;
     const targets = furniture.filter((f) => {
       const cat = CATALOG_MAP.get(f.itemId)?.category;
       return cat === 'stove' || cat === 'counter';
     });
-    return routeStaffToFurnitureList(navGrid, agent, targets);
+    routeStaffToFurnitureList(navGrid, agent, targets, false);
+    return;
   }
 
   if (agent.kind === 'owner') {

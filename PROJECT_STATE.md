@@ -1,9 +1,18 @@
-# PROJECT STATE — Nhà Hàng Vui Vẻ HD v2.1.1 (`D:\Projects\NhaHangVuiVe`)
+# PROJECT STATE — Nhà Hàng Vui Vẻ HD v2.1.2 (`D:\Projects\NhaHangVuiVe`)
 
 - **GitHub Repo:** https://github.com/nguyenkhoahuan4391-lgtm/nha-hang-vui-ve
 - **Live GitHub Pages:** https://nguyenkhoahuan4391-lgtm.github.io/nha-hang-vui-ve/
 
-## Trạng thái Phiên bản v2.1.1 (HOÀN THÀNH 100%)
+## Trạng thái Phiên bản v2.1.2 (HOÀN THÀNH 100%)
+
+- **[HOÀN THÀNH] Hotfix & Deep Visual Upgrade v2.1.2 (4 Vòng Tuần Tự — Sửa Triệt Để Đầu Bếp `(!)`, Cấm Khách Gọi Trùng Món, Sửa Đè Nhãn & Nâng Cấp Đồ Họa Chuyên Sâu):**
+  - **Vòng 1 — Sửa lỗi Đầu bếp `(!)`, Cấm gọi trùng món & Nhãn gọn sạch:**
+    - `pathfinding.ts`, `simTaskRouter.ts`, `simStaffActions.ts`, `sceneSimulation.ts`, `cookingAndStaffActions.ts`, `GameCanvas.tsx`: Cho phép A* đi lách qua ô ghế (`code=2`, chi phí `+4`), bổ sung fallback ô chéo giải thoát bếp góc tường `(0, 0)`, quét toàn bộ bếp chín thay vì dừng ở bếp đầu tiên, triển khai bưng 2 chặng **Bếp ➔ Quầy** thực tế kèm kiểm tra `counterCapacity` an toàn và giải phóng trạng thái `blocked` ngay khi có quầy trống.
+    - `diningBillingActions.ts`: Áp dụng rút mẫu không hoàn lại (`sampling without replacement`) giới hạn `Math.min(targetQty, distinctDishIds.length)` trên mọi nhánh (khách thường, Cổng Vòm combo, Khách Quý Tộc, món phụ Vịt Quay Bắc Kinh) — đảm bảo **100% không trùng `recipeId`** trong cùng 1 đơn.
+    - `furnitureOverlays.ts` & `wallRenderer.ts`: Dời nhãn `×N` xuống chính giữa mặt đáy quầy (`wx, wy + 12`), nâng bảng hiệu `BẾP NHỎ PHỐ CỔ ★` (`wy - 58`), thu gọn pill `🔔 Chín!` & `Dọn ×N`.
+  - **Vòng 2 — Không gian, Ánh sáng, Tường 2.5D & Không khí Noel:** `wallSeasonArt.ts`, `wallRenderer.ts`, `wallFixturesRenderer.ts`, `environmentRenderer.ts`, `streetRenderer.ts`, `seasonalAtmosphereRenderer.ts` — lam gỗ chân tường 2.5D + phào ngang, rèm cửa sổ, 2 đèn rọi đồng cho bảng hiệu, 4 biến thể gạch lát thủ công bake cache, bóng AO sâu + ánh nắng xiên, bãi tuyết radial mượt + mũ tuyết tán cây/đỉnh tường, dây lá thông & đèn tỏa sáng, vòng nguyệt quế cửa chính, cây thông Noel vỉa hè gắn châu màu, tuyết rơi 3 tầng chiều sâu và viền đá ngăn cách Ô 1–2 / Ô 3–4.
+  - **Vòng 3 — Nội thất, Gian hàng Quay Hòm, Chibi & Modal:** `gachaBoothDecor.ts`, `gachaBoothRenderer.ts`, `furnitureScultaRenderer.ts`, `furnitureRenderer.ts`, `characterPropsAndBubbles.ts`, `characterRenderer.ts`, `LandscapeModal.tsx` — mái bạt sọc Đỏ–Kem có diềm lượn sóng + 2 đèn lồng phát sáng + 3 rương Tím/Đỏ/Vàng cho Gian hàng Quay Hòm, tăng tương phản 3 tầng & rim highlight cho sprite Sculta-3D, hơi nóng cho cả bếp `ready`, tay đỡ khay tự nhiên & vầng sáng tóc 2 lớp cho Chibi, hào quang Chủ quán và backdrop-blur + viền sáng nổi khối trên Modal.
+  - **Vòng 4 — Tự soi cận cảnh 4 góc, sửa 5 lỗi thị giác & Nghiệm thu 4 thiết bị:** Khớp khít mái sọc & rương trên Gian hàng Quay Hòm, căn giữa `×N` tránh quầy kề che mép, làm mềm bãi tuyết bằng `radialGradient`, thu gọn `Dọn ×N` không che mặt khách, nâng dây lá thông không chạm kính cửa sổ; `109/109` file `< 350` dòng, `0 any`, `npm run validate` / `tsc` / `vite build` đạt `0 Error / 0 Warning`, 4 chuẩn màn hình đạt `0 Error Console` và `overflow: false`.
 
 - **[HOÀN THÀNH] Update v2.1.1 — Nâng Cấp Bộ Lọc Chọn Nấu (`Chưa có trên bếp & quầy`, Chỉ Hiện Món Đã Unlock) & Đợt Polish Toàn Diện Đồ Họa 2.5D / High-DPI:**
   - **Bộ lọc chọn nấu chính xác (`src/data/recipes/index.ts`, `src/components/modals/CookbookModal.tsx`, `scripts/validateData.ts`):**

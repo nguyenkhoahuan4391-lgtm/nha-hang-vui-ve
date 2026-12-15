@@ -94,16 +94,17 @@ function fetchRawScultaSvg(variant: FurnitureVisualVariant, rot: Direction): Pro
 }
 
 function tintScultaSvg(rawSvg: string, item: FurnitureCatalogItem): string {
+  // Tăng tương phản 3 tầng sáng-giữa-tối & sắc nét viền nâu ấm để rõ chất liệu gỗ/gốm/kính/vàng
   const paletteMap: Record<string, string> = {
-    '#E2A269': shadeHex(item.primaryColor, 16),
+    '#E2A269': shadeHex(item.primaryColor, 24),
     '#C88247': item.primaryColor,
-    '#A96630': shadeHex(item.primaryColor, -15),
-    '#A96B3D': shadeHex(item.secondaryColor, 14),
+    '#A96630': shadeHex(item.primaryColor, -20),
+    '#A96B3D': shadeHex(item.secondaryColor, 20),
     '#8B5027': item.secondaryColor,
-    '#6E3B19': shadeHex(item.secondaryColor, -14),
-    '#FBE06B': shadeHex(item.accentColor, 14),
+    '#6E3B19': shadeHex(item.secondaryColor, -20),
+    '#FBE06B': shadeHex(item.accentColor, 22),
     '#E5BE3B': item.accentColor,
-    '#C59B1F': shadeHex(item.accentColor, -14),
+    '#C59B1F': shadeHex(item.accentColor, -18),
   };
 
   return rawSvg.replace(
@@ -123,7 +124,18 @@ function bakeSvgToCanvas(bakeKey: string, svgText: string): void {
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.clearRect(0, 0, SCULTA_BAKE_SIZE, SCULTA_BAKE_SIZE);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, 0, 0, SCULTA_BAKE_SIZE, SCULTA_BAKE_SIZE);
+      // Vệt sáng cạnh trên mềm (rim highlight) bake thẳng vào sprite -> 0 cost mỗi frame
+      ctx.globalCompositeOperation = 'source-atop';
+      const rim = ctx.createLinearGradient(0, 40, 0, SCULTA_BAKE_SIZE - 50);
+      rim.addColorStop(0, 'rgba(255, 252, 238, 0.16)');
+      rim.addColorStop(0.55, 'rgba(255, 255, 255, 0)');
+      rim.addColorStop(1, 'rgba(42, 22, 8, 0.10)');
+      ctx.fillStyle = rim;
+      ctx.fillRect(0, 0, SCULTA_BAKE_SIZE, SCULTA_BAKE_SIZE);
+      ctx.globalCompositeOperation = 'source-over';
       bakedCanvasCache.set(bakeKey, canvas);
       notifyReady();
     }

@@ -53,9 +53,13 @@ export function createDiningBillingActions(
       if (availableInitial.length === 0) return [];
 
       const picked: OrderedDishItem[] = [];
-      const pullFromCounter = (counter: (typeof nextFurniture)[number]): void => {
+      const pickedRecipeIds = new Set<string>();
+      const pullFromCounter = (counter: (typeof nextFurniture)[number]): boolean => {
         const cs = counter.counterState;
-        if (!cs || !cs.recipeId || cs.servingsRemaining <= 0) return;
+        if (!cs || !cs.recipeId || cs.servingsRemaining <= 0 || pickedRecipeIds.has(cs.recipeId)) {
+          return false;
+        }
+        pickedRecipeIds.add(cs.recipeId);
         picked.push({
           recipeId: cs.recipeId,
           unitPrice: cs.unitPrice,
@@ -67,39 +71,51 @@ export function createDiningBillingActions(
           cs.recipeId = null;
           cs.goldenStamped = false;
         }
+        return true;
       };
 
+      // CẤM TUYỆT ĐỐI GỌI TRÙNG MÓN TRONG CÙNG 1 ĐƠN: giới hạn tối đa theo số loại món phân biệt trên quầy
+      const distinctIds = Array.from(new Set(availableInitial.map((c) => c.counterState!.recipeId!)));
+      const maxUniqueCount = Math.min(targetQty, distinctIds.length);
+
       if (preferMostExpensive) {
-        while (picked.length < targetQty) {
-          const pool = stocked().sort(
-            (a, b) => (b.counterState?.unitPrice ?? 0) - (a.counterState?.unitPrice ?? 0)
-          );
-          if (pool.length === 0) break;
-          pullFromCounter(pool[0]);
+        // Khách Quý Tộc: chọn tối đa min(targetQty, distinct) món đắt nhất KHÁC NHAU
+        const bestPriceById = new Map<string, number>();
+        for (const c of availableInitial) {
+          const rid = c.counterState!.recipeId!;
+          const price = c.counterState!.unitPrice;
+          if ((bestPriceById.get(rid) ?? -1) < price) bestPriceById.set(rid, price);
+        }
+        const sortedUnique = [...distinctIds].sort(
+          (a, b) => (bestPriceById.get(b) ?? 0) - (bestPriceById.get(a) ?? 0)
+        );
+        for (const recId of sortedUnique) {
+          if (picked.length >= maxUniqueCount) break;
+          const matching = stocked()
+            .filter((c) => c.counterState?.recipeId === recId)
+            .sort((a, b) => (b.counterState?.unitPrice ?? 0) - (a.counterState?.unitPrice ?? 0));
+          if (matching.length > 0) pullFromCounter(matching[0]);
         }
       } else {
-        const distinctRecipes = shuffleArray(
-          Array.from(new Set(availableInitial.map((c) => c.counterState!.recipeId!)))
-        );
-        for (const recId of distinctRecipes) {
-          if (picked.length >= targetQty) break;
+        // Khách thường & buff combo Cổng Vòm: rút mẫu không hoàn lại (sampling without replacement)
+        const shuffledUnique = shuffleArray(distinctIds);
+        for (const recId of shuffledUnique) {
+          if (picked.length >= maxUniqueCount) break;
           const matching = stocked().filter((c) => c.counterState?.recipeId === recId);
           if (matching.length === 0) continue;
           pullFromCounter(matching[Math.floor(Math.random() * matching.length)]);
         }
-        while (picked.length < targetQty) {
-          const pool = stocked();
-          if (pool.length === 0) break;
-          pullFromCounter(pool[Math.floor(Math.random() * pool.length)]);
-        }
       }
 
-      // Vịt Quay Bắc Kinh: tự gọi kèm thêm +1 món phụ khác trên bàn (max 4 món)
-      if (picked.some((d) => d.recipeId === 'gacha_r1_dish') && picked.length < 4) {
-        const sidePool = stocked().filter((c) => c.counterState?.recipeId !== 'gacha_r1_dish');
-        const fallbackPool = sidePool.length > 0 ? sidePool : stocked();
-        if (fallbackPool.length > 0) {
-          pullFromCounter(fallbackPool[Math.floor(Math.random() * fallbackPool.length)]);
+      // Vịt Quay Bắc Kinh: chỉ thêm +1 món phụ CHƯA CÓ TRONG ĐƠN HIỆN TẠI (không bao giờ thêm trùng!)
+      if (pickedRecipeIds.has('gacha_r1_dish') && picked.length < 4) {
+        const unusedDistinctCounters = stocked().filter(
+          (c) => c.counterState?.recipeId && !pickedRecipeIds.has(c.counterState.recipeId)
+        );
+        if (unusedDistinctCounters.length > 0) {
+          pullFromCounter(
+            unusedDistinctCounters[Math.floor(Math.random() * unusedDistinctCounters.length)]
+          );
         }
       }
 

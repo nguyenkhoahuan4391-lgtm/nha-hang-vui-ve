@@ -70,6 +70,32 @@ export function isWalkableCell(nav: NavigationGrid, gx: number, gy: number): boo
   return nav.cells[gy * nav.size + gx] === 0;
 }
 
+export function isPassableCell(nav: NavigationGrid, gx: number, gy: number): boolean {
+  if (!isInsideNav(nav, gx, gy)) return false;
+  const v = nav.cells[gy * nav.size + gx];
+  return v === 0 || v === 2;
+}
+
+export function findNearestWalkableTile(nav: NavigationGrid, gx: number, gy: number): GridPos | null {
+  const sx = Math.round(gx);
+  const sy = Math.round(gy);
+  const wantOutdoor = sy >= nav.size;
+  if (isPassableCell(nav, sx, sy)) return { gx: sx, gy: sy };
+  for (let r = 1; r <= 4; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dy = -r; dy <= r; dy++) {
+        if (Math.abs(dx) + Math.abs(dy) !== r) continue;
+        const nx = sx + dx;
+        const ny = sy + dy;
+        if (!isPassableCell(nav, nx, ny)) continue;
+        if ((ny >= nav.size) !== wantOutdoor) continue;
+        return { gx: nx, gy: ny };
+      }
+    }
+  }
+  return null;
+}
+
 function canCrossFrontWall(nav: NavigationGrid, cx: number, cy: number, ny: number): boolean {
   const crossingOut = cy === nav.size - 1 && ny === nav.size;
   const crossingIn = cy === nav.size && ny === nav.size - 1;
@@ -107,7 +133,7 @@ export function findPathAStar(
   if (hit) return hit;
 
   const goalCell = nav.cells[ty * nav.size + tx];
-  if (!allowGoalOccupied && goalCell !== 0) {
+  if (!allowGoalOccupied && goalCell === 1) {
     const res: PathResult = { path: [], blocked: true };
     storeCache(cacheKey, res);
     return res;
@@ -170,9 +196,11 @@ export function findPathAStar(
 
       const isGoal = nIdx === goalIdx;
       const cellVal = nav.cells[nIdx];
-      if (cellVal !== 0 && !(isGoal && allowGoalOccupied)) continue;
+      // Ô trống (0) chi phí 1; ghế ngồi (2) cho phép lách qua với chi phí cao hơn (+4) để không kẹt lối đi
+      if (cellVal === 1 && !(isGoal && allowGoalOccupied)) continue;
 
-      const tentativeG = gScore[currentIdx] + 1;
+      const stepCost = cellVal === 2 ? 4 : 1;
+      const tentativeG = gScore[currentIdx] + stepCost;
       if (tentativeG < gScore[nIdx]) {
         cameFrom[nIdx] = currentIdx;
         gScore[nIdx] = tentativeG;
@@ -198,42 +226,61 @@ export function findPathToFurnitureInteraction(
   depth: number
 ): PathResult {
   const { spanX, spanY } = getRotatedSpan(width, depth, target.rotation);
-  const candidates: GridPos[] = [];
+  const orthoCandidates: GridPos[] = [];
+  const diagCandidates: GridPos[] = [
+    { gx: target.gx - 1, gy: target.gy - 1 },
+    { gx: target.gx + spanX, gy: target.gy - 1 },
+    { gx: target.gx - 1, gy: target.gy + spanY },
+    { gx: target.gx + spanX, gy: target.gy + spanY },
+  ];
   const frontVec = directionToVector(target.rotation);
   const targetIsOutdoor = target.gy >= nav.size;
 
   for (let dx = 0; dx < spanX; dx++) {
-    candidates.push({ gx: target.gx + dx, gy: target.gy - 1 });
-    candidates.push({ gx: target.gx + dx, gy: target.gy + spanY });
+    orthoCandidates.push({ gx: target.gx + dx, gy: target.gy - 1 });
+    orthoCandidates.push({ gx: target.gx + dx, gy: target.gy + spanY });
   }
   for (let dy = 0; dy < spanY; dy++) {
-    candidates.push({ gx: target.gx - 1, gy: target.gy + dy });
-    candidates.push({ gx: target.gx + spanX, gy: target.gy + dy });
+    orthoCandidates.push({ gx: target.gx - 1, gy: target.gy + dy });
+    orthoCandidates.push({ gx: target.gx + spanX, gy: target.gy + dy });
   }
 
   const centerFx = target.gx + spanX * 0.5;
   const centerFy = target.gy + spanY * 0.5;
-  const walkableCandidates = candidates
-    .filter((c) => {
-      if (!isWalkableCell(nav, c.gx, c.gy)) return false;
-      // Không đứng bên kia tường mặt tiền để thao tác đồ phía đối diện
-      const candOutdoor = c.gy >= nav.size;
-      return candOutdoor === targetIsOutdoor;
-    })
-    .sort((a, b) => {
+  const filterSide = (c: GridPos, allowChair: boolean) => {
+    if (allowChair ? !isPassableCell(nav, c.gx, c.gy) : !isWalkableCell(nav, c.gx, c.gy)) return false;
+    return (c.gy >= nav.size) === targetIsOutdoor;
+  };
+  const sortCands = (list: GridPos[]) =>
+    list.sort((a, b) => {
       const aFront = (a.gx + 0.5 - centerFx) * frontVec.gx + (a.gy + 0.5 - centerFy) * frontVec.gy;
       const bFront = (b.gx + 0.5 - centerFx) * frontVec.gx + (b.gy + 0.5 - centerFy) * frontVec.gy;
       if (Math.abs(bFront - aFront) > 0.25) return bFront - aFront;
-      const distA = Math.abs(a.gx - startGx) + Math.abs(a.gy - startGy);
-      const distB = Math.abs(b.gx - startGx) + Math.abs(b.gy - startGy);
-      return distA - distB;
+      return (
+        Math.abs(a.gx - startGx) +
+        Math.abs(a.gy - startGy) -
+        (Math.abs(b.gx - startGx) + Math.abs(b.gy - startGy))
+      );
     });
 
-  if (walkableCandidates.length === 0) return { path: [], blocked: true };
+  // Ưu tiên 1: ô trống trực giao -> 2: ô trống góc chéo (bếp/quầy sát góc tường (0,0)) -> 3: ô có ghế
+  const tiers: GridPos[][] = [
+    sortCands(orthoCandidates.filter((c) => filterSide(c, false))),
+    sortCands(diagCandidates.filter((c) => filterSide(c, false))),
+    sortCands(orthoCandidates.filter((c) => filterSide(c, true) && !isWalkableCell(nav, c.gx, c.gy))),
+    sortCands(diagCandidates.filter((c) => filterSide(c, true) && !isWalkableCell(nav, c.gx, c.gy))),
+  ];
 
-  for (const goal of walkableCandidates) {
-    const res = findPathAStar(nav, startGx, startGy, goal.gx, goal.gy, false);
-    if (!res.blocked) return res;
+  const effStart = findNearestWalkableTile(nav, startGx, startGy) ?? {
+    gx: Math.round(startGx),
+    gy: Math.round(startGy),
+  };
+
+  for (const tier of tiers) {
+    for (const goal of tier) {
+      const res = findPathAStar(nav, effStart.gx, effStart.gy, goal.gx, goal.gy, false);
+      if (!res.blocked) return res;
+    }
   }
 
   return { path: [], blocked: true };

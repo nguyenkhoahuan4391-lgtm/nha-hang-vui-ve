@@ -30,8 +30,8 @@ const SIM_CALLBACKS: SimulationCallbacks = {
     gameActions.recordCustomerPayment(uid, dishes, gx, gy, isNoble, otherEating),
   onCleanTablePlates: (uid, gx, gy, staffId) =>
     gameActions.cleanTablePlates(uid, gx, gy, staffId),
-  onChefAutoServeStove: (stoveUid, staffId) =>
-    gameActions.serveStoveToCounter(stoveUid, staffId),
+  onChefAutoServeStove: (stoveUid, staffId, preferredCounterUid) =>
+    gameActions.serveStoveToCounter(stoveUid, staffId, preferredCounterUid),
   onCleanFloorHazard: (hid) => gameActions.cleanOwnFloorHazard(hid, true),
   onPopularityDelta: (d) => gameActions.adjustPopularity(d),
 };

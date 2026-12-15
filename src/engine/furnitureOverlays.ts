@@ -49,11 +49,11 @@ function renderStoveOverlay(
   const st = placed.stoveState;
 
   if (!st || st.status === 'idle' || !st.recipeId) {
-    const bob = Math.sin(timeSec * 3.8 + placed.gx) * 2;
+    const bob = Math.sin(timeSec * 3.8 + placed.gx) * 1.6;
     drawStatusBubble(
       ctx,
       wx,
-      wy - 42 + bob,
+      wy - 35 + bob,
       '+ Nấu',
       isHovered ? '#FDE047' : '#FFFBEB',
       '#9A3412',
@@ -73,13 +73,13 @@ function renderStoveOverlay(
     const ratio = Math.min(1, Math.max(0, (nowMs - st.startedAt) / total));
     const remSec = Math.max(0, Math.ceil((st.finishAt - nowMs) / 1000));
 
-    drawBar(ctx, wx, wy - 44, 48, ratio, '#16A34A', '#DCFCE7');
-    drawStatusBubble(ctx, wx, wy - 55, formatDurationVi(remSec), '#FFF8EC', '#4A2E1B');
+    drawBar(ctx, wx, wy - 36, 40, ratio, '#16A34A', '#DCFCE7');
+    drawStatusBubble(ctx, wx, wy - 46, formatDurationVi(remSec), '#FFF8EC', '#4A2E1B');
   } else if (st.status === 'ready') {
-    // Món chín chờ vĩnh viễn: hiện chuông vàng nhấp nháy, KHÔNG có thanh tụt độ tươi hay cháy/thiu
-    const bounce = Math.sin(timeSec * 6.5) * 2.8;
+    // Badge "Chín!" siêu gọn sắc nét, không đè chồng lên các bếp kề bên
+    const bounce = Math.sin(timeSec * 6.5) * 2.2;
     const blinkBright = Math.sin(timeSec * 9) > 0;
-    drawGoldenBellBadge(ctx, wx, wy - 49 + bounce, 'Chín! Bưng ra', blinkBright);
+    drawGoldenBellBadge(ctx, wx, wy - 39 + bounce, 'Chín!', blinkBright);
   }
   ctx.restore();
 }
@@ -123,7 +123,8 @@ function renderCounterOverlay(
   ctx.stroke();
   ctx.restore();
 
-  drawStatusBubble(ctx, wx + 16, wy - 32, `×${cs.servingsRemaining}`, '#FEF3C7', '#9A3412', '#D97706');
+  // Đặt badge số đĩa chính giữa mặt đáy quầy -> không đè bảng hiệu và không bị quầy kề bên che mép
+  drawStatusBubble(ctx, wx, wy + 12, `×${cs.servingsRemaining}`, '#4A2E1B', '#FEF3C7', '#F59E0B');
 }
 
 function getTablePlateLayout(
@@ -214,12 +215,12 @@ function renderTableOverlay(
       ctx.ellipse(wx, wy - 3 - i * 2.8, 6.2, 3, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    const bob = Math.sin(timeSec * 5 + placed.gx) * 2.2;
+    const bob = Math.sin(timeSec * 5 + placed.gx) * 1.6;
     drawStatusBubble(
       ctx,
       wx,
-      wy - 26 - stackCount * 1.5 + bob,
-      `Dọn đĩa ×${dirty}`,
+      wy - 17 - stackCount * 1.4 + bob,
+      `Dọn ×${dirty}`,
       '#E0F2FE',
       '#0369A1',
       '#0284C7'
@@ -291,29 +292,29 @@ function drawGoldenBellBadge(
   bright: boolean
 ): void {
   ctx.save();
-  ctx.font = '800 9.5px "Segoe UI", sans-serif';
+  ctx.font = '800 8.5px "Segoe UI", sans-serif';
   const textW = ctx.measureText(text).width;
-  const totalW = textW + 24;
+  const totalW = textW + 20;
   const left = cx - totalW * 0.5;
 
   ctx.fillStyle = bright ? '#FDE047' : '#FACC15';
   ctx.beginPath();
-  ctx.roundRect(left, cy - 9, totalW, 16, 7);
+  ctx.roundRect(left, cy - 7.5, totalW, 14, 6);
   ctx.fill();
-  strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+  strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
 
-  const bx = left + 9;
+  const bx = left + 8;
   ctx.fillStyle = '#EA580C';
   ctx.beginPath();
-  ctx.arc(bx, cy - 1, 3.8, Math.PI, 0);
-  ctx.lineTo(bx + 4.5, cy + 3);
-  ctx.lineTo(bx - 4.5, cy + 3);
+  ctx.arc(bx, cy - 1, 3.2, Math.PI, 0);
+  ctx.lineTo(bx + 3.8, cy + 2.6);
+  ctx.lineTo(bx - 3.8, cy + 2.6);
   ctx.closePath();
   ctx.fill();
 
   ctx.fillStyle = '#4A2E1B';
   ctx.textAlign = 'left';
-  ctx.fillText(text, left + 16, cy + 2.5);
+  ctx.fillText(text, left + 14.5, cy + 2.2);
   ctx.restore();
 }
 
@@ -327,17 +328,17 @@ function drawStatusBubble(
   borderCol: string = ART_PALETTE.outlineDark
 ): void {
   ctx.save();
-  ctx.font = '800 9.5px "Segoe UI", sans-serif';
-  const padX = 6.5;
+  ctx.font = '800 8.5px "Segoe UI", sans-serif';
+  const padX = 5.2;
   const w = ctx.measureText(text).width + padX * 2;
   ctx.fillStyle = bgCol;
   ctx.beginPath();
-  ctx.roundRect(cx - w * 0.5, cy - 8.5, w, 15, 6);
+  ctx.roundRect(cx - w * 0.5, cy - 7, w, 13, 5.5);
   ctx.fill();
-  strokeHandDrawn(ctx, 1.4, borderCol);
+  strokeHandDrawn(ctx, 1.3, borderCol);
 
   ctx.fillStyle = textCol;
   ctx.textAlign = 'center';
-  ctx.fillText(text, cx, cy + 2.5);
+  ctx.fillText(text, cx, cy + 2.2);
   ctx.restore();
 }

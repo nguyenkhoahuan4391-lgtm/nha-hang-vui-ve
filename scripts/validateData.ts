@@ -33,7 +33,7 @@ import { CONSUMABLE_ITEMS, SHOP_ITEMS } from '../src/data/shopItems';
 import { createInitialStaffRoster } from '../src/data/staffCandidates';
 import { generateDailyVipOrders } from '../src/data/vipOrders';
 import { simulateOfflineProgress, tickStovesByClock } from '../src/engine/cookingEngine';
-import { buildNavigationGrid, findPathAStar } from '../src/engine/pathfinding';
+import { buildNavigationGrid, findPathAStar, findPathToFurnitureInteraction } from '../src/engine/pathfinding';
 import {
   getActiveRealSeason,
   getReunificationAnniversaryLabel,
@@ -272,12 +272,24 @@ function runFinalValidation(): void {
     'Lọc mới tuyệt đối không hiện món chưa mở khóa'
   );
 
+  // Kiểm định V2.1.2: Bếp góc (0,0) vẫn có đường đi chéo & khách không bao giờ gọi trùng dishId
+  const cornerLayout = [
+    { uid: 's0', itemId: 'stove_vn_clay', gx: 0, gy: 0, rotation: 0 as const },
+    { uid: 's1', itemId: 'stove_vn_clay', gx: 0, gy: 1, rotation: 0 as const },
+    { uid: 'c1', itemId: 'counter_vn_bamboo', gx: 1, gy: 0, rotation: 1 as const },
+  ];
+  const cornerNav = buildNavigationGrid(8, cornerLayout, 99);
+  const pathToCornerStove = findPathToFurnitureInteraction(cornerNav, 2, 2, cornerLayout[0], 1, 1);
+  assert(!pathToCornerStove.blocked, 'Đầu bếp phải tiếp cận được bếp góc (0,0) qua ô chéo (1,1)');
+  const pathToRightCounter = findPathToFurnitureInteraction(cornerNav, 1, 1, cornerLayout[2], 1, 1);
+  assert(!pathToRightCounter.blocked, 'Đầu bếp phải đi được từ bếp sang quầy sát tường phải');
+
   process.stdout.write(
     [
-      '=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN V2.1.1: PASS 100% ===',
+      '=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN V2.1.2: PASS 100% ===',
       `- 7 Mùa Lễ Hội: 21 món Signature + 14 đồ trang trí + Âm lịch 2025–2035 + 30/4 2026 = 51 năm`,
       `- Thực đơn: 200 món cơ bản (-25% giờ nấu: vn_01=135s) + 21 mùa + 5 Hòm = 226 món | Lọc bếp+quầy+unlock PASS`,
-      `- Vỉa hè 4 ô & Bàn: ${allTables.length} mẫu bàn có maxSeats (2/4/6) | A* qua cửa chính ra Ô 1-2`,
+      `- Vỉa hè 4 ô & Bàn: ${allTables.length} mẫu bàn có maxSeats (2/4/6) | A* qua cửa chính + bếp góc (0,0) PASS`,
       `- Lương 15p & Nợ -500: 10 NV thường (15..65 Xu) + 5 NV Hòm (45..110 Xu) | Tự trừ bù lương thiếu`,
       `- 5 Hòm CS2 & Sculta-3D: 5×100% tỷ lệ | 20 món độc quyền | ${svgCount} file Isometric SVG (29×4)`,
       '',

@@ -1,6 +1,7 @@
-import type { FurnitureCatalogItem, GridSize } from '../types/game';
+import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, strokeHandDrawn } from './artPalette';
 import { getScultaFurnitureSprite, SCULTA_SPRITE_LOGICAL_SIZE } from './furnitureScultaRenderer';
+import { drawGachaBoothFestiveDetails } from './gachaBoothDecor';
 import { gridToWorld } from './isoMath';
 
 // ============================================================================
@@ -40,7 +41,8 @@ export function renderOutdoorGachaBooth(
   ctx: CanvasRenderingContext2D,
   gridSize: GridSize,
   timeSec: number,
-  isHovered: boolean
+  isHovered: boolean,
+  seasonId: SeasonId | null = null
 ): void {
   const anchor = getGachaBoothWorldAnchor(gridSize);
   const sprite = getScultaFurnitureSprite(GACHA_BOOTH_CATALOG, 0);
@@ -106,6 +108,7 @@ export function renderOutdoorGachaBooth(
     ctx.fill();
     strokeHandDrawn(ctx, 2, '#FACC15');
   }
+  drawGachaBoothFestiveDetails(ctx, timeSec, seasonId === 'christmas');
   ctx.restore();
 
   // Hạt lấp lánh vàng xoay dịu quanh gian hàng giúp dễ nhận diện từ cái nhìn đầu tiên

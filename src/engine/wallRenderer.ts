@@ -3,6 +3,7 @@ import { ART_PALETTE, shadeHex, strokeHandDrawn } from './artPalette';
 import { gridToWorld, WALL_HEIGHT } from './isoMath';
 import { drawSeasonalWallDecor } from './seasonalAtmosphereRenderer';
 import { drawExtrudedSignboard3D, drawRecessedWindow3D } from './wallFixturesRenderer';
+import { drawWallWainscotingPanels, drawWinterWallSnowCaps } from './wallSeasonArt';
 
 // ============================================================================
 // TƯỜNG HẬU 2.5D CÓ ĐỘ DÀY KHỐI THẬT (TOP CAP, CỘT TRỤ GÓC, LEN CHÂN TƯỜNG & AO)
@@ -102,6 +103,8 @@ export function drawVolumetricBackWalls(
   ctx.fill();
   strokeHandDrawn(ctx, 1.9, ART_PALETTE.outlineDark);
 
+  // Lam gỗ ốp chân tường (wainscoting) + phào ngang trước khi đặt len chân tường & cửa sổ
+  drawWallWainscotingPanels(ctx, gridSize, wallItem.primaryColor, wallItem.accentColor);
   drawVolumetricBaseboard(ctx, inLeftEnd, inApex, inRightEnd, wallItem);
 
   const signCenterGx = gridSize * 0.5;
@@ -121,12 +124,15 @@ export function drawVolumetricBackWalls(
   }
 
   const signPos = gridToWorld(signCenterGx, 0);
-  drawExtrudedSignboard3D(ctx, signPos.wx, signPos.wy - 50, restaurantName);
+  drawExtrudedSignboard3D(ctx, signPos.wx, signPos.wy - 58, restaurantName);
 
   drawCornerPillar3D(ctx, -wt, -wt, wt, H + 5, wallItem);
   drawCornerPillar3D(ctx, -wt, gridSize - wt, wt, H + 4, wallItem);
   drawCornerPillar3D(ctx, gridSize - wt, -wt, wt, H + 4, wallItem);
 
+  if (seasonId === 'christmas') {
+    drawWinterWallSnowCaps(ctx, gridSize, wt);
+  }
   drawSeasonalWallDecor(ctx, gridSize, seasonId, timeSec);
 
   ctx.restore();
@@ -140,16 +146,16 @@ export function drawWallAmbientOcclusion(
   const apex = gridToWorld(0, 0);
   const leftEnd = gridToWorld(0, gridSize);
   const rightEnd = gridToWorld(gridSize, 0);
-  const aoInApex = gridToWorld(0.55, 0.55);
-  const aoLeft = gridToWorld(0.55, gridSize);
-  const aoRight = gridToWorld(gridSize, 0.55);
+  // Dải bóng tiếp xúc mềm sâu dọc chân tường trái & tường phải tạo chiều sâu 2.5D rõ rệt
+  const aoInApex = gridToWorld(0.72, 0.72);
+  const aoLeft = gridToWorld(0.72, gridSize);
+  const aoRight = gridToWorld(gridSize, 0.72);
 
   ctx.save();
-  // Dải bóng tiếp xúc mềm dọc chân tường trái & tường phải tạo chiều sâu 2.5D rõ rệt
   const gLeft = ctx.createLinearGradient(apex.wx, apex.wy, aoInApex.wx, aoInApex.wy);
-  gLeft.addColorStop(0, 'rgba(54, 30, 14, 0.34)');
-  gLeft.addColorStop(0.45, 'rgba(54, 30, 14, 0.14)');
-  gLeft.addColorStop(1, 'rgba(54, 30, 14, 0)');
+  gLeft.addColorStop(0, 'rgba(48, 25, 10, 0.42)');
+  gLeft.addColorStop(0.42, 'rgba(48, 25, 10, 0.18)');
+  gLeft.addColorStop(1, 'rgba(48, 25, 10, 0)');
   ctx.fillStyle = gLeft;
   ctx.beginPath();
   ctx.moveTo(apex.wx, apex.wy);
@@ -160,9 +166,9 @@ export function drawWallAmbientOcclusion(
   ctx.fill();
 
   const gRight = ctx.createLinearGradient(apex.wx, apex.wy, aoInApex.wx, aoInApex.wy);
-  gRight.addColorStop(0, 'rgba(54, 30, 14, 0.30)');
-  gRight.addColorStop(0.45, 'rgba(54, 30, 14, 0.12)');
-  gRight.addColorStop(1, 'rgba(54, 30, 14, 0)');
+  gRight.addColorStop(0, 'rgba(48, 25, 10, 0.36)');
+  gRight.addColorStop(0.42, 'rgba(48, 25, 10, 0.15)');
+  gRight.addColorStop(1, 'rgba(48, 25, 10, 0)');
   ctx.fillStyle = gRight;
   ctx.beginPath();
   ctx.moveTo(apex.wx, apex.wy);
@@ -173,15 +179,15 @@ export function drawWallAmbientOcclusion(
   ctx.fill();
 
   // Điểm tối góc phòng (corner AO) tại (0, 0) giúp 2 bức tường bám chặt xuống nền gạch
-  const cornerGrad = ctx.createRadialGradient(apex.wx, apex.wy + 8, 2, apex.wx, apex.wy + 8, 42);
-  cornerGrad.addColorStop(0, 'rgba(50, 26, 10, 0.24)');
-  cornerGrad.addColorStop(1, 'rgba(50, 26, 10, 0)');
+  const cornerGrad = ctx.createRadialGradient(apex.wx, apex.wy + 10, 2, apex.wx, apex.wy + 10, 52);
+  cornerGrad.addColorStop(0, 'rgba(46, 22, 8, 0.30)');
+  cornerGrad.addColorStop(1, 'rgba(46, 22, 8, 0)');
   ctx.fillStyle = cornerGrad;
   ctx.beginPath();
-  ctx.ellipse(apex.wx, apex.wy + 8, 42, 22, 0, 0, Math.PI * 2);
+  ctx.ellipse(apex.wx, apex.wy + 10, 52, 26, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Ánh nắng xiên dịu hắt từ các ô cửa sổ tường trái xuống sàn quán
+  // Ánh nắng xiên dịu rõ nét hắt từ các ô cửa sổ tường trái xuống sàn quán
   drawWindowSunlightShafts(ctx, gridSize, seasonId);
   ctx.restore();
 }
@@ -193,24 +199,25 @@ function drawWindowSunlightShafts(
 ): void {
   const beamColor =
     seasonId === 'halloween'
-      ? 'rgba(216, 180, 254, 0.08)'
+      ? 'rgba(216, 180, 254, 0.14)'
       : seasonId === 'christmas'
-        ? 'rgba(224, 242, 254, 0.13)'
+        ? 'rgba(255, 250, 225, 0.22)'
         : seasonId === 'valentine'
-          ? 'rgba(255, 228, 230, 0.12)'
-          : 'rgba(255, 248, 210, 0.15)';
+          ? 'rgba(255, 228, 230, 0.20)'
+          : 'rgba(255, 246, 198, 0.24)';
   const winPositions = gridSize === 8 ? [1.4, 5.15] : [];
   if (gridSize !== 8) {
     for (let pos = 1.4; pos <= gridSize - 2.3; pos += 3.6) winPositions.push(pos);
   }
   const span = 1.24;
   for (const gy of winPositions) {
-    const p1 = gridToWorld(0.08, gy + 0.05);
-    const p2 = gridToWorld(0.08, gy + span - 0.05);
-    const d1 = gridToWorld(2.35, gy + 0.45);
-    const d2 = gridToWorld(2.35, gy + span + 0.35);
+    const p1 = gridToWorld(0.06, gy + 0.04);
+    const p2 = gridToWorld(0.06, gy + span - 0.04);
+    const d1 = gridToWorld(2.95, gy + 0.52);
+    const d2 = gridToWorld(2.95, gy + span + 0.42);
     const grad = ctx.createLinearGradient(p1.wx, p1.wy, d2.wx, d2.wy);
     grad.addColorStop(0, beamColor);
+    grad.addColorStop(0.55, beamColor.replace(/0\.\d+\)/, '0.09)'));
     grad.addColorStop(1, 'rgba(255, 248, 210, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();

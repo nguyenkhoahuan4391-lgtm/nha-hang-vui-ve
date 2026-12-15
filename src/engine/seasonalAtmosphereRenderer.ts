@@ -3,6 +3,7 @@ import { ART_PALETTE, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
 import { gridToWorld, isWorldPointInViewport, WALL_HEIGHT } from './isoMath';
 import { getReunificationAnniversaryLabel, getSeasonDef } from './seasonEngine';
+import { drawStreetSeasonProp } from './wallSeasonArt';
 
 // ============================================================================
 // TRANG TRÍ TƯỜNG 2.5D, ĐƯỜNG PHỐ (Ô 3-4) & HIỆU ỨNG KHÔNG KHÍ CHO 7 MÙA LỄ HỘI
@@ -19,16 +20,21 @@ export function drawSeasonalWallDecor(
   const H = WALL_HEIGHT;
   ctx.save();
 
-  // Dây trang trí chạy dọc 2 bức tường hậu (trái: gx=0, gy=0..gridSize; phải: gx=0..gridSize, gy=0)
-  const drawWallStringLights = (colors: readonly string[], isFlag = false) => {
+  // Dây trang trí & vòng lá thông Noel có ánh đèn ấm tỏa quầng sáng nhấp nháy dọc 2 tường hậu
+  const drawWallStringLights = (colors: readonly string[], isFlag = false, withPineGarland = false) => {
     const drawEdge = (pts: { wx: number; wy: number }[]) => {
+      if (withPineGarland) {
+        ctx.strokeStyle = '#15803D';
+        ctx.lineWidth = 5.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.wx, p.wy + 1) : ctx.lineTo(p.wx, p.wy + 1)));
+        ctx.stroke();
+      }
       ctx.strokeStyle = ART_PALETTE.outlineDark;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      pts.forEach((p, idx) => {
-        if (idx === 0) ctx.moveTo(p.wx, p.wy);
-        else ctx.lineTo(p.wx, p.wy);
-      });
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.wx, p.wy) : ctx.lineTo(p.wx, p.wy)));
       ctx.stroke();
 
       for (let i = 1; i < pts.length - 1; i++) {
@@ -44,11 +50,19 @@ export function drawSeasonalWallDecor(
           ctx.fill();
           strokeHandDrawn(ctx, 1, ART_PALETTE.outlineDark);
         } else {
-          const pulse = 0.72 + 0.28 * Math.sin(timeSec * 4 + i * 0.9);
+          const pulse = 0.65 + 0.35 * Math.sin(timeSec * 4.2 + i * 1.1);
+          const halo = ctx.createRadialGradient(p.wx, p.wy + 4, 1, p.wx, p.wy + 4, 11);
+          halo.addColorStop(0, `rgba(254, 240, 138, ${(pulse * 0.65).toFixed(3)})`);
+          halo.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(p.wx, p.wy + 4, 11, 0, Math.PI * 2);
+          ctx.fill();
+
           ctx.fillStyle = col;
           ctx.globalAlpha = pulse;
           ctx.beginPath();
-          ctx.arc(p.wx, p.wy + 4, 3.6, 0, Math.PI * 2);
+          ctx.arc(p.wx, p.wy + 4, 3.8, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 1;
           strokeHandDrawn(ctx, 0.9, ART_PALETTE.outlineDark);
@@ -61,18 +75,19 @@ export function drawSeasonalWallDecor(
     const steps = Math.max(8, gridSize);
     for (let i = 0; i <= steps; i++) {
       const t = (i / steps) * gridSize;
-      const sag = Math.sin((i % 4) * (Math.PI / 4)) * 7;
+      // Nâng dây đèn/lá thông chạy gọn sát viền trên tường, tuyệt đối không võng cắt qua kính cửa sổ
+      const sag = Math.sin((i % 4) * (Math.PI / 4)) * 4.2;
       const lp = gridToWorld(0, t);
-      leftPts.push({ wx: lp.wx, wy: lp.wy - H + 12 + sag });
+      leftPts.push({ wx: lp.wx, wy: lp.wy - H + 6.5 + sag });
       const rp = gridToWorld(t, 0);
-      rightPts.push({ wx: rp.wx, wy: rp.wy - H + 12 + sag });
+      rightPts.push({ wx: rp.wx, wy: rp.wy - H + 6.5 + sag });
     }
     drawEdge(leftPts);
     drawEdge(rightPts);
   };
 
   if (seasonId === 'christmas') {
-    drawWallStringLights(['#EF4444', '#22C55E', '#FACC15', '#38BDF8']);
+    drawWallStringLights(['#EF4444', '#FACC15', '#38BDF8', '#FEF08A'], false, true);
   } else if (seasonId === 'new_year') {
     drawWallStringLights(['#FACC15', '#38BDF8', '#F472B6', '#FEF08A']);
   } else if (seasonId === 'tet') {
@@ -155,114 +170,7 @@ export function drawSeasonalOuterSidewalkDecor(
   }
 }
 
-function drawStreetSeasonProp(
-  ctx: CanvasRenderingContext2D,
-  wx: number,
-  wy: number,
-  seasonId: SeasonId
-): void {
-  ctx.save();
-  ctx.translate(wx, wy);
-
-  if (seasonId === 'christmas') {
-    // Cây thông Noel mini phủ tuyết bên lề đường (Ô 3-4)
-    ctx.fillStyle = '#78350F';
-    ctx.fillRect(-3, -6, 6, 8);
-    for (const [y, r] of [[-12, 13], [-21, 10], [-29, 7]]) {
-      ctx.fillStyle = '#15803D';
-      ctx.beginPath();
-      ctx.moveTo(0, y - 10);
-      ctx.lineTo(r, y + 4);
-      ctx.lineTo(-r, y + 4);
-      ctx.closePath();
-      ctx.fill();
-      strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
-    }
-    ctx.fillStyle = '#FACC15';
-    ctx.beginPath();
-    ctx.arc(0, -40, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (seasonId === 'tet') {
-    // Chậu mai vàng / đào hồng ngoài vỉa hè
-    ctx.fillStyle = '#DC2626';
-    ctx.beginPath();
-    ctx.roundRect(-8, -10, 16, 11, 3);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
-    ctx.fillStyle = '#FACC15';
-    ctx.beginPath();
-    ctx.arc(-5, -22, 8, 0, Math.PI * 2);
-    ctx.arc(6, -21, 7.5, 0, Math.PI * 2);
-    ctx.arc(0, -29, 9, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
-  } else if (seasonId === 'reunification') {
-    // Cờ đỏ sao vàng dọc phố
-    ctx.strokeStyle = '#78350F';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(0, 2);
-    ctx.lineTo(0, -36);
-    ctx.stroke();
-    ctx.fillStyle = '#DC2626';
-    ctx.beginPath();
-    ctx.roundRect(0, -36, 20, 13, 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.2, ART_PALETTE.outlineDark);
-    ctx.fillStyle = '#FACC15';
-    ctx.beginPath();
-    ctx.arc(10, -29.5, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (seasonId === 'halloween') {
-    // Bí ngô Jack-o-Lantern phát sáng
-    ctx.fillStyle = '#EA580C';
-    ctx.beginPath();
-    ctx.ellipse(0, -8, 11, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
-    ctx.fillStyle = '#FEF08A';
-    ctx.beginPath();
-    ctx.arc(-4, -9, 2, 0, Math.PI * 2);
-    ctx.arc(4, -9, 2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (seasonId === 'valentine') {
-    // Khóm hoa hồng & trái tim
-    ctx.fillStyle = '#EC4899';
-    ctx.beginPath();
-    ctx.arc(-5, -12, 7, 0, Math.PI * 2);
-    ctx.arc(5, -12, 7, 0, Math.PI * 2);
-    ctx.arc(0, -18, 7.5, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
-  } else if (seasonId === 'mid_autumn') {
-    // Đèn ông sao cắm cọc
-    ctx.strokeStyle = '#78350F';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(0, 2);
-    ctx.lineTo(0, -26);
-    ctx.stroke();
-    ctx.fillStyle = '#F59E0B';
-    ctx.beginPath();
-    ctx.arc(0, -30, 8.5, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.4, '#DC2626');
-  } else {
-    // Năm mới: trụ pháo hoa vàng kim
-    ctx.fillStyle = '#1D4ED8';
-    ctx.beginPath();
-    ctx.roundRect(-6, -16, 12, 16, 3);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.4, '#FACC15');
-    ctx.fillStyle = '#FACC15';
-    ctx.beginPath();
-    ctx.arc(0, -24, 6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-// Phủ tone màu lễ hội trong trẻo + hạt rơi nhẹ & hào quang Giờ Vàng (Đài Phun Nước Sư Tử Vàng)
+// Phủ tone màu lễ hội trong trẻo + hạt rơi đa tầng chiều sâu & hào quang Giờ Vàng
 export function drawSeasonalAmbientOverlayAndParticles(
   ctx: CanvasRenderingContext2D,
   viewW: number,
@@ -278,16 +186,21 @@ export function drawSeasonalAmbientOverlayAndParticles(
     ctx.fillStyle = def.overlayTint;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    const count = 22;
+    const count = def.particleKind === 'snow' ? 42 : 26;
     for (let i = 0; i < count; i++) {
       const seed = i * 97.31;
-      const x = ((seed * 13 + timeSec * (16 + (i % 5) * 6)) % (viewW + 40)) - 20;
-      const y = ((seed * 7 + timeSec * (24 + (i % 4) * 9)) % (viewH + 40)) - 20;
+      const depthLayer = i % 3; // 0 = xa mờ, 1 = giữa, 2 = cận cảnh lớn mềm
+      const speedMul = 0.65 + depthLayer * 0.42;
+      const sway = Math.sin(timeSec * (1.1 + depthLayer * 0.4) + i) * (8 + depthLayer * 6);
+      const x = ((seed * 13 + timeSec * (12 + (i % 5) * 4) * speedMul + sway) % (viewW + 40) + (viewW + 40)) % (viewW + 40) - 20;
+      const y = ((seed * 7 + timeSec * (20 + (i % 4) * 8) * speedMul) % (viewH + 40)) - 20;
 
       if (def.particleKind === 'snow') {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+        const radius = 1.6 + depthLayer * 1.45;
+        const alpha = depthLayer === 0 ? 0.48 : depthLayer === 1 ? 0.78 : 0.92;
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
         ctx.beginPath();
-        ctx.arc(x, y, 2.4 + (i % 3), 0, Math.PI * 2);
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fill();
       } else if (def.particleKind === 'blossom' || def.particleKind === 'petal') {
         ctx.fillStyle =

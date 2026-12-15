@@ -45,14 +45,24 @@ export function drawRoleOutfit(
   }
 
   const bodyGrad = ctx.createLinearGradient(bx - 10, by - 10, bx + 10, by + 12);
-  bodyGrad.addColorStop(0, shadeHex(baseCol, 10));
-  bodyGrad.addColorStop(1, shadeHex(baseCol, -10));
+  bodyGrad.addColorStop(0, shadeHex(baseCol, 18));
+  bodyGrad.addColorStop(0.55, baseCol);
+  bodyGrad.addColorStop(1, shadeHex(baseCol, -16));
 
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
   ctx.roundRect(bx - 10.5, by - 9, 21, 20, [8, 8, 5, 5]);
   ctx.fill();
   strokeHandDrawn(ctx, 1.9, ART_PALETTE.outlineDark);
+
+  // Ánh sáng bắt vai trên & hai cánh tay nhỏ tự nhiên
+  drawGlossHighlight(ctx, bx - 4, by - 6.5, 4.5, 1.4, -0.15, 0.32);
+  ctx.fillStyle = shadeHex(baseCol, -6);
+  ctx.beginPath();
+  ctx.ellipse(bx - 10.5, by + 1, 2.8, 4.6, 0.2, 0, Math.PI * 2);
+  ctx.ellipse(bx + 10.5, by + 1, 2.8, 4.6, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  strokeHandDrawn(ctx, 1.35, ART_PALETTE.outlineDark);
 
   if (facingBack) return;
 
@@ -161,18 +171,26 @@ export function drawWaiterTray(
   ty: number,
   dishColor?: string
 ): void {
-  ctx.fillStyle = '#E2E8F0';
+  // Bàn tay đỡ khay & vệt sáng bóng trên mâm inox
+  ctx.fillStyle = '#FCD5B5';
   ctx.beginPath();
-  ctx.ellipse(tx, ty, 8, 4.2, 0, 0, Math.PI * 2);
+  ctx.arc(tx - 1, ty + 3.5, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  strokeHandDrawn(ctx, 1.1, ART_PALETTE.outlineDark);
+
+  ctx.fillStyle = '#F1F5F9';
+  ctx.beginPath();
+  ctx.ellipse(tx, ty, 8.6, 4.4, 0, 0, Math.PI * 2);
   ctx.fill();
   strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
 
   if (dishColor) {
     ctx.fillStyle = dishColor;
     ctx.beginPath();
-    ctx.ellipse(tx, ty - 2, 5, 2.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(tx, ty - 2, 5.4, 3, 0, 0, Math.PI * 2);
     ctx.fill();
     strokeHandDrawn(ctx, 1.1, ART_PALETTE.outlineDark);
+    drawGlossHighlight(ctx, tx - 1.8, ty - 3, 2, 0.9, -0.3, 0.65);
   }
 }
 

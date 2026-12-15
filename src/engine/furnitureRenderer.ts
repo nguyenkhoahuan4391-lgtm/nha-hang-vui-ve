@@ -115,6 +115,9 @@ export function renderPlacedFurniture(
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
     drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 1, timeSec);
     drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 16, timeSec);
+  } else if (catalog.category === 'stove' && placed.stoveState?.status === 'ready') {
+    // Hơi nóng thơm lừng bốc nhẹ trên cả bếp có món chín chờ bưng
+    drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 14, timeSec * 0.72);
   } else if (catalog.visualVariant === 'lantern_stand') {
     drawLanternGlow(ctx, drawOrigin.wx, drawOrigin.wy - 46, timeSec);
   }

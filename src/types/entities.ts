@@ -89,6 +89,7 @@ export interface SceneAgent {
   };
   platingStoveUid?: string;
   platingCounterUid?: string;
+  platingPhase?: 'to_stove' | 'to_counter';
   isNobleCustomer?: boolean;
   exclusiveSkillId?: ExclusiveStaffSkillId;
   gachaRarity?: GachaRarity;

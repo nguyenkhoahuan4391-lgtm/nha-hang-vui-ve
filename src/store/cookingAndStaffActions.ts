@@ -16,6 +16,7 @@ import {
   computeEffectiveCookTimeMs,
 } from '../engine/cookingEngine';
 import { findAvailableCounterForRecipe } from '../engine/simTaskRouter';
+import { findAvailableCountersForRecipe } from '../engine/simStaffActions';
 import type { FloatingText } from '../types/game';
 import { canAffordCookingIngredient } from './financeAndPayroll';
 import { resolveChefPlatingSkillEffects } from './platingHelpers';
@@ -172,7 +173,7 @@ export function createCookingAndStaffActions(
       );
     },
 
-    serveStoveToCounter(stoveUid: string, byStaffId?: string): void {
+    serveStoveToCounter(stoveUid: string, byStaffId?: string, preferredCounterUid?: string): void {
       const s = getState();
       const stove = s.furniture.find((f) => f.uid === stoveUid);
       const st = stove?.stoveState;
@@ -180,7 +181,11 @@ export function createCookingAndStaffActions(
       const recipe = RECIPE_MAP.get(st.recipeId);
       if (!recipe) return;
 
-      const targetCounter = findAvailableCounterForRecipe(s.furniture, recipe.id);
+      const availableCounters = findAvailableCountersForRecipe(s.furniture, recipe.id);
+      const targetCounter =
+        (preferredCounterUid
+          ? availableCounters.find((c) => c.uid === preferredCounterUid)
+          : undefined) ?? findAvailableCounterForRecipe(s.furniture, recipe.id);
       if (!targetCounter) {
         if (!byStaffId) {
           showToast('Quầy thức ăn đã kín chỗ — Hãy chờ khách ăn bớt hoặc thêm quầy!');
