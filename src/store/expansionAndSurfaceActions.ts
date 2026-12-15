@@ -1,13 +1,13 @@
-import { EXPANSION_TIERS, SIDEWALK_TOTAL_ROWS } from '../constants/balance';
+import { EXPANSION_TIERS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import { getRotatedSpan } from '../engine/isoMath';
 import type { FurnitureCatalogItem, GridSize } from '../types/game';
 import { canAffordPositivePurchase } from './financeAndPayroll';
-import { computeLuxuryScore, rescueDoorwayBlockedFurniture } from './placementHelpers';
+import { computeLuxuryScore, shiftSidewalkFurnitureOnResize } from './placementHelpers';
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
-// ACTIONS ỐP SÀN/TƯỜNG & MỞ RỘNG 20 MỐC MẶT BẰNG (8×8 ➔ 46×46, CÁCH 5 LEVEL)
+// ACTIONS ỐP SÀN/TƯỜNG & MỞ RỘNG 20 MỐC MẶT BẰNG (TỊNH TIẾN ĐỒ VỈA HÈ THEO TƯỜNG)
 // ============================================================================
 
 type StateGetter = () => GameStoreState;
@@ -54,27 +54,41 @@ export function createExpansionAndSurfaceActions(
         }
       }
       if (targetSize < s.gridSize) {
-        const maxGy = targetSize + SIDEWALK_TOTAL_ROWS;
         const hasOut = s.furniture.some((f) => {
           const m = CATALOG_MAP.get(f.itemId);
           if (!m) return false;
           const sp = getRotatedSpan(m.width, m.depth, f.rotation);
-          return f.gx + sp.spanX > targetSize || f.gy + sp.spanY > maxGy;
+          const isOutdoor = f.gy >= s.gridSize;
+          if (f.gx + sp.spanX > targetSize) return true;
+          return !isOutdoor && f.gy + sp.spanY > targetSize;
         });
         if (hasOut) return showToast('Hãy cất đồ ở rìa ngoài trước khi thu nhỏ mặt bằng!');
       }
 
-      const rescued = rescueDoorwayBlockedFurniture(targetSize, s.furniture, s.inventory);
+      const delta = targetSize - s.gridSize;
+      const migrated = shiftSidewalkFurnitureOnResize(
+        s.gridSize,
+        targetSize,
+        s.furniture,
+        s.inventory
+      );
+      const nextHazards = s.floorHazards
+        .map((hz) => (hz.gy >= s.gridSize ? { ...hz, gy: hz.gy + delta } : hz))
+        .filter((hz) => hz.gx >= 0 && hz.gx < targetSize && hz.gy >= 0 && hz.gy < targetSize + 4);
+
       setState({
         coins: sandboxFree ? s.coins : s.coins - tierInfo.priceCoins,
         gridSize: targetSize,
-        furniture: rescued.furniture,
-        inventory: rescued.inventory,
+        furniture: migrated.furniture,
+        inventory: migrated.inventory,
+        floorHazards: nextHazards,
         layoutVersion: s.layoutVersion + 1,
         activeModal: 'none',
       });
       const rescueNote =
-        rescued.rescuedCount > 0 ? ` (đã cất ${rescued.rescuedCount} đồ chắn cửa vào Kho)` : '';
+        migrated.rescuedCount > 0
+          ? ` — đã cất ${migrated.rescuedCount} đồ vướng lối cửa/đèn đường mới vào Kho`
+          : '';
       showToast(`Mặt bằng quán hiện tại: ${targetSize}×${targetSize} (${tierInfo.name})${rescueNote}!`);
     },
   };

@@ -56,6 +56,7 @@ import {
 import {
   canPlaceFurnitureAt,
   rescueDoorwayBlockedFurniture,
+  shiftSidewalkFurnitureOnResize,
 } from '../src/store/placementHelpers';
 import { validateAndParseImportedSave } from '../src/store/saveExportImport';
 import { computeLuxuryScore, createFreshGameState, sanitizeFurnitureState } from '../src/store/storeHelpers';
@@ -244,6 +245,23 @@ function runFinalValidation(): void {
     rescued.rescuedCount === 1 && rescued.inventory['table_vn_wood'] === 1 && rescued.furniture.length === 1,
     'Save migration phải cứu đồ chắn ô cửa 2 về Kho và giữ nguyên decor cũ Ô 1-2'
   );
+  // Kiểm định V2.1.4: Mở rộng 12×12 -> 14×14 tịnh tiến đồ vỉa hè +2 ra ngoài, giữ nguyên đồ trong quán & cứu đồ vướng cửa/đèn mới
+  const beforeExpand12: PlacedFurniture[] = [
+    { uid: 'in_1', itemId: 'table_vn_wood', gx: 2, gy: 5, rotation: 0 },
+    { uid: 'out_tbl_l', itemId: 'table_vn_wood', gx: 2, gy: 12, rotation: 0 },
+    { uid: 'out_ch_l', itemId: 'chair_vn_wood', gx: 2, gy: 13, rotation: 3 },
+    { uid: 'out_tbl_door_conflict', itemId: 'table_vn_wood', gx: 7, gy: 12, rotation: 0 },
+    { uid: 'out_dec_o3', itemId: 'sdec_xmas_snowman', gx: 3, gy: 14, rotation: 0 },
+    { uid: 'out_dec_o4', itemId: 'sdec_xmas_tree', gx: 10, gy: 15, rotation: 0 },
+    { uid: 'out_dec_lamp_conflict', itemId: 'sdec_xmas_tree', gx: 9, gy: 15, rotation: 0 },
+  ];
+  const shifted14 = shiftSidewalkFurnitureOnResize(12, 14, beforeExpand12, {});
+  const byId = new Map(shifted14.furniture.map((f) => [f.uid, f]));
+  assert(byId.get('in_1')?.gy === 5, 'Đồ trong quán phải giữ nguyên tọa độ khi mở rộng');
+  assert(byId.get('out_tbl_l')?.gy === 14 && byId.get('out_ch_l')?.gy === 15, 'Bàn ghế Ô 1-2 phải tịnh tiến ra Ô 1-2 mới (14..15)');
+  assert(byId.get('out_dec_o3')?.gy === 16 && byId.get('out_dec_o4')?.gy === 17, 'Decor Ô 3-4 phải tịnh tiến ra Ô 3-4 mới (16..17)');
+  assert(!byId.has('out_tbl_door_conflict') && shifted14.inventory['table_vn_wood'] === 1, 'Bàn vướng lối cửa đôi mới (gx=7 ở 14×14) phải về Kho an toàn');
+  assert(!byId.has('out_dec_lamp_conflict') && shifted14.inventory['sdec_xmas_tree'] === 1, 'Decor vướng cột đèn mới (gx=9 ở 14×14 Ô 4) phải về Kho an toàn');
   const nav = buildNavigationGrid(8, [], 1);
   assert(nav.rows === 12, 'NavigationGrid phải phủ trọn gridSize + 4 hàng vỉa hè');
   const outdoorPath = findPathAStar(nav, 1, 2, 1, 9, false);

@@ -213,6 +213,19 @@ export function rescueDoorwayBlockedFurniture(
   return { furniture: kept, inventory: nextInventory, rescuedCount };
 }
 
+export function shiftSidewalkFurnitureOnResize(
+  oldSize: GridSize,
+  newSize: GridSize,
+  furniture: readonly PlacedFurniture[],
+  inventory: Readonly<Record<string, number>>
+): { furniture: PlacedFurniture[]; inventory: Record<string, number>; rescuedCount: number } {
+  const delta = newSize - oldSize;
+  const shifted: PlacedFurniture[] = furniture.map((item) =>
+    item.gy >= oldSize ? { ...item, gy: item.gy + delta } : item
+  );
+  return rescueDoorwayBlockedFurniture(newSize, shifted, inventory);
+}
+
 export function findInitialPlacementTile(
   gridSize: GridSize,
   furniture: readonly PlacedFurniture[],

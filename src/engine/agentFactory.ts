@@ -10,10 +10,16 @@ import type {
   GridPos,
   GridSize,
   OwnerProfile,
+  PlacedFurniture,
   SceneAgent,
   StaffMember,
 } from '../types/game';
-import { isWalkableCell, type NavigationGrid } from './pathfinding';
+import {
+  findNearestWalkableTile,
+  findPathAStar,
+  isWalkableCell,
+  type NavigationGrid,
+} from './pathfinding';
 
 // ============================================================================
 // ĐỒNG BỘ CHỦ QUÁN, 10 NHÂN VIÊN (THEO VAI TRÒ & THỂ LỰC) & THỰC KHÁCH CHIBI
@@ -238,4 +244,96 @@ export function createCustomerAgent(
     animPhase: 0,
     stamina: 100,
   };
+}
+
+// Tịnh tiến mượt khách đang ngồi bàn ngoài trời & nhân viên khi mở rộng mặt bằng (0 kẹt tường, 0 mất đĩa)
+export function migrateAgentsOnGridResize(
+  agents: readonly SceneAgent[],
+  oldSize: GridSize,
+  newSize: GridSize,
+  furniture: readonly PlacedFurniture[],
+  navGrid: NavigationGrid
+): SceneAgent[] {
+  const delta = newSize - oldSize;
+  const furnByUid = new Map(furniture.map((f) => [f.uid, f]));
+  const door = getDoorSpan(newSize);
+  const clampX = (x: number) => Math.max(0, Math.min(newSize - 1, x));
+  const clampY = (y: number) => Math.max(0, Math.min(navGrid.rows - 1, y));
+
+  const nextList: SceneAgent[] = [];
+  for (const agent of agents) {
+    if (agent.kind === 'pedestrian') continue;
+    const next: SceneAgent = { ...agent };
+
+    if (next.kind === 'customer') {
+      const chair = next.seatedChairUid ? furnByUid.get(next.seatedChairUid) : undefined;
+      const tableMissing = Boolean(next.diningTableUid && !furnByUid.has(next.diningTableUid));
+      if (chair && !tableMissing && (next.state === 'sitting' || next.state === 'eating')) {
+        next.gx = chair.gx;
+        next.gy = chair.gy;
+        next.targetGx = chair.gx;
+        next.targetGy = chair.gy;
+        next.path = [];
+        next.pathIndex = 0;
+        nextList.push(next);
+        continue;
+      }
+
+      const rawGy = next.gy >= oldSize ? next.gy + delta : next.gy;
+      const safe = findNearestWalkableTile(navGrid, clampX(next.gx), clampY(rawGy));
+      next.gx = safe ? safe.gx : clampX(Math.round(next.gx));
+      next.gy = safe ? safe.gy : clampY(Math.round(rawGy));
+
+      if (chair && !tableMissing && next.state === 'walking') {
+        next.targetGx = chair.gx;
+        next.targetGy = chair.gy;
+        nextList.push(next);
+        continue;
+      }
+
+      if (next.state === 'leaving') {
+        const res = findPathAStar(navGrid, Math.round(next.gx), Math.round(next.gy), door.leftGx, newSize + 2, true);
+        if (!res.blocked) {
+          next.targetGx = door.leftGx;
+          next.targetGy = newSize + 2;
+          next.path = res.path;
+          next.pathIndex = 0;
+          nextList.push(next);
+        }
+        continue;
+      }
+
+      next.seatedChairUid = undefined;
+      next.diningTableUid = undefined;
+      next.orderedDishes = undefined;
+      next.state = 'idle';
+      next.path = [];
+      next.pathIndex = 0;
+      next.waitTimer = 0.1;
+      nextList.push(next);
+      continue;
+    }
+
+    // Chủ quán & nhân viên: tịnh tiến nếu đang phục vụ ngoài vỉa hè + cập nhật lại mục tiêu
+    const rawGy = next.gy >= oldSize ? next.gy + delta : next.gy;
+    const safe = findNearestWalkableTile(navGrid, clampX(next.gx), clampY(rawGy));
+    next.gx = safe ? safe.gx : clampX(Math.round(next.gx));
+    next.gy = safe ? safe.gy : clampY(Math.round(rawGy));
+
+    if (next.targetFurnitureUid && !furnByUid.has(next.targetFurnitureUid)) {
+      next.targetFurnitureUid = undefined;
+      next.platingStoveUid = undefined;
+      next.platingCounterUid = undefined;
+      next.platingPhase = undefined;
+      next.carryingColor = undefined;
+      next.state = 'idle';
+      next.path = [];
+      next.pathIndex = 0;
+      next.waitTimer = 0.2;
+    } else if (next.targetGy >= oldSize) {
+      next.targetGy = clampY(next.targetGy + delta);
+    }
+    nextList.push(next);
+  }
+  return nextList;
 }

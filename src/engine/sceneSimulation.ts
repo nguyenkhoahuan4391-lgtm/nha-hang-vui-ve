@@ -4,7 +4,12 @@ import type {
   FloorHazard, GridSize, OrderedDishItem, OwnerProfile,
   PlacedFurniture, SceneAgent, StaffMember, TableDiningSnapshot, TutorialStep,
 } from '../types/game';
-import { createCustomerAgent, createPedestrianAgent, syncStaffSceneAgents } from './agentFactory';
+import {
+  createCustomerAgent,
+  createPedestrianAgent,
+  migrateAgentsOnGridResize,
+  syncStaffSceneAgents,
+} from './agentFactory';
 import {
   computeChairFacingTowardTable, computeTableDiningSnapshot,
   findAdjacentTable, rollCustomerWantedDishCount,
@@ -60,7 +65,8 @@ export class RestaurantSimulation {
     staff: readonly StaffMember[],
     isGoldenHour = false
   ): void {
-    const sizeChanged = this.lastGridSize !== gridSize;
+    const prevGridSize = this.lastGridSize;
+    const sizeChanged = prevGridSize !== gridSize;
     this.lastGridSize = gridSize;
 
     const staffSig = `${owner.name}:${owner.appearance.outfitColor}:${owner.appearance.hairStyle}:${isGoldenHour ? 1 : 0}|${staff
@@ -70,7 +76,15 @@ export class RestaurantSimulation {
     if (this.lastLayoutVersion !== layoutVersion || sizeChanged || !this.navGrid) {
       this.navGrid = buildNavigationGrid(gridSize, furniture, layoutVersion);
       this.lastLayoutVersion = layoutVersion;
-      if (sizeChanged) this.agents = [];
+      if (sizeChanged && this.agents.length > 0) {
+        this.agents = migrateAgentsOnGridResize(
+          this.agents,
+          prevGridSize,
+          gridSize,
+          furniture,
+          this.navGrid
+        );
+      }
       repathAllWalkingAgents(this.navGrid, this.agents);
     }
 

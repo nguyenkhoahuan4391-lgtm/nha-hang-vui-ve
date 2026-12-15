@@ -10,13 +10,12 @@ export interface ReleaseNoteEntry {
 }
 
 export const LATEST_RELEASE: ReleaseNoteEntry = {
-  version: 'v2.1.3',
+  version: 'v2.1.4',
   date: '15/12/2026',
   changes: [
-    'Cửa chính rộng 2 ô cân xứng tuyệt đối hai bên tường mặt tiền ở mọi kích thước quán.',
-    'Sửa triệt để lỗi bàn ghế ngoài trời: thực khách ra ngồi ăn, nhân viên phục vụ & dọn đĩa bình thường.',
-    'Phân vùng rõ 4 ô vỉa hè: Ô 1–2 sát quán đặt Bàn & Ghế; Ô 3–4 bên ngoài đặt Đồ trang trí.',
-    'Nâng cấp lên 20 mốc mở rộng mặt bằng (8×8 ➔ 46×46, tăng +2×2 cách mỗi 5 Level).',
-    'Vẽ lại sắc nét Người Tuyết & Cây Thông Noel khi zoom cận cảnh trên mọi màn hình.',
+    'Sửa lỗi bàn ghế & đồ trang trí ngoài vỉa hè bị nhảy vào trong quán khi mở rộng mặt bằng.',
+    'Tự động tịnh tiến trọn bộ đồ Ô 1–2 (bàn ghế ngoài trời) và Ô 3–4 (đồ trang trí) ra ngoài theo tường mới.',
+    'Tự động thu hồi an toàn về Kho đồ mọi vật phẩm vỉa hè bị trùng vào hành lang cửa đôi 2 ô hoặc cột đèn mới.',
+    'Đồng bộ vị trí khách đang ngồi ăn ngoài trời và đường đi của nhân viên ngay lập tức sau khi mở rộng quán.',
   ],
 };

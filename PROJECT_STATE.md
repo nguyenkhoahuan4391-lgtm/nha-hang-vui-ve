@@ -1,4 +1,4 @@
-# PROJECT STATE — Nhà Hàng Vui Vẻ v2.1.3 (`D:\Projects\NhaHangVuiVe`)
+# PROJECT STATE — Nhà Hàng Vui Vẻ v2.1.4 (`D:\Projects\NhaHangVuiVe`)
 
 - **GitHub Repo:** https://github.com/nguyenkhoahuan4391-lgtm/nha-hang-vui-ve
 - **Live GitHub Pages:** https://nguyenkhoahuan4391-lgtm.github.io/nha-hang-vui-ve/
@@ -7,7 +7,13 @@
 - **Cập nhật Bảng Tin Màn Hình Chào (`src/data/releaseNotes.ts`):** Mọi bản cập nhật về sau (`v2.1.4`, `v2.2`...) **BẮT BUỘC** cập nhật đủ cả 3 trường trong `LATEST_RELEASE`: `version` (vd. `'v2.1.4'`), `date` (định dạng `DD/MM/YYYY` theo ngày phát hành thực tế), và `changes: string[]` (danh sách thay đổi ngắn gọn, dễ đọc), đồng bộ `version` trong `package.json`, để người chơi thấy ngay phiên bản, ngày cập nhật gần nhất và thay đổi mới tại Màn hình chào.
 - **Kỷ luật mã nguồn:** Mọi file trong `src/` `< 350` dòng, `0 any`, không viết tắt, toàn bộ cache/build đặt trên ổ `D:`.
 
-## Trạng thái Phiên bản v2.1.3 (HOÀN THÀNH 100% — 15/12/2026)
+## Trạng thái Phiên bản v2.1.4 (HOÀN THÀNH 100% — 15/12/2026)
+
+- **[HOÀN THÀNH] Hotfix v2.1.4 — Tự Động Tịnh Tiến Đồ Vỉa Hè (Ô 1–4) Theo Tường Mới Khi Mở Rộng Mặt Bằng & Đồng Bộ Mô Phỏng Trực Tiếp:**
+  - **Tịnh tiến vật phẩm vỉa hè theo tường mới (`src/store/placementHelpers.ts`, `src/store/expansionAndSurfaceActions.ts`):** Bổ sung `shiftSidewalkFurnitureOnResize(oldSize, newSize, furniture, inventory)` — toàn bộ vật phẩm có `gy >= oldSize` (Ô 1–2 Bàn/Ghế ngoài trời & Ô 3–4 Đồ trang trí ngoài trời) tự động cộng `delta = newSize - oldSize` để giữ nguyên đúng vùng Ô 1–2 và Ô 3–4 ngoài tường mới (tuyệt đối không nhảy vào trong quán hay tụt vùng); đồ trong quán (`gy < oldSize`) giữ nguyên tọa độ cũ; rác/gián ngoài trời cũng tịnh tiến tương ứng.
+  - **Thu hồi an toàn va chạm cửa đôi mới & cột đèn đường:** Mọi món vỉa hè sau khi tịnh tiến nếu trùng vào hành lang cửa đôi 2 ô mới (`[newSize / 2 - 1, newSize / 2]`) hoặc cột đèn đường cố định ở Ô 4 tự động thu hồi an toàn về `inventory` kèm thông báo toast rõ ràng.
+  - **Đồng bộ mô phỏng khách & nhân viên mượt mà (`src/engine/agentFactory.ts`, `src/engine/sceneSimulation.ts`):** Thay cơ chế xóa trắng `agents = []` khi đổi `gridSize` bằng `migrateAgentsOnGridResize` — khách đang ngồi ăn ở bàn ngoài trời tự động tịnh tiến theo bàn/ghế, nhân viên đang phục vụ ngoài trời giữ nguyên vị trí ngoài tường mới và tự tính lại đường A* tức thì (`0` kẹt tường, `0` mất đĩa ăn).
+  - **Cập nhật bảng tin & kiểm định (`src/data/releaseNotes.ts`, `package.json`, `scripts/validateData.ts`):** Nâng lên **`v2.1.4 (15/12/2026)`**, bổ sung assertion tự động kiểm thử tịnh tiến `12×12 ➔ 14×14` và nghiệm thu E2E trực tiếp trước/sau mở rộng trên 4 thiết bị đạt **`0 Error / 0 Warning / 0 Issue`**.
 
 - **[HOÀN THÀNH] Update v2.1.3 — Cửa Chính 2 Ô Cân Xứng, Sửa Triệt Để Ngồi Bàn Ngoài Trời, Phân Vùng 4 Ô Vỉa Hè, 20 Mốc Mở Rộng (`8×8 ➔ 46×46`), Vẽ Lại Sắc Nét Người Tuyết / Cây Thông & Màn Hình Chào Kèm Changelog:**
   - **Cửa chính đôi rộng 2 ô cân xứng 100% hai bên (`starterData.ts`, `streetRenderer.ts`, `streetWallGeometry.ts`, `environmentRenderer.ts`, `placementHelpers.ts`):** Áp dụng công thức chia đều tuyệt đối `(N-2)/2` trái – `2` cửa (`N/2-1, N/2`) – `(N-2)/2` phải cho toàn bộ 20 kích thước (`8×8` = `3-2-3`, `12×12` = `5-2-5`, `46×46` = `22-2-22`), vẽ lại thảm đỏ viền vàng đôi, bậc thềm rộng 2 ô, trụ cửa + vòng nguyệt quế đối xứng; tự động thu hồi an toàn về Kho đồ mọi vật phẩm trong Save cũ bị đè lên ô cửa thứ 2 (`rescueDoorwayBlockedFurniture`).
