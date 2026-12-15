@@ -21,6 +21,7 @@ import { migrateStaffRosterWithSalaries } from './financeAndPayroll';
 import {
   canPlaceFurnitureAt,
   computeLuxuryScore,
+  rescueDoorwayBlockedFurniture,
   sanitizeFurnitureState,
 } from './placementHelpers';
 import { SAVE_SCHEMA_VERSION } from './saveExportImport';
@@ -162,7 +163,13 @@ export function applyPersistedPayloadToState(
     return base;
   }
 
-  const rescuedFurniture = sanitizeFurnitureState(parsed.furniture);
+  const targetGrid = parsed.gridSize as GridSize;
+  const rescuedDoor = rescueDoorwayBlockedFurniture(
+    targetGrid,
+    sanitizeFurnitureState(parsed.furniture),
+    parsed.inventory ?? base.inventory
+  );
+  const rescuedFurniture = rescuedDoor.furniture;
   const rawStaff =
     Array.isArray(parsed.staff) && parsed.staff.length > 0 ? parsed.staff : base.staff;
   const savedStaff = migrateStaffRosterWithSalaries(rawStaff);
@@ -233,11 +240,11 @@ export function applyPersistedPayloadToState(
     coins: sim.coins,
     zingStars: parsed.zingStars ?? base.zingStars,
     popularity: savedPop,
-    gridSize: parsed.gridSize as GridSize,
+    gridSize: targetGrid,
     floorId: parsed.floorId ?? base.floorId,
     wallId: parsed.wallId ?? base.wallId,
     furniture: sim.furniture,
-    inventory: parsed.inventory ?? base.inventory,
+    inventory: rescuedDoor.inventory,
     consumables: migratedConsumables,
     ownedSurfaces: parsed.ownedSurfaces ?? base.ownedSurfaces,
     ownedGachaRecipes: Array.isArray(parsed.ownedGachaRecipes) ? parsed.ownedGachaRecipes : [],

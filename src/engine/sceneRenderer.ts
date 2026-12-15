@@ -52,17 +52,19 @@ export function findFurnitureAtTile(
 }
 
 function buildChairTableTuckMap(
-  furniture: readonly PlacedFurniture[]
+  furniture: readonly PlacedFurniture[],
+  gridSize: number
 ): Map<string, ChairTuckInfo> {
   const map = new Map<string, ChairTuckInfo>();
-  const tableCells = new Set<string>();
+  const tableCells = new Map<string, boolean>();
   for (const f of furniture) {
     const m = CATALOG_MAP.get(f.itemId);
     if (!m || m.category !== 'table') continue;
     const { spanX, spanY } = getRotatedSpan(m.width, m.depth, f.rotation);
+    const isIndoor = f.gy < gridSize;
     for (let dx = 0; dx < spanX; dx++) {
       for (let dy = 0; dy < spanY; dy++) {
-        tableCells.add(`${f.gx + dx},${f.gy + dy}`);
+        tableCells.set(`${f.gx + dx},${f.gy + dy}`, isIndoor);
       }
     }
   }
@@ -77,8 +79,10 @@ function buildChairTableTuckMap(
   for (const f of furniture) {
     const m = CATALOG_MAP.get(f.itemId);
     if (!m || m.category !== 'chair') continue;
+    const chairIndoor = f.gy < gridSize;
     for (const d of dirs) {
-      if (tableCells.has(`${f.gx + d.dx},${f.gy + d.dy}`)) {
+      const side = tableCells.get(`${f.gx + d.dx},${f.gy + d.dy}`);
+      if (side !== undefined && side === chairIndoor) {
         map.set(f.uid, { dGx: d.dx * 0.24, dGy: d.dy * 0.24, faceDir: d.rot });
         break;
       }
@@ -118,6 +122,11 @@ export function renderFullRestaurantScene(
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
 
+  const activeDraftCategory =
+    st.draft.mode !== 'none' && st.draft.itemId
+      ? (CATALOG_MAP.get(st.draft.itemId)?.category ?? null)
+      : null;
+
   renderRestaurantEnvironment(
     ctx,
     st.gridSize,
@@ -129,14 +138,15 @@ export function renderFullRestaurantScene(
     viewH,
     st.restaurantName,
     seasonId,
-    timeSec
+    timeSec,
+    activeDraftCategory
   );
 
   // Gian hàng Quay Hòm CS2 ngoài trời ở khu đất bên trái góc mặt tiền quán
   renderOutdoorGachaBooth(ctx, st.gridSize, timeSec, hoveredGachaBooth, seasonId);
 
   const hover = st.hoveredTile;
-  const chairTucks = buildChairTableTuckMap(st.furniture);
+  const chairTucks = buildChairTableTuckMap(st.furniture, st.gridSize);
   const drawables: DrawableEntity[] = [];
 
   for (const hz of st.floorHazards) {

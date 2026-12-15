@@ -1,9 +1,21 @@
-# PROJECT STATE — Nhà Hàng Vui Vẻ HD v2.1.2 (`D:\Projects\NhaHangVuiVe`)
+# PROJECT STATE — Nhà Hàng Vui Vẻ v2.1.3 (`D:\Projects\NhaHangVuiVe`)
 
 - **GitHub Repo:** https://github.com/nguyenkhoahuan4391-lgtm/nha-hang-vui-ve
 - **Live GitHub Pages:** https://nguyenkhoahuan4391-lgtm.github.io/nha-hang-vui-ve/
 
-## Trạng thái Phiên bản v2.1.2 (HOÀN THÀNH 100%)
+## Quy Tắc Cố Định Dự Án (Bắt Buộc Cho Mọi Phiên Bản Sau)
+- **Cập nhật Bảng Tin Màn Hình Chào (`src/data/releaseNotes.ts`):** Mọi bản cập nhật về sau (`v2.1.4`, `v2.2`...) **BẮT BUỘC** cập nhật đủ cả 3 trường trong `LATEST_RELEASE`: `version` (vd. `'v2.1.4'`), `date` (định dạng `DD/MM/YYYY` theo ngày phát hành thực tế), và `changes: string[]` (danh sách thay đổi ngắn gọn, dễ đọc), đồng bộ `version` trong `package.json`, để người chơi thấy ngay phiên bản, ngày cập nhật gần nhất và thay đổi mới tại Màn hình chào.
+- **Kỷ luật mã nguồn:** Mọi file trong `src/` `< 350` dòng, `0 any`, không viết tắt, toàn bộ cache/build đặt trên ổ `D:`.
+
+## Trạng thái Phiên bản v2.1.3 (HOÀN THÀNH 100% — 15/12/2026)
+
+- **[HOÀN THÀNH] Update v2.1.3 — Cửa Chính 2 Ô Cân Xứng, Sửa Triệt Để Ngồi Bàn Ngoài Trời, Phân Vùng 4 Ô Vỉa Hè, 20 Mốc Mở Rộng (`8×8 ➔ 46×46`), Vẽ Lại Sắc Nét Người Tuyết / Cây Thông & Màn Hình Chào Kèm Changelog:**
+  - **Cửa chính đôi rộng 2 ô cân xứng 100% hai bên (`starterData.ts`, `streetRenderer.ts`, `streetWallGeometry.ts`, `environmentRenderer.ts`, `placementHelpers.ts`):** Áp dụng công thức chia đều tuyệt đối `(N-2)/2` trái – `2` cửa (`N/2-1, N/2`) – `(N-2)/2` phải cho toàn bộ 20 kích thước (`8×8` = `3-2-3`, `12×12` = `5-2-5`, `46×46` = `22-2-22`), vẽ lại thảm đỏ viền vàng đôi, bậc thềm rộng 2 ô, trụ cửa + vòng nguyệt quế đối xứng; tự động thu hồi an toàn về Kho đồ mọi vật phẩm trong Save cũ bị đè lên ô cửa thứ 2 (`rescueDoorwayBlockedFurniture`).
+  - **Sửa triệt để lỗi bàn ghế ngoài trời không có khách ngồi (`pathfinding.ts`, `agentFactory.ts`, `diningHelpers.ts`, `simTaskRouter.ts`, `sceneSimulation.ts`):** Mở rộng `NavigationGrid` phủ trọn `gridSize + 4` hàng vỉa hè, mở hai chiều qua cả 2 ô cửa chính, spawn khách từ vỉa hè Ô 3 (`gy = gridSize + 2`), xáo trộn công bằng (`collectFairFreeChairs`) giữa bàn trong nhà và Ô 1–2 ngoài trời, ngăn ghế ngoài trời ghép nhầm qua tường với bàn trong nhà; đã xác nhận thực tế khách ra ngồi ăn ngoài trời, Phục vụ bưng 1–4 món, thanh toán và Tạp vụ ra dọn đĩa sạch sẽ.
+  - **Phân vùng chính xác 4 ô vỉa hè (`placementHelpers.ts`, `buildAndSimActions.ts`, `streetRenderer.ts`):** Ô 1–2 sát quán **chỉ cho đặt Bàn & Ghế** (chặn Đồ trang trí/Bếp/Quầy); Ô 3–4 ngoài **chỉ cho đặt Đồ trang trí** (chặn Bàn/Ghế/Bếp/Quầy & khóa cột đèn đường cố định); khóa thông thoáng 2 ô hành lang cửa chính xuyên suốt 4 hàng; giữ nguyên đồ trang trí cũ lỡ đặt ở Ô 1–2 để người chơi tự di chuyển/cất kho; tô sáng trực quan từng vùng trong `Sắp xếp quán`.
+  - **Nâng cấp 20 mốc mở rộng mặt bằng (`8×8 ➔ 46×46`, `+2×2`, cách mỗi `5 Level` từ `Lv.5` đến `Lv.95`):** Cập nhật `balance.ts`, `ExpansionModal.tsx`, `expansionAndSurfaceActions.ts`, `camera.ts`, `environmentRenderer.ts`, `gachaBoothRenderer.ts` với 3 điều kiện cân bằng (Level, phí Xu, mốc Sao & Độ sang trọng), `minZoom` động + viewport culling theo 4 góc màn hình giữ mượt 60 FPS tại `46×46` và Gian hàng Quay Hòm neo sạch ngoài tường trái.
+  - **Vẽ lại sắc nét Người Tuyết & Cây Thông Noel ở zoom `2.5×` DPR 3 (`seasonalDecorArtwork.ts`, `seasonalDecorOthers.ts`, `furnitureRenderer.ts`, `furnitureIconRenderer.ts`, `shopThemesSeaFestive.ts`):** Xóa triệt để lỗi vòng đỏ lệch khối trên Người Tuyết và 3 tam giác trơn của Cây Thông; vẽ lại chuẩn tỉ lệ 2× (`392×392` bake cache) đầy đủ khuôn mặt, mũ len quả bông, khăn choàng, cúc áo, tay cành cây, chậu gỗ, thân cây, 4 tầng tán phủ tuyết, dây kim tuyến, quả châu nhiều màu và ngôi sao 5 cánh phát sáng; đồng bộ cả phiên bản Noel trong Shop Lễ hội & icon Kho/Cửa hàng.
+  - **Màn hình chào gọn sạch & Bảng tin cập nhật kèm ngày (`StartScreen.tsx`, `src/data/releaseNotes.ts`, `TopHud.tsx`, `index.html`, `package.json`):** Xóa badge *"KỶ NIỆM ZING ME 2009..."*, xóa chữ *"HD"* chỉ còn **`NHÀ HÀNG VUI VẺ`**, thay 3 dòng cũ bằng bảng **`Cập nhật mới nhất — v2.1.3 (15/12/2026)`** cuộn mượt trên cả Mobile & Desktop, tối ưu thêm thanh `TopHud` Mobile Landscape hiển thị trọn số Xu lớn (`1.250.000`) không cắt chữ; toàn bộ `src/` `< 350` dòng, `0 any`, `npm run validate` / `tsc` / `vite build` đạt `0 Error, 0 Warning`, E2E 4 thiết bị đạt `0 Error / 0 Warning / 0 Issue`.
 
 - **[HOÀN THÀNH] Hotfix & Deep Visual Upgrade v2.1.2 (4 Vòng Tuần Tự — Sửa Triệt Để Đầu Bếp `(!)`, Cấm Khách Gọi Trùng Món, Sửa Đè Nhãn & Nâng Cấp Đồ Họa Chuyên Sâu):**
   - **Vòng 1 — Sửa lỗi Đầu bếp `(!)`, Cấm gọi trùng món & Nhãn gọn sạch:**

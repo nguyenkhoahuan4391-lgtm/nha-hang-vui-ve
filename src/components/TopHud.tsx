@@ -108,15 +108,15 @@ export const TopHud: React.FC<TopHudProps> = ({
 
   return (
     <>
-      <header className="pointer-events-none fixed top-0 inset-x-0 z-20 safe-top flex items-center justify-between gap-1.5">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <div className="hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-9 flex items-center gap-2 bg-[#FFF8EC]/96 border-2 border-[#5C3A21] rounded-xl md:rounded-2xl px-2.5 shadow-[0_3px_0_#5C3A21] ring-1 ring-inset ring-white/75 shrink-0">
-            <div className="px-1.5 py-0.5 rounded-lg bg-gradient-to-br from-[#FB923C] to-[#DC2626] border border-[#4A2E1B] text-white font-extrabold text-xs shrink-0">
+      <header className="pointer-events-none fixed top-0 inset-x-0 z-20 safe-top flex items-center justify-between gap-1 sm:gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 shrink">
+          <div className="hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-8.5 flex items-center gap-1.5 sm:gap-2 bg-[#FFF8EC]/96 border-2 border-[#5C3A21] rounded-xl md:rounded-2xl px-2 sm:px-2.5 shadow-[0_3px_0_#5C3A21] ring-1 ring-inset ring-white/75 min-w-0">
+            <div className="px-1.5 py-0.5 rounded-lg bg-gradient-to-br from-[#FB923C] to-[#DC2626] border border-[#4A2E1B] text-white font-extrabold text-[11px] sm:text-xs shrink-0">
               Lv.{level}
             </div>
-            <div className="min-w-[82px] sm:min-w-[120px] lg:min-w-[145px]">
+            <div className="min-w-[68px] sm:min-w-[96px] lg:min-w-[140px]">
               <div className="flex items-center justify-between gap-1 leading-none">
-                <span className="font-bold text-[11px] sm:text-xs text-[#4A2E1B] truncate max-w-[86px] sm:max-w-[125px] lg:max-w-[165px]">
+                <span className="font-bold text-[11px] sm:text-xs text-[#4A2E1B] truncate max-w-[72px] sm:max-w-[106px] lg:max-w-[160px]">
                   {restaurantName}
                 </span>
                 <span className="text-[10px] font-bold px-1 rounded bg-[#FDECC8] text-[#5C3A21] whitespace-nowrap">
@@ -142,7 +142,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                 ? `Sự kiện đang diễn ra: ${getSeasonBannerTitle(realSeason)}`
                 : 'Xem Catalog 7 Mùa Lễ Hội'
             }
-            className={`hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-9 px-2.5 rounded-xl border-2 border-[#5C3A21] shadow-[0_3px_0_#5C3A21] ring-1 ring-inset ring-white/35 flex items-center gap-1 text-[11px] sm:text-xs font-extrabold cursor-pointer shrink-0 transition-transform hover:-translate-y-[1px] active:translate-y-[1px] ${
+            className={`hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-8.5 px-2 sm:px-2.5 rounded-xl border-2 border-[#5C3A21] shadow-[0_3px_0_#5C3A21] ring-1 ring-inset ring-white/35 flex items-center gap-1 text-[11px] sm:text-xs font-extrabold cursor-pointer shrink-0 transition-transform hover:-translate-y-[1px] active:translate-y-[1px] ${
               seasonDef
                 ? `bg-gradient-to-r ${seasonDef.bannerBg} text-white`
                 : 'bg-[#FFF8EC]/96 text-[#4A2E1B]'
@@ -153,7 +153,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           </button>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto">
+        <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 min-w-0 shrink-0 overflow-x-auto max-w-full">
           {goldenRemSec > 0 && (
             <CompactPill
               icon={<Sparkles className="w-3.5 h-3.5 text-[#CA8A04] fill-[#FACC15]" />}
@@ -179,7 +179,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                   }`
                 : 'Số dư Xu nhà hàng'
             }
-            className={`hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-9 border-2 rounded-xl px-2 sm:px-2.5 shadow-[0_3px_0_#5C3A21] flex items-center gap-1 shrink-0 ${
+            className={`hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-8.5 border-2 rounded-xl px-1.5 sm:px-2 [@media(max-height:460px)]:px-1.5 shadow-[0_3px_0_#5C3A21] flex items-center gap-1 shrink-0 ${
               isInDebt
                 ? 'bg-[#FFE4E6] border-[#DC2626]'
                 : 'bg-[#FFFBEB] border-[#5C3A21]'
@@ -215,7 +215,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             bg="bg-[#FAF5FF]"
           />
 
-          <div className="hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-9 flex items-center gap-0.5 bg-[#FFF8EC]/96 border-2 border-[#5C3A21] rounded-xl px-1 shadow-[0_3px_0_#5C3A21] shrink-0">
+          <div className="hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-8.5 flex items-center gap-0.5 bg-[#FFF8EC]/96 border-2 border-[#5C3A21] rounded-xl px-0.5 sm:px-1 shadow-[0_3px_0_#5C3A21] shrink-0">
             <HudIconBtn onClick={onZoomOut} label="Thu nhỏ bản đồ" title="Thu nhỏ">
               <ZoomOut className="w-3.5 h-3.5" />
             </HudIconBtn>
@@ -295,7 +295,7 @@ const HudIconBtn: React.FC<{
     onClick={onClick}
     title={title}
     aria-label={label}
-    className="w-8 h-8 md:w-9 md:h-9 [@media(max-height:460px)]:w-7.5 [@media(max-height:460px)]:h-7.5 flex items-center justify-center hover:bg-[#FDECC8] active:scale-95 transition-all rounded-lg text-[#4A2E1B] cursor-pointer"
+    className="w-7.5 h-7.5 md:w-9 md:h-9 [@media(max-height:460px)]:w-7 [@media(max-height:460px)]:h-7 flex items-center justify-center hover:bg-[#FDECC8] active:scale-95 transition-all rounded-lg text-[#4A2E1B] cursor-pointer"
   >
     {children}
   </button>
@@ -307,7 +307,7 @@ const CompactPill: React.FC<{ icon: React.ReactNode; value: string; bg: string }
   bg,
 }) => (
   <div
-    className={`hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-9 ${bg} border-2 border-[#5C3A21] rounded-xl px-2 sm:px-2.5 shadow-[0_3px_0_#5C3A21] ring-1 ring-inset ring-white/70 flex items-center gap-1 shrink-0`}
+    className={`hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-8.5 ${bg} border-2 border-[#5C3A21] rounded-xl px-1.5 sm:px-2 [@media(max-height:460px)]:px-1.5 shadow-[0_3px_0_#5C3A21] ring-1 ring-inset ring-white/70 flex items-center gap-1 shrink-0`}
   >
     {icon}
     <span className="text-xs sm:text-sm [@media(max-height:460px)]:text-xs font-extrabold text-[#4A2E1B] whitespace-nowrap">

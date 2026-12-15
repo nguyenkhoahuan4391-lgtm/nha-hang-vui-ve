@@ -1,11 +1,13 @@
 import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
-import { ART_PALETTE, drawGlossHighlight, strokeHandDrawn } from './artPalette';
+import { ART_PALETTE, strokeHandDrawn } from './artPalette';
 import { getScultaFurnitureSprite, SCULTA_SPRITE_LOGICAL_SIZE } from './furnitureScultaRenderer';
 import { drawGachaBoothFestiveDetails } from './gachaBoothDecor';
 import { gridToWorld } from './isoMath';
 
+export { drawSeasonalDecorSprite } from './seasonalDecorArtwork';
+
 // ============================================================================
-// GIAN HÀNG QUAY HÒM CS2 KHU ĐẤT BÊN TRÁI (SCULTA-3D) & 14 ĐỒ TRANG TRÍ 7 MÙA
+// GIAN HÀNG QUAY HÒM CS2 KHU ĐẤT BÊN TRÁI (SCULTA-3D) & HÀO QUANG NỘI THẤT HÒM
 // ============================================================================
 
 const GACHA_BOOTH_CATALOG: FurnitureCatalogItem = {
@@ -26,8 +28,8 @@ const GACHA_BOOTH_CATALOG: FurnitureCatalogItem = {
 };
 
 export function getGachaBoothWorldAnchor(gridSize: GridSize): { wx: number; wy: number } {
-  // Nằm gọn ở khu đất bên trái góc mặt tiền quán (gx = -2.2, gy = gridSize - 0.1), ngoài 2 ô vỉa hè người chơi
-  return gridToWorld(-2.2, gridSize - 0.1);
+  // Neo bám sát rìa trái góc mặt tiền quán ở mọi quy mô (8×8 ➔ 46×46), không bị tường hay vỉa hè đè
+  return gridToWorld(-2.35, gridSize - 0.15);
 }
 
 export function isWorldPointOnGachaBooth(wx: number, wy: number, gridSize: GridSize): boolean {
@@ -212,106 +214,6 @@ export function drawGachaFurnitureAuraVfx(
       ctx.arc(px, py, 1.7 + (1 - p) * 1.2, 0, Math.PI * 2);
       ctx.fill();
     }
-  }
-  ctx.restore();
-}
-
-// Vẽ tay 2.5D riêng cho 14 Đồ trang trí bán theo 7 mùa lễ hội (dùng trên sàn + Cửa hàng + Kho + Catalog)
-export function drawSeasonalDecorSprite(
-  ctx: CanvasRenderingContext2D,
-  item: FurnitureCatalogItem
-): void {
-  const id = item.id;
-  ctx.save();
-
-  // Bệ đế chung ấm áp
-  ctx.fillStyle = item.secondaryColor;
-  ctx.beginPath();
-  ctx.ellipse(0, 6, 19, 10, 0, 0, Math.PI * 2);
-  ctx.fill();
-  strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
-
-  if (id === 'sdec_xmas_tree') {
-    for (const [y, r] of [[-4, 18], [-16, 14], [-26, 10]]) {
-      ctx.fillStyle = '#15803D';
-      ctx.beginPath();
-      ctx.moveTo(0, y - 12);
-      ctx.lineTo(r, y + 6);
-      ctx.lineTo(-r, y + 6);
-      ctx.closePath();
-      ctx.fill();
-      strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
-    }
-    ctx.fillStyle = '#FACC15';
-    ctx.beginPath();
-    ctx.arc(0, -40, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
-  } else if (id === 'sdec_xmas_snowman') {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(0, -6, 13, 0, Math.PI * 2);
-    ctx.arc(0, -23, 9.5, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
-    ctx.fillStyle = '#DC2626';
-    ctx.fillRect(-10, -16, 20, 4.5);
-    ctx.fillRect(-8, -35, 16, 6);
-    strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
-  } else if (id === 'sdec_hal_pumpkin') {
-    for (const [ox, oy, r] of [[-8, -2, 10], [8, -2, 10], [0, -11, 12]]) {
-      ctx.fillStyle = '#EA580C';
-      ctx.beginPath();
-      ctx.ellipse(ox, oy, r, r * 0.82, 0, 0, Math.PI * 2);
-      ctx.fill();
-      strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
-    }
-    ctx.fillStyle = '#FEF08A';
-    ctx.beginPath();
-    ctx.arc(-4, -12, 2.2, 0, Math.PI * 2);
-    ctx.arc(4, -12, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (id === 'sdec_304_flag') {
-    ctx.strokeStyle = '#78350F';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-6, 4);
-    ctx.lineTo(-6, -42);
-    ctx.stroke();
-    ctx.fillStyle = '#DC2626';
-    ctx.beginPath();
-    ctx.roundRect(-5, -42, 25, 16, 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
-    ctx.fillStyle = '#FACC15';
-    ctx.beginPath();
-    ctx.arc(7.5, -34, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (id === 'sdec_val_arch') {
-    ctx.strokeStyle = '#EC4899';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(0, -12, 18, Math.PI, 0);
-    ctx.stroke();
-    strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
-    ctx.fillStyle = '#F43F5E';
-    ctx.beginPath();
-    ctx.arc(0, -30, 6.5, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
-  } else {
-    // Các vật phẩm mùa còn lại (Mai Đào, Đồng hồ, Pháo hoa, Đèn ông sao, Trăng rằm, Sen, Câu đối, Nến, Đèn phù thủy)
-    ctx.fillStyle = item.primaryColor;
-    ctx.beginPath();
-    ctx.roundRect(-11, -32, 22, 34, 9);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
-    ctx.fillStyle = item.accentColor;
-    ctx.beginPath();
-    ctx.arc(0, -24, 9, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
-    drawGlossHighlight(ctx, -3, -27, 4, 2, -0.3, 0.55);
   }
   ctx.restore();
 }

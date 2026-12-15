@@ -14,6 +14,41 @@ import { getRotatedSpan } from './isoMath';
 // HÀM TIỆN ÍCH BÀN ĂN V2.1: SỨC CHỨA MAX SEATS, ĐẾM GHẾ KÊ, HƯỚNG MẶT & COMBO 1-4
 // ============================================================================
 
+export function shuffleArray<T>(items: readonly T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+export function collectFairFreeChairs(
+  allAgents: readonly SceneAgent[],
+  furniture: readonly PlacedFurniture[],
+  gridSize: number
+): PlacedFurniture[] {
+  const takenChairs = new Set(
+    allAgents.map((a) => a.seatedChairUid).filter((id): id is string => Boolean(id))
+  );
+  const paired: PlacedFurniture[] = [];
+  const unpaired: PlacedFurniture[] = [];
+  for (const f of furniture) {
+    if (CATALOG_MAP.get(f.itemId)?.category !== 'chair' || takenChairs.has(f.uid)) continue;
+    const adjTable = findAdjacentTable(furniture, f.gx, f.gy, gridSize);
+    if (adjTable) {
+      const maxSeats = getTableMaxSeats(CATALOG_MAP.get(adjTable.itemId));
+      if (countActiveDinersAtTable(allAgents, furniture, adjTable.uid) >= maxSeats) continue;
+      paired.push(f);
+    } else {
+      unpaired.push(f);
+    }
+  }
+  return [...shuffleArray(paired), ...shuffleArray(unpaired)];
+}
+
 export function getTableMaxSeats(meta: FurnitureCatalogItem | undefined): number {
   if (!meta) return 4;
   if (typeof meta.maxSeats === 'number') return meta.maxSeats;
@@ -23,11 +58,13 @@ export function getTableMaxSeats(meta: FurnitureCatalogItem | undefined): number
 export function findAdjacentTable(
   furniture: readonly PlacedFurniture[],
   chairGx: number,
-  chairGy: number
+  chairGy: number,
+  gridSize?: number
 ): PlacedFurniture | undefined {
   return furniture.find((f) => {
     const meta = CATALOG_MAP.get(f.itemId);
     if (!meta || meta.category !== 'table') return false;
+    if (gridSize !== undefined && (f.gy < gridSize) !== (chairGy < gridSize)) return false;
     const { spanX, spanY } = getRotatedSpan(meta.width, meta.depth, f.rotation);
     for (let dx = 0; dx < spanX; dx++) {
       for (let dy = 0; dy < spanY; dy++) {
@@ -42,7 +79,8 @@ export function findAdjacentTable(
 
 export function countChairsAdjacentToTable(
   furniture: readonly PlacedFurniture[],
-  table: PlacedFurniture
+  table: PlacedFurniture,
+  gridSize?: number
 ): number {
   const meta = CATALOG_MAP.get(table.itemId);
   if (!meta || meta.category !== 'table') return 0;
@@ -50,6 +88,7 @@ export function countChairsAdjacentToTable(
   let count = 0;
   for (const f of furniture) {
     if (CATALOG_MAP.get(f.itemId)?.category !== 'chair') continue;
+    if (gridSize !== undefined && (f.gy < gridSize) !== (table.gy < gridSize)) continue;
     let touches = false;
     for (let dx = 0; dx < spanX && !touches; dx++) {
       for (let dy = 0; dy < spanY && !touches; dy++) {

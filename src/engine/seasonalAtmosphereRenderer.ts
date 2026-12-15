@@ -72,7 +72,7 @@ export function drawSeasonalWallDecor(
 
     const leftPts: { wx: number; wy: number }[] = [];
     const rightPts: { wx: number; wy: number }[] = [];
-    const steps = Math.max(8, gridSize);
+    const steps = Math.min(28, Math.max(8, gridSize));
     for (let i = 0; i <= steps; i++) {
       const t = (i / steps) * gridSize;
       // Nâng dây đèn/lá thông chạy gọn sát viền trên tường, tuyệt đối không võng cắt qua kính cửa sổ
@@ -151,14 +151,14 @@ export function drawSeasonalWallDecor(
 export function drawSeasonalOuterSidewalkDecor(
   ctx: CanvasRenderingContext2D,
   gridSize: GridSize,
-  doorGx: number,
   seasonId: SeasonId | null,
   cam: CameraState,
   viewW: number,
   viewH: number
 ): void {
   if (!seasonId) return;
-  const spots = [-1.6, doorGx - 2.1, doorGx + 2.6, gridSize + 1.8];
+  // Đặt đạo cụ mùa lễ hội cố định ngoài 2 rìa mặt tiền quán (không đè lên Ô 3-4 người chơi tự trang trí)
+  const spots = [-3.6, -1.3, gridSize + 1.15, gridSize + 3.45];
   const outerGy = gridSize + 2.95;
 
   for (const gx of spots) {

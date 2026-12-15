@@ -19,6 +19,7 @@ import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 
 const SPRITE_W = 196;
 const SPRITE_H = 196;
+const SPRITE_HI_DPI = 2;
 
 export interface FurnitureRenderOptions {
   isSelected?: boolean;
@@ -101,11 +102,14 @@ export function renderPlacedFurniture(
       SPRITE_H
     );
   } else {
-    const spriteKey = `furn_v201:${catalog.id}:rot${rot}`;
-    const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
+    const spriteKey = `furn_v213:${catalog.id}:rot${rot}`;
+    const sprite = getCachedSprite(spriteKey, SPRITE_W * SPRITE_HI_DPI, SPRITE_H * SPRITE_HI_DPI, (sCtx) => {
+      sCtx.save();
+      sCtx.scale(SPRITE_HI_DPI, SPRITE_HI_DPI);
       drawFurnitureSprite(sCtx, catalog, rot);
+      sCtx.restore();
     });
-    ctx.drawImage(sprite, drawOrigin.wx - FURN_ANCHOR_X, drawOrigin.wy - FURN_ANCHOR_Y);
+    ctx.drawImage(sprite, drawOrigin.wx - FURN_ANCHOR_X, drawOrigin.wy - FURN_ANCHOR_Y, SPRITE_W, SPRITE_H);
   }
 
   if (catalog.gachaRarity) {
@@ -153,11 +157,14 @@ export function renderBuildGhost(
       SPRITE_H
     );
   } else {
-    const spriteKey = `furn_v201:${catalog.id}:rot${rotation}`;
-    const sprite = getCachedSprite(spriteKey, SPRITE_W, SPRITE_H, (sCtx) => {
+    const spriteKey = `furn_v213:${catalog.id}:rot${rotation}`;
+    const sprite = getCachedSprite(spriteKey, SPRITE_W * SPRITE_HI_DPI, SPRITE_H * SPRITE_HI_DPI, (sCtx) => {
+      sCtx.save();
+      sCtx.scale(SPRITE_HI_DPI, SPRITE_HI_DPI);
       drawFurnitureSprite(sCtx, catalog, rotation);
+      sCtx.restore();
     });
-    ctx.drawImage(sprite, topOrigin.wx - FURN_ANCHOR_X, topOrigin.wy - FURN_ANCHOR_Y);
+    ctx.drawImage(sprite, topOrigin.wx - FURN_ANCHOR_X, topOrigin.wy - FURN_ANCHOR_Y, SPRITE_W, SPRITE_H);
   }
   ctx.restore();
 

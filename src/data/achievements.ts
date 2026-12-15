@@ -59,7 +59,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'ach_26', category: 'tycoon', title: 'Mở Rộng Gian Hàng', description: 'Nâng cấp mặt bằng quán lên mốc 10×10.', metric: 'grid_size', target: 10, rewardCoins: 1000, rewardExp: 240, rewardStars: 1 },
   { id: 'ach_27', category: 'tycoon', title: 'Sân Vườn Thoáng Đãng', description: 'Nâng cấp mặt bằng quán lên mốc 16×16.', metric: 'grid_size', target: 16, rewardCoins: 8500, rewardExp: 1800, rewardStars: 3 },
   { id: 'ach_28', category: 'tycoon', title: 'Tửu Lâu Bề Thế', description: 'Nâng cấp mặt bằng quán lên mốc 22×22.', metric: 'grid_size', target: 22, rewardCoins: 42000, rewardExp: 8000, rewardStars: 6 },
-  { id: 'ach_29', category: 'tycoon', title: 'Đại Sảnh Hoàng Gia 26×26', description: 'Mở khóa mốc mặt bằng tối đa 26×26 ô!', metric: 'grid_size', target: 26, rewardCoins: 180000, rewardExp: 25000, rewardStars: 12 },
+  { id: 'ach_29', category: 'tycoon', title: 'Đại Sảnh Hoàng Gia 26×26', description: 'Mở rộng mặt bằng quán đạt mốc 26×26 ô trở lên!', metric: 'grid_size', target: 26, rewardCoins: 180000, rewardExp: 25000, rewardStars: 12 },
   { id: 'ach_30', category: 'tycoon', title: 'Cung Điện Tráng Lệ', description: 'Đạt tổng điểm Độ sang trọng từ 500 trở lên.', metric: 'luxury_score', target: 500, rewardCoins: 15000, rewardExp: 3200, rewardStars: 4 },
 
   // --- 4. QUẢN LÝ TÀI BA (10) ---

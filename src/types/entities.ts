@@ -124,6 +124,7 @@ export interface ExpansionTier {
   name: string;
   requiredLevel: number;
   priceCoins: number;
+  requiredStars: number;
   requiredLuxury: number;
 }
 

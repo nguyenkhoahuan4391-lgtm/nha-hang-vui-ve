@@ -286,7 +286,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         return;
       }
       if (cat === 'chair') {
-        const adj = findAdjacentTable(st.furniture, hit.gx, hit.gy);
+        const adj = findAdjacentTable(st.furniture, hit.gx, hit.gy, curSize);
         if (adj) {
           gameActions.setInspectedFurniture(st.inspectedFurnitureUid === adj.uid ? null : adj.uid);
           return;

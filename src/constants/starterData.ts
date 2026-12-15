@@ -14,8 +14,37 @@ export const CATALOG_MAP: ReadonlyMap<string, FurnitureCatalogItem> = new Map(
   ALL_FURNITURE_ITEMS.map((item) => [item.id, item])
 );
 
+// Cửa chính rộng đúng 2 ô chia đều 100% hai bên tường cho mọi kích thước chẵn N (8..46)
+// Tường trái: 0 .. (N/2 - 2) | Cửa 2 ô: (N/2 - 1), (N/2) | Tường phải: (N/2 + 1) .. (N - 1)
+export interface DoorwaySpan {
+  leftGx: number;
+  rightGx: number;
+  width: 2;
+}
+
+export function getDoorSpan(gridSize: GridSize): DoorwaySpan {
+  const half = Math.floor(gridSize / 2);
+  return { leftGx: half - 1, rightGx: half, width: 2 };
+}
+
 export function getDoorGx(gridSize: GridSize): number {
-  return Math.floor(gridSize / 2);
+  return getDoorSpan(gridSize).leftGx;
+}
+
+export function isDoorGx(gridSize: GridSize, gx: number): boolean {
+  const { leftGx, rightGx } = getDoorSpan(gridSize);
+  return gx === leftGx || gx === rightGx;
+}
+
+// Tọa độ cột đèn đường cố định trên hàng Ô 4 (gy = gridSize + 3) để khóa không cho đặt đồ đè lên cột đèn
+export function getFixedSidewalkLampTiles(gridSize: GridSize): readonly number[] {
+  const { leftGx, rightGx } = getDoorSpan(gridSize);
+  const cols = new Set<number>();
+  if (leftGx >= 2) cols.add(Math.max(0, leftGx - 2));
+  if (rightGx + 2 < gridSize) cols.add(Math.min(gridSize - 1, rightGx + 2));
+  for (let gx = leftGx - 8; gx >= 0; gx -= 6) cols.add(gx);
+  for (let gx = rightGx + 8; gx < gridSize; gx += 6) cols.add(gx);
+  return Array.from(cols).sort((a, b) => a - b);
 }
 
 // Khởi đầu chuẩn Level 1 từ con số 0: 1 Bếp cơ bản (trống), 1 Quầy thức ăn (trống), 2 Bàn ăn + 2 Ghế

@@ -4,7 +4,7 @@ import {
   STAFF_LOW_STAMINA_THRESHOLD,
   STAFF_WALK_SPEED_TILES_PER_SEC,
 } from '../constants/balance';
-import { getDoorGx } from '../constants/starterData';
+import { getDoorSpan } from '../constants/starterData';
 import type {
   ChibiAppearance,
   GridPos,
@@ -177,7 +177,7 @@ export function createPedestrianAgent(seq: number, gridSize: GridSize): SceneAge
   const startGx = leftToRight ? -2 : gridSize + 1.5;
   const endGx = leftToRight ? gridSize + 1.5 : -2;
   // Khách bộ hành đi dạo ở Ô 3 & Ô 4 sát lòng đường, nhường trọn Ô 1-2 cho bàn ghế ngoài trời
-  const laneGy = gridSize + (leftToRight ? 2.35 : 3.05);
+  const laneGy = gridSize + (leftToRight ? 2.55 : 3.35);
   return {
     id: `ped_${seq}`,
     name: 'Khách Dạo Phố',
@@ -205,7 +205,9 @@ export function createCustomerAgent(
   gridSize: GridSize,
   isNobleCustomer = false
 ): SceneAgent {
-  const doorGx = getDoorGx(gridSize);
+  const door = getDoorSpan(gridSize);
+  const spawnGx = seq % 2 === 0 ? door.leftGx : door.rightGx;
+  const spawnGy = gridSize + 2;
   const palette: ChibiAppearance = isNobleCustomer
     ? {
         skinColor: '#FFE5CC',
@@ -220,16 +222,16 @@ export function createCustomerAgent(
     name: isNobleCustomer ? 'Quý Tộc Đại Dương' : 'Thực Khách',
     kind: 'customer',
     isNobleCustomer,
-    gx: doorGx,
-    gy: gridSize - 1,
-    targetGx: doorGx,
-    targetGy: gridSize - 1,
+    gx: spawnGx,
+    gy: spawnGy,
+    targetGx: spawnGx,
+    targetGy: spawnGy,
     facing: 3,
     path: [],
     pathIndex: 0,
     speed: CUSTOMER_WALK_SPEED_TILES_PER_SEC * (isNobleCustomer ? 1.15 : 1),
     state: 'idle',
-    waitTimer: 0.1,
+    waitTimer: 0.08,
     bubble: isNobleCustomer ? 'heart' : null,
     bubbleTimer: isNobleCustomer ? 2.2 : 0,
     appearance: palette,

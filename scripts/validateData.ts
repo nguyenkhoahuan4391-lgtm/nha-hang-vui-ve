@@ -6,7 +6,13 @@ import {
   MAX_COOK_TIME_SEC,
   MAX_DEBT_COINS,
 } from '../src/constants/balance';
-import { ALL_FURNITURE_ITEMS, CATALOG_MAP, getDoorGx } from '../src/constants/starterData';
+import {
+  ALL_FURNITURE_ITEMS,
+  CATALOG_MAP,
+  getDoorSpan,
+  getFixedSidewalkLampTiles,
+} from '../src/constants/starterData';
+import { LATEST_RELEASE } from '../src/data/releaseNotes';
 import { ACHIEVEMENT_TABS, ACHIEVEMENTS, getAchievementMetricValue } from '../src/data/achievements';
 import { GACHA_BOXES } from '../src/data/gachaBoxes';
 import {
@@ -47,7 +53,10 @@ import {
   canAffordCookingIngredient,
   canAffordPositivePurchase,
 } from '../src/store/financeAndPayroll';
-import { canPlaceFurnitureAt } from '../src/store/placementHelpers';
+import {
+  canPlaceFurnitureAt,
+  rescueDoorwayBlockedFurniture,
+} from '../src/store/placementHelpers';
 import { validateAndParseImportedSave } from '../src/store/saveExportImport';
 import { computeLuxuryScore, createFreshGameState, sanitizeFurnitureState } from '../src/store/storeHelpers';
 import type { FurnitureCategory, FurnitureVisualVariant, PlacedFurniture, ThemeId } from '../src/types/game';
@@ -63,10 +72,38 @@ function assert(condition: boolean, message: string): void {
 }
 
 function runFinalValidation(): void {
-  // 1. 10 mốc mặt bằng (8x8 -> 26x26)
-  const expectedSizes = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26];
-  assert(EXPANSION_TIERS.length === 10, `Phải có đúng 10 mốc mặt bằng`);
-  EXPANSION_TIERS.forEach((t, idx) => assert(t.size === expectedSizes[idx], `Sai mốc ${idx + 1}`));
+  // 1. Đúng 20 mốc mặt bằng (8×8 -> 46×46, tăng +2×2, cách đều 5 Level từ Lv.5 -> Lv.95) + Cửa 2 ô cân xứng
+  assert(EXPANSION_TIERS.length === 20, `Phải có đúng 20 mốc mặt bằng, hiện có ${EXPANSION_TIERS.length}`);
+  EXPANSION_TIERS.forEach((t, idx) => {
+    const expectedSize = 8 + idx * 2;
+    const expectedLv = idx === 0 ? 1 : idx * 5;
+    assert(t.size === expectedSize && t.size % 2 === 0, `Sai kích thước mốc ${idx + 1}: ${t.size}`);
+    assert(t.requiredLevel === expectedLv, `Sai Level mốc ${idx + 1}: cần Lv.${expectedLv}, hiện Lv.${t.requiredLevel}`);
+    assert(t.priceCoins >= 0 && t.requiredStars >= 0 && t.requiredLuxury >= 0, `Mốc ${idx + 1} có điều kiện âm`);
+    if (idx > 0) {
+      assert(t.priceCoins > EXPANSION_TIERS[idx - 1].priceCoins, `Phí Xu mốc ${idx + 1} phải tăng dần`);
+      assert(t.requiredStars >= EXPANSION_TIERS[idx - 1].requiredStars, `Mốc Sao ${idx + 1} không được giảm`);
+    }
+    const door = getDoorSpan(t.size);
+    const leftWallCount = door.leftGx;
+    const rightWallCount = t.size - 1 - door.rightGx;
+    assert(
+      door.width === 2 &&
+        door.leftGx === t.size / 2 - 1 &&
+        door.rightGx === t.size / 2 &&
+        leftWallCount === (t.size - 2) / 2 &&
+        rightWallCount === (t.size - 2) / 2,
+      `Cửa 2 ô tại ${t.size}×${t.size} không cân xứng 2 bên (${leftWallCount}-2-${rightWallCount})`
+    );
+  });
+
+  // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
+  assert(/^v\d+\.\d+\.\d+/.test(LATEST_RELEASE.version), `version releaseNotes sai: ${LATEST_RELEASE.version}`);
+  assert(/^\d{2}\/\d{2}\/\d{4}$/.test(LATEST_RELEASE.date), `date releaseNotes sai DD/MM/YYYY: ${LATEST_RELEASE.date}`);
+  assert(
+    LATEST_RELEASE.changes.length >= 3 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
+    'Danh sách changes trong releaseNotes.ts không được rỗng'
+  );
 
   // 2. 200 món cơ bản (-25% thời gian nấu), 0 trùng id/tên, DAG 0 vòng lặp
   assert(ALL_RECIPES.length === 200, `Cần đúng 200 món cơ bản, hiện có ${ALL_RECIPES.length}`);
@@ -176,19 +213,42 @@ function runFinalValidation(): void {
   const rep2 = applyCoinIncomeWithDebtRepayment(rep1.coins, rep1.unpaidSalaryDebt, 100);
   assert(rep2.coins === -500 && rep2.unpaidSalaryDebt === 0 && rep2.repaidDebt === 300, 'Đủ 300 phải lập tức trừ bù về -500');
 
-  // 7. Vỉa hè 4 ô: cho đặt bàn/ghế/decor ở Ô 1-2, khóa cửa chính, chặn bếp/quầy ngoài trời & chặn Ô 3-4 + Pathfinding A*
-  const doorGx = getDoorGx(8);
+  // 7. Phân vùng 4 ô vỉa hè: Ô 1-2 chỉ Bàn/Ghế, Ô 3-4 chỉ Đồ trang trí, khóa 2 ô cửa & cột đèn + A* xuyên 4 ô
+  const door8 = getDoorSpan(8);
+  const lamp8 = getFixedSidewalkLampTiles(8);
   const tblMeta = CATALOG_MAP.get('table_vn_wood')!;
+  const chairMeta = CATALOG_MAP.get('chair_vn_wood')!;
+  const decorMeta = CATALOG_MAP.get('sdec_xmas_snowman')!;
   const stoveMeta = CATALOG_MAP.get('stove_vn_clay')!;
   assert(canPlaceFurnitureAt(8, [], tblMeta, 1, 8, 0), 'Phải đặt được bàn ở Ô 1 vỉa hè');
-  assert(canPlaceFurnitureAt(8, [], tblMeta, 1, 9, 0), 'Phải đặt được bàn ở Ô 2 vỉa hè');
-  assert(!canPlaceFurnitureAt(8, [], tblMeta, doorGx, 8, 0), 'Phải khóa ô ngay trước cửa (Ô 1)');
-  assert(!canPlaceFurnitureAt(8, [], tblMeta, doorGx, 9, 0), 'Phải khóa ô ngay trước cửa (Ô 2)');
+  assert(canPlaceFurnitureAt(8, [], chairMeta, 1, 9, 0), 'Phải đặt được ghế ở Ô 2 vỉa hè');
+  assert(!canPlaceFurnitureAt(8, [], decorMeta, 1, 8, 0), 'Phải chặn đặt Đồ trang trí ở Ô 1-2 vỉa hè');
   assert(!canPlaceFurnitureAt(8, [], stoveMeta, 1, 8, 0), 'Phải chặn đặt Bếp ngoài vỉa hè');
-  assert(!canPlaceFurnitureAt(8, [], tblMeta, 1, 10, 0), 'Phải chặn đặt đồ ở Ô 3-4 vỉa hè');
+  assert(canPlaceFurnitureAt(8, [], decorMeta, 0, 10, 0), 'Phải đặt được Đồ trang trí ở Ô 3 vỉa hè');
+  assert(canPlaceFurnitureAt(8, [], decorMeta, 0, 11, 0), 'Phải đặt được Đồ trang trí ở Ô 4 vỉa hè');
+  assert(!canPlaceFurnitureAt(8, [], tblMeta, 1, 10, 0), 'Phải chặn đặt Bàn ở Ô 3-4 vỉa hè');
+  assert(!canPlaceFurnitureAt(8, [], chairMeta, 1, 11, 0), 'Phải chặn đặt Ghế ở Ô 3-4 vỉa hè');
+  for (const dGx of [door8.leftGx, door8.rightGx]) {
+    assert(!canPlaceFurnitureAt(8, [], tblMeta, dGx, 7, 0), `Phải khóa lối cửa trong nhà (${dGx},7)`);
+    assert(!canPlaceFurnitureAt(8, [], tblMeta, dGx, 8, 0), `Phải khóa hành lang cửa Ô 1 (${dGx},8)`);
+    assert(!canPlaceFurnitureAt(8, [], tblMeta, dGx, 9, 0), `Phải khóa hành lang cửa Ô 2 (${dGx},9)`);
+    assert(!canPlaceFurnitureAt(8, [], decorMeta, dGx, 10, 0), `Phải khóa hành lang cửa Ô 3 (${dGx},10)`);
+  }
+  assert(!canPlaceFurnitureAt(8, [], decorMeta, lamp8[0], 11, 0), 'Phải chặn đặt đồ đè cột đèn đường Ô 4');
+  const legacySaved: PlacedFurniture[] = [
+    { uid: 'old_door2', itemId: 'table_vn_wood', gx: door8.rightGx, gy: 8, rotation: 0 },
+    { uid: 'old_decor_patio', itemId: 'sdec_xmas_tree', gx: 1, gy: 8, rotation: 0 },
+  ];
+  const rescued = rescueDoorwayBlockedFurniture(8, legacySaved, {});
+  assert(
+    rescued.rescuedCount === 1 && rescued.inventory['table_vn_wood'] === 1 && rescued.furniture.length === 1,
+    'Save migration phải cứu đồ chắn ô cửa 2 về Kho và giữ nguyên decor cũ Ô 1-2'
+  );
   const nav = buildNavigationGrid(8, [], 1);
+  assert(nav.rows === 12, 'NavigationGrid phải phủ trọn gridSize + 4 hàng vỉa hè');
   const outdoorPath = findPathAStar(nav, 1, 2, 1, 9, false);
-  assert(!outdoorPath.blocked && outdoorPath.path.some((p) => p.gx === doorGx && p.gy === 8), 'A* phải đi qua cửa chính ra Ô 2 vỉa hè');
+  const sidewalkToIndoor = findPathAStar(nav, door8.rightGx, 10, 1, 4, false);
+  assert(!outdoorPath.blocked && !sidewalkToIndoor.blocked, 'A* phải đi xuyên 2 chiều qua cửa đôi 2 ô tới cả 4 hàng vỉa hè');
 
   // 8. 60 Thành tựu, 3 Đơn VIP, Ăn 1-4 món, 0 Thiu/Cháy & 116 Sculta-3D SVGs (29 mẫu × 4 hướng)
   assert(ACHIEVEMENTS.length === 60, 'Phải có đúng 60 Thành tựu');
@@ -286,12 +346,12 @@ function runFinalValidation(): void {
 
   process.stdout.write(
     [
-      '=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN V2.1.2: PASS 100% ===',
-      `- 7 Mùa Lễ Hội: 21 món Signature + 14 đồ trang trí + Âm lịch 2025–2035 + 30/4 2026 = 51 năm`,
-      `- Thực đơn: 200 món cơ bản (-25% giờ nấu: vn_01=135s) + 21 mùa + 5 Hòm = 226 món | Lọc bếp+quầy+unlock PASS`,
-      `- Vỉa hè 4 ô & Bàn: ${allTables.length} mẫu bàn có maxSeats (2/4/6) | A* qua cửa chính + bếp góc (0,0) PASS`,
-      `- Lương 15p & Nợ -500: 10 NV thường (15..65 Xu) + 5 NV Hòm (45..110 Xu) | Tự trừ bù lương thiếu`,
-      `- 5 Hòm CS2 & Sculta-3D: 5×100% tỷ lệ | 20 món độc quyền | ${svgCount} file Isometric SVG (29×4)`,
+      `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
+      `- Mở rộng & Cửa 2 ô: 20 mốc (8×8 ➔ 46×46, Lv.1..95 cách 5 Lv) | Cửa đôi 2 ô cân xứng 100%`,
+      `- Vỉa hè 4 ô & A*: Ô 1-2 Bàn/Ghế | Ô 3-4 Trang trí | Khóa 2 ô cửa + cột đèn | Save rescue PASS`,
+      `- 7 Mùa Lễ Hội: 21 món Signature + 14 đồ trang trí (Noel 2× sắc nét) + Âm lịch 2025–2035`,
+      `- Thực đơn: 200 món cơ bản (-25% giờ nấu: vn_01=135s) + 21 mùa + 5 Hòm = 226 món`,
+      `- Lương 15p & Nợ -500: 10 NV thường + 5 NV Hòm | 5 Hòm CS2 (5×100%) | ${svgCount} SVG (29×4)`,
       '',
     ].join('\n')
   );

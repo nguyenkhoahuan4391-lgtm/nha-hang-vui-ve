@@ -57,6 +57,7 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
   const buildMode = useGameStore((s) => s.buildMode);
   const draftMode = useGameStore((s) => s.draft.mode);
   const furniture = useGameStore((s) => s.furniture);
+  const gridSize = useGameStore((s) => s.gridSize);
 
   const [tableSnap, setTableSnap] = useState<TableDiningSnapshot | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -90,7 +91,7 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
   if (meta.category === 'table') {
     const dirtyCount = placed.dirtyPlates ?? 0;
     const maxSeats = getTableMaxSeats(meta);
-    const chairsPlaced = countChairsAdjacentToTable(furniture, placed);
+    const chairsPlaced = countChairsAdjacentToTable(furniture, placed, gridSize);
     const dishes = tableSnap?.dishes.length ? tableSnap.dishes : (placed.activeDishes ?? []);
     const grouped = groupOrderedDishes(dishes);
     const status =

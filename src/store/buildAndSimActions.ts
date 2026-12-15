@@ -9,7 +9,10 @@ import {
   applyCoinIncomeWithDebtRepayment,
   canAffordPositivePurchase,
 } from './financeAndPayroll';
-import { canPlaceFurnitureAt, findInitialPlacementTile } from './placementHelpers';
+import {
+  findInitialPlacementTile,
+  getPlacementValidationError,
+} from './placementHelpers';
 import { createSimTickActions } from './simTickActions';
 import type { GameStoreState } from './useGameStore';
 
@@ -192,8 +195,9 @@ export function createBuildAndSimActions(
       if (!item || !meta) return;
 
       const nextRot = rotateDirectionCW(item.rotation);
-      if (!canPlaceFurnitureAt(s.gridSize, s.furniture, meta, item.gx, item.gy, nextRot, item.uid)) {
-        return showToast('Không đủ khoảng trống để xoay vật phẩm tại vị trí này!');
+      const rotErr = getPlacementValidationError(s.gridSize, s.furniture, meta, item.gx, item.gy, nextRot, item.uid);
+      if (rotErr) {
+        return showToast(rotErr);
       }
       soundEngine.playSfx('place_item');
       setState({
@@ -210,8 +214,11 @@ export function createBuildAndSimActions(
       if (!meta) return;
 
       const ignoreUid = draft.mode === 'move_placed' ? draft.placedUid : null;
-      if (!canPlaceFurnitureAt(s.gridSize, s.furniture, meta, gx, gy, draft.rotation, ignoreUid)) {
-        return showToast('Ô này đã vướng vật cản hoặc nằm ngoài mặt bằng quán!');
+      const placeErr = getPlacementValidationError(
+        s.gridSize, s.furniture, meta, gx, gy, draft.rotation, ignoreUid
+      );
+      if (placeErr) {
+        return showToast(placeErr);
       }
 
       soundEngine.playSfx('place_item');

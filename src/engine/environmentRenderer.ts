@@ -1,8 +1,16 @@
-import { CATALOG_MAP, getDoorGx } from '../constants/starterData';
+import { CATALOG_MAP, getDoorSpan, isDoorGx } from '../constants/starterData';
 import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, getCachedSprite, shadeHex, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
-import { gridToWorld, HALF_H, HALF_W, isWorldPointInViewport, TILE_H, TILE_W } from './isoMath';
+import {
+  gridToWorld,
+  HALF_H,
+  HALF_W,
+  isWorldPointInViewport,
+  TILE_H,
+  TILE_W,
+  worldToGridFloat,
+} from './isoMath';
 import { drawFrontStreetAndPerimeter } from './streetRenderer';
 import { drawVolumetricBackWalls, drawWallAmbientOcclusion } from './wallRenderer';
 
@@ -94,52 +102,71 @@ export function renderRestaurantEnvironment(
   viewH: number,
   restaurantName = 'VUI VẺ QUÁN',
   seasonId: SeasonId | null = null,
-  timeSec = 0
+  timeSec = 0,
+  activeDraftCategory: FurnitureCatalogItem['category'] | null = null
 ): number {
   let drawnTiles = 0;
   const floorItem = CATALOG_MAP.get(floorId) ?? CATALOG_MAP.get('floor_vn_terracotta')!;
   const wallItem = CATALOG_MAP.get(wallId) ?? CATALOG_MAP.get('wall_vn_cream')!;
-  const doorGx = getDoorGx(gridSize);
 
   drawOutdoorParkScenery(ctx, gridSize, cam, viewW, viewH, seasonId);
-  drawFoundationSlabWithDoorGap(ctx, gridSize, doorGx);
+  drawFoundationSlabWithDoorGap(ctx, gridSize);
   drawVolumetricBackWalls(ctx, gridSize, wallItem, restaurantName, seasonId, timeSec);
 
-  const padX = HALF_W + 12;
-  const padY = HALF_H + 12;
-  for (let gy = 0; gy < gridSize; gy++) {
-    for (let gx = 0; gx < gridSize; gx++) {
+  // Viewport culling theo 4 góc màn hình (O(ô nhìn thấy), giữ mượt 60 FPS kể cả mốc 46×46)
+  const halfWWorld = (viewW * 0.5) / cam.zoom + TILE_W;
+  const halfHWorld = (viewH * 0.5) / cam.zoom + TILE_H * 2;
+  const corners = [
+    worldToGridFloat(cam.x - halfWWorld, cam.y - halfHWorld),
+    worldToGridFloat(cam.x + halfWWorld, cam.y - halfHWorld),
+    worldToGridFloat(cam.x - halfWWorld, cam.y + halfHWorld),
+    worldToGridFloat(cam.x + halfWWorld, cam.y + halfHWorld),
+  ];
+  const minGx = Math.max(0, Math.floor(Math.min(...corners.map((c) => c.gx))) - 1);
+  const maxGx = Math.min(gridSize - 1, Math.ceil(Math.max(...corners.map((c) => c.gx))) + 1);
+  const minGy = Math.max(0, Math.floor(Math.min(...corners.map((c) => c.gy))) - 1);
+  const maxGy = Math.min(gridSize - 1, Math.ceil(Math.max(...corners.map((c) => c.gy))) + 1);
+
+  for (let gy = minGy; gy <= maxGy; gy++) {
+    for (let gx = minGx; gx <= maxGx; gx++) {
       const top = gridToWorld(gx, gy);
-      if (
-        !isWorldPointInViewport(
-          top.wx, top.wy + HALF_H, padX, padY, padY,
-          cam.x, cam.y, cam.zoom, viewW, viewH
-        )
-      ) {
-        continue;
-      }
       const variantIdx = ((gx + gy) % 2) * 2 + ((gx * 3 + gy * 7) & 1);
       const sprite = getFloorTileSprite(floorItem, variantIdx);
       ctx.drawImage(sprite, top.wx - HALF_W - 4, top.wy - 4);
       drawnTiles++;
 
       if (buildMode) {
+        const isDoorMat = gy === gridSize - 1 && isDoorGx(gridSize, gx);
         ctx.beginPath();
         ctx.moveTo(top.wx, top.wy);
         ctx.lineTo(top.wx + HALF_W, top.wy + HALF_H);
         ctx.lineTo(top.wx, top.wy + TILE_H);
         ctx.lineTo(top.wx - HALF_W, top.wy + HALF_H);
         ctx.closePath();
-        strokeHandDrawn(ctx, 1.15, 'rgba(74, 46, 27, 0.45)');
+        if (isDoorMat) {
+          ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+          ctx.fill();
+        } else if (activeDraftCategory) {
+          ctx.fillStyle = 'rgba(22, 163, 74, 0.08)';
+          ctx.fill();
+        }
+        strokeHandDrawn(ctx, 1.15, isDoorMat ? 'rgba(220, 38, 38, 0.65)' : 'rgba(74, 46, 27, 0.45)');
       }
     }
   }
 
-  // Bóng đổ tiếp xúc (Ambient Occlusion) + ánh nắng xiên dịu hắt từ cửa sổ lên mặt gạch
   drawWallAmbientOcclusion(ctx, gridSize, seasonId);
-
-  // Vỉa hè 4 ô, gờ bó vỉa, bờ tường thấp khoét cửa, đèn đường & trang trí lễ hội
-  drawFrontStreetAndPerimeter(ctx, gridSize, doorGx, wallItem, cam, viewW, viewH, buildMode, seasonId);
+  drawFrontStreetAndPerimeter(
+    ctx,
+    gridSize,
+    wallItem,
+    cam,
+    viewW,
+    viewH,
+    buildMode,
+    seasonId,
+    activeDraftCategory
+  );
   return drawnTiles;
 }
 
@@ -276,16 +303,16 @@ function drawParkTreeAndBush(
 
 function drawFoundationSlabWithDoorGap(
   ctx: CanvasRenderingContext2D,
-  gridSize: GridSize,
-  doorGx: number
+  gridSize: GridSize
 ): void {
   const depth = 9;
+  const door = getDoorSpan(gridSize);
   ctx.save();
 
-  // Tách phần móng cạnh trái thành 2 đoạn quanh cửa chính để không có nét cắt ngang thảm đỏ
+  // Tách phần móng mặt tiền quanh cửa đôi 2 ô để không có nét cắt ngang thảm đỏ
   for (const [g1, g2] of [
-    [0, Math.max(0, doorGx - 0.04)],
-    [Math.min(gridSize, doorGx + 1.04), gridSize],
+    [0, Math.max(0, door.leftGx - 0.04)],
+    [Math.min(gridSize, door.rightGx + 1.04), gridSize],
   ]) {
     if (g2 <= g1) continue;
     const p1 = gridToWorld(g1, gridSize);

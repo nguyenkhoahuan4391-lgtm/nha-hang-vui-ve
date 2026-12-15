@@ -1,4 +1,4 @@
-import { CATALOG_MAP, getDoorGx } from '../constants/starterData';
+import { CATALOG_MAP, getDoorSpan } from '../constants/starterData';
 import { RECIPE_MAP } from '../data/recipes';
 import type {
   FloorHazard,
@@ -9,10 +9,9 @@ import type {
 } from '../types/game';
 import { pickRandomWalkableTile } from './agentFactory';
 import {
+  collectFairFreeChairs,
   computeChairFacingTowardTable,
-  countActiveDinersAtTable,
   findAdjacentTable,
-  getTableMaxSeats,
   rollCustomerWantedDishCount,
 } from './diningHelpers';
 import { findPathAStar, findPathToFurnitureInteraction, type NavigationGrid } from './pathfinding';
@@ -46,31 +45,44 @@ export function sendCustomerToExit(
   agent.seatedChairUid = undefined;
   agent.diningTableUid = undefined;
   agent.orderedDishes = undefined;
-  const doorGx = getDoorGx(gridSize);
   if (!navGrid) {
     agent.state = 'leaving';
     return;
   }
-  const res = findPathAStar(
-    navGrid,
-    Math.round(agent.gx),
-    Math.round(agent.gy),
-    doorGx,
-    gridSize - 1,
-    true
-  );
-  if (res.blocked) {
-    agent.bubble = 'blocked';
-    agent.bubbleTimer = 2.5;
-    agent.state = 'idle';
-    agent.waitTimer = 1.5;
-    return;
+  const door = getDoorSpan(gridSize);
+  const nearDoorGx =
+    Math.abs(agent.gx - door.leftGx) <= Math.abs(agent.gx - door.rightGx)
+      ? door.leftGx
+      : door.rightGx;
+  const altDoorGx = nearDoorGx === door.leftGx ? door.rightGx : door.leftGx;
+  const exitCandidates = [
+    { gx: nearDoorGx, gy: gridSize + 2 },
+    { gx: altDoorGx, gy: gridSize + 2 },
+    { gx: nearDoorGx, gy: gridSize - 1 },
+  ];
+
+  for (const exit of exitCandidates) {
+    const res = findPathAStar(
+      navGrid,
+      Math.round(agent.gx),
+      Math.round(agent.gy),
+      exit.gx,
+      exit.gy,
+      true
+    );
+    if (!res.blocked) {
+      agent.path = res.path;
+      agent.pathIndex = 0;
+      agent.targetGx = exit.gx;
+      agent.targetGy = exit.gy;
+      agent.state = 'leaving';
+      return;
+    }
   }
-  agent.path = res.path;
-  agent.pathIndex = 0;
-  agent.targetGx = doorGx;
-  agent.targetGy = gridSize - 1;
-  agent.state = 'leaving';
+  agent.bubble = 'blocked';
+  agent.bubbleTimer = 2.5;
+  agent.state = 'idle';
+  agent.waitTimer = 1.5;
 }
 
 function tryAssignServeCustomerTask(
@@ -149,22 +161,10 @@ export function assignAgentNextTask(
   toRemove: Set<string>,
   tutorialStep: TutorialStep
 ): void {
-  const doorGx = getDoorGx(gridSize);
+  const doorGx = getDoorSpan(gridSize).leftGx;
 
   if (agent.kind === 'customer') {
-    const takenChairs = new Set(
-      allAgents.map((a) => a.seatedChairUid).filter((id): id is string => Boolean(id))
-    );
-    const freeChairs = furniture.filter((f) => {
-      if (CATALOG_MAP.get(f.itemId)?.category !== 'chair' || takenChairs.has(f.uid)) return false;
-      const adjTable = findAdjacentTable(furniture, f.gx, f.gy);
-      if (adjTable) {
-        const maxSeats = getTableMaxSeats(CATALOG_MAP.get(adjTable.itemId));
-        if (countActiveDinersAtTable(allAgents, furniture, adjTable.uid) >= maxSeats) return false;
-      }
-      return true;
-    });
-
+    const freeChairs = collectFairFreeChairs(allAgents, furniture, gridSize);
     if (freeChairs.length === 0) {
       agent.bubble = 'angry';
       cb.onPopularityDelta(-1);

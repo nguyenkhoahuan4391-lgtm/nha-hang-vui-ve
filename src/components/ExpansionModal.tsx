@@ -1,11 +1,11 @@
-import { CheckCircle2, Coins, Lock, Maximize2, Sparkles } from 'lucide-react';
+import { CheckCircle2, Coins, Lock, Maximize2, Sparkles, Star } from 'lucide-react';
 import React, { useState } from 'react';
 import { EXPANSION_TIERS } from '../constants/balance';
 import { computeLuxuryScore, gameActions, useGameStore } from '../store/useGameStore';
 import { LandscapeModal } from './modals/LandscapeModal';
 
 // ============================================================================
-// MODAL 10 MỐC MẶT BẰNG (8x8 -> 26x26) CHUẨN 2 CỘT NGANG LANDSCAPE 844x390
+// MODAL 20 MỐC MẶT BẰNG (8×8 -> 46×46, CÁCH 5 LEVEL) CHUẨN 2 CỘT NGANG LANDSCAPE
 // ============================================================================
 
 export const ExpansionModal: React.FC = () => {
@@ -13,19 +13,23 @@ export const ExpansionModal: React.FC = () => {
   const gridSize = useGameStore((s) => s.gridSize);
   const level = useGameStore((s) => s.level);
   const coins = useGameStore((s) => s.coins);
+  const zingStars = useGameStore((s) => s.zingStars);
   const luxury = useGameStore(computeLuxuryScore);
   const [sandboxPreview, setSandboxPreview] = useState(false);
 
   if (activeModal !== 'expansion') return null;
+
+  const currentTier = EXPANSION_TIERS.find((t) => t.size === gridSize)?.tier ?? 1;
 
   const sidebar = (
     <div className="space-y-2 text-xs">
       <div className="rounded-xl bg-white p-2.5 border border-[#5C3A21]/30 space-y-1">
         <div className="font-extrabold text-[#4A2E1B]">Quy mô hiện tại</div>
         <div className="text-base font-extrabold text-[#EA580C]">
-          {gridSize}×{gridSize} ô
+          {gridSize}×{gridSize} ô (Mốc {currentTier}/20)
         </div>
         <div className="text-[#5C3A21]">Cấp độ: Lv.{level}</div>
+        <div className="text-[#D97706] font-bold">Zing Sao: {zingStars} ★</div>
         <div className="text-[#7E22CE] font-bold">Độ sang trọng: {luxury}</div>
       </div>
 
@@ -38,14 +42,14 @@ export const ExpansionModal: React.FC = () => {
           onChange={(e) => setSandboxPreview(e.target.checked)}
           className="accent-[#EA580C] w-4 h-4 mt-0.5 shrink-0 cursor-pointer"
         />
-        <span>Chế độ Test Nhanh Mọi Mốc (8×8 – 26×26)</span>
+        <span>Chế độ Test Nhanh Mọi Mốc (8×8 – 46×46)</span>
       </label>
     </div>
   );
 
   return (
     <LandscapeModal
-      title="Mở Rộng Mặt Bằng Quán (10 Mốc: 8×8 ➔ 26×26)"
+      title="Mở Rộng Mặt Bằng Quán (20 Mốc: 8×8 ➔ 46×46)"
       icon={<Maximize2 className="w-5 h-5" />}
       onClose={() => gameActions.setActiveModal('none')}
       sidebar={sidebar}
@@ -54,10 +58,11 @@ export const ExpansionModal: React.FC = () => {
         {EXPANSION_TIERS.map((tier) => {
           const isCurrent = tier.size === gridSize;
           const isUnlockedAlready = tier.size < gridSize;
-          const meetsReqs =
-            level >= tier.requiredLevel &&
-            luxury >= tier.requiredLuxury &&
-            coins >= tier.priceCoins;
+          const meetsLevel = level >= tier.requiredLevel;
+          const meetsStars = zingStars >= tier.requiredStars;
+          const meetsLuxury = luxury >= tier.requiredLuxury;
+          const meetsCoins = coins >= tier.priceCoins;
+          const meetsReqs = meetsLevel && meetsStars && meetsLuxury && meetsCoins;
 
           return (
             <div
@@ -69,7 +74,7 @@ export const ExpansionModal: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-extrabold px-2 py-0.5 rounded-lg bg-[#FDECC8] text-[#7C2D12]">
-                    Mốc {tier.tier}/10 • {tier.size}×{tier.size}
+                    Mốc {tier.tier}/20 • {tier.size}×{tier.size}
                   </span>
                   {isCurrent && (
                     <span className="text-xs font-bold text-[#EA580C] flex items-center gap-1">
@@ -78,12 +83,25 @@ export const ExpansionModal: React.FC = () => {
                   )}
                 </div>
                 <div className="font-extrabold text-sm text-[#4A2E1B] mt-1">{tier.name}</div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#5C3A21]">
-                  <span>Lv.{tier.requiredLevel}</span>
-                  <span className="flex items-center gap-0.5 text-[#7E22CE]">
+                <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-semibold">
+                  <span className={meetsLevel ? 'text-[#15803D]' : 'text-[#5C3A21]'}>
+                    Lv.{tier.requiredLevel}
+                  </span>
+                  {tier.requiredStars > 0 && (
+                    <span
+                      className={`flex items-center gap-0.5 ${meetsStars ? 'text-[#15803D]' : 'text-[#D97706]'}`}
+                    >
+                      <Star className="w-3 h-3" /> {tier.requiredStars} Sao
+                    </span>
+                  )}
+                  <span
+                    className={`flex items-center gap-0.5 ${meetsLuxury ? 'text-[#15803D]' : 'text-[#7E22CE]'}`}
+                  >
                     <Sparkles className="w-3 h-3" /> {tier.requiredLuxury}
                   </span>
-                  <span className="flex items-center gap-0.5 text-[#B45309]">
+                  <span
+                    className={`flex items-center gap-0.5 ${meetsCoins ? 'text-[#15803D]' : 'text-[#B45309]'}`}
+                  >
                     <Coins className="w-3 h-3" /> {tier.priceCoins.toLocaleString('vi-VN')}
                   </span>
                 </div>

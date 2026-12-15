@@ -1,10 +1,10 @@
-import { SIDEWALK_OUTDOOR_ROWS } from '../constants/balance';
-import { CATALOG_MAP, getDoorGx } from '../constants/starterData';
+import { SIDEWALK_TOTAL_ROWS } from '../constants/balance';
+import { CATALOG_MAP, getDoorSpan } from '../constants/starterData';
 import type { Direction, FurnitureCatalogItem, GridPos, GridSize, PlacedFurniture } from '../types/game';
 import { getRotatedSpan } from './isoMath';
 
 // ============================================================================
-// PATHFINDING A* V2.1: MỞ RỘNG SANG 2 Ô VỈA HÈ NGOÀI TRỜI (ĐI QUA CỬA CHÍNH)
+// PATHFINDING A* V2.1.3: NỘI THẤT <-> CỬA ĐÔI 2 Ô <-> TRỌN 4 HÀNG VỈA HÈ
 // ============================================================================
 
 export interface PathResult {
@@ -14,8 +14,10 @@ export interface PathResult {
 
 export interface NavigationGrid {
   size: GridSize;
-  rows: number; // gridSize + 2 (bao gồm Ô 1 & Ô 2 vỉa hè ngoài trời)
+  rows: number; // gridSize + 4 (sàn trong quán + trọn 4 hàng vỉa hè)
   doorGx: number;
+  doorLeft: number;
+  doorRight: number;
   version: number;
   cells: Uint8Array; // 0 = đi được, 1 = vật cản cứng, 2 = ghế ngồi
 }
@@ -37,7 +39,7 @@ export function buildNavigationGrid(
   version: number,
   catalogLookup: (itemId: string) => FurnitureCatalogItem | undefined = (id) => CATALOG_MAP.get(id)
 ): NavigationGrid {
-  const rows = size + SIDEWALK_OUTDOOR_ROWS;
+  const rows = size + SIDEWALK_TOTAL_ROWS;
   const cells = new Uint8Array(size * rows);
   for (const item of furniture) {
     const meta = catalogLookup(item.itemId);
@@ -54,7 +56,8 @@ export function buildNavigationGrid(
       }
     }
   }
-  return { size, rows, doorGx: getDoorGx(size), version, cells };
+  const door = getDoorSpan(size);
+  return { size, rows, doorGx: door.leftGx, doorLeft: door.leftGx, doorRight: door.rightGx, version, cells };
 }
 
 export function isInsideNav(nav: NavigationGrid, gx: number, gy: number): boolean {
@@ -100,7 +103,7 @@ function canCrossFrontWall(nav: NavigationGrid, cx: number, cy: number, ny: numb
   const crossingOut = cy === nav.size - 1 && ny === nav.size;
   const crossingIn = cy === nav.size && ny === nav.size - 1;
   if (!crossingOut && !crossingIn) return true;
-  return cx === nav.doorGx;
+  return cx === nav.doorLeft || cx === nav.doorRight;
 }
 
 export function findPathAStar(

@@ -1,16 +1,17 @@
 import {
+  Calendar,
   Coins,
   Maximize,
   Minimize,
   Play,
   RotateCcw,
-  Sparkles,
   Store,
   Upload,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import { LATEST_RELEASE } from '../data/releaseNotes';
 import { gameActions, useGameStore } from '../store/useGameStore';
 import {
   isCurrentlyFullscreen,
@@ -18,7 +19,7 @@ import {
 } from '../utils/fullscreen';
 
 // ============================================================================
-// MÀN HÌNH CHÀO (TITLE SCREEN V2.0.1): ĐỒNG BỘ 4 MÀN HÌNH + FULLSCREEN iOS/PWA
+// MÀN HÌNH CHÀO V2.1.3: NHÀ HÀNG VUI VẺ + BẢNG TIN CẬP NHẬT MỚI NHẤT KÈM NGÀY
 // ============================================================================
 
 interface StartScreenProps {
@@ -75,16 +76,16 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onOpenIosFullscreenGui
 
   return (
     <section
-      aria-label="Màn hình chào Nhà Hàng Vui Vẻ HD"
+      aria-label="Màn hình chào Nhà Hàng Vui Vẻ"
       className="relative app-viewport-shell overflow-hidden bg-gradient-to-b from-[#FEF9C3] via-[#D9F99D] to-[#86BC59] flex items-center justify-center safe-modal-pad"
     >
       {/* Khung cảnh phố & cây xanh minh họa phía sau */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-24 sm:h-32 bg-gradient-to-t from-[#6E6259] via-[#6E6259] to-transparent opacity-90"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 sm:h-28 bg-gradient-to-t from-[#6E6259] via-[#6E6259] to-transparent opacity-90"
       >
-        <div className="w-full h-4 bg-[#EAD5B3] border-y-2 border-[#4A2E1B]" />
-        <div className="mt-6 sm:mt-8 border-t-4 border-dashed border-[#FDE68A]/80 w-full" />
+        <div className="w-full h-3.5 bg-[#EAD5B3] border-y-2 border-[#4A2E1B]" />
+        <div className="mt-5 sm:mt-7 border-t-4 border-dashed border-[#FDE68A]/80 w-full" />
       </div>
 
       {/* Cụm nút Âm thanh & Toàn màn hình góc trên phải theo Safe Area */}
@@ -96,7 +97,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onOpenIosFullscreenGui
           type="button"
           onClick={() => gameActions.toggleQuickMute()}
           aria-label={soundOn ? 'Tắt âm thanh' : 'Bật âm thanh'}
-          className="min-h-10 px-3 rounded-2xl bg-[#FFF8EC]/95 hover:bg-[#FEF3C7] border-2 border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex items-center gap-1.5 text-xs font-extrabold text-[#4A2E1B] cursor-pointer focus:ring-2 focus:ring-[#EA580C]"
+          className="min-h-9 sm:min-h-10 px-2.5 sm:px-3 rounded-2xl bg-[#FFF8EC]/95 hover:bg-[#FEF3C7] border-2 border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex items-center gap-1.5 text-xs font-extrabold text-[#4A2E1B] cursor-pointer focus:ring-2 focus:ring-[#EA580C]"
         >
           {soundOn ? (
             <Volume2 className="w-4 h-4 text-[#16A34A]" />
@@ -111,41 +112,48 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onOpenIosFullscreenGui
           onClick={toggleFullscreen}
           aria-label="Bật tắt toàn màn hình"
           title="Toàn màn hình"
-          className="min-w-10 min-h-10 rounded-2xl bg-[#FFF8EC]/95 hover:bg-[#FEF3C7] border-2 border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex items-center justify-center text-[#EA580C] cursor-pointer focus:ring-2 focus:ring-[#EA580C]"
+          className="min-w-9 min-h-9 sm:min-w-10 sm:min-h-10 rounded-2xl bg-[#FFF8EC]/95 hover:bg-[#FEF3C7] border-2 border-[#4A2E1B] shadow-[0_3px_0_#4A2E1B] flex items-center justify-center text-[#EA580C] cursor-pointer focus:ring-2 focus:ring-[#EA580C]"
         >
           {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
         </button>
       </div>
 
       {/* Khung chính 2 cột ngang vừa khít cả Mobile Landscape 844x390 lẫn Desktop 1280x720 */}
-      <div className="relative z-10 w-full max-w-[920px] max-h-[92dvh] grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-5 items-center">
-        {/* Cột trái: Mặt tiền quán vẽ tay & Bảng gỗ lớn NHÀ HÀNG VUI VẺ HD */}
+      <div className="relative z-10 w-full max-w-[940px] max-h-[90dvh] grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-5 items-center pt-5 sm:pt-0">
+        {/* Cột trái: Bảng gỗ NHÀ HÀNG VUI VẺ & Bảng tin Bản cập nhật mới nhất */}
         <div className="sm:col-span-7 flex flex-col items-center text-center">
-          <div className="relative w-full max-w-[470px] bg-[#7C3F1D] border-3 border-[#4A2E1B] rounded-3xl px-4 py-3 sm:px-6 sm:py-5 shadow-[0_6px_0_#4A2E1B]">
-            <div className="border-2 border-[#F59E0B] rounded-2xl px-3 py-2 sm:py-3 bg-gradient-to-b from-[#9A4A21] to-[#6B3316]">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#4A2E1B] text-[10px] sm:text-xs font-extrabold text-[#9A3412] mb-1">
-                <Sparkles className="w-3 h-3 text-[#EA580C]" />
-                KỶ NIỆM ZING ME 2009 • ĐỒ HỌA 2.5D VẼ TAY
-              </div>
+          <div className="relative w-full max-w-[490px] bg-[#7C3F1D] border-3 border-[#4A2E1B] rounded-3xl p-2.5 sm:p-4 shadow-[0_6px_0_#4A2E1B] space-y-2.5">
+            <div className="border-2 border-[#F59E0B] rounded-2xl px-3 py-2.5 sm:py-3.5 bg-gradient-to-b from-[#9A4A21] to-[#6B3316] flex items-center justify-center">
               <h1 className="text-xl sm:text-3xl font-black tracking-tight text-[#FEF3C7] drop-shadow-[0_2px_0_#4A2E1B]">
-                NHÀ HÀNG VUI VẺ HD
+                NHÀ HÀNG VUI VẺ
               </h1>
             </div>
 
-            {/* Minh họa mặt tiền quán mái hiên sọc đỏ kem & đèn lồng ấm */}
-            <div className="hidden sm:flex mt-3 bg-[#FFF8EC] border-2 border-[#4A2E1B] rounded-2xl p-2.5 items-center justify-around gap-2">
-              <StorefrontArtwork />
-              <div className="text-left space-y-1 text-xs font-bold text-[#5C3A21]">
-                <div>• 200 Món ăn vẽ tay 8 nền ẩm thực</div>
-                <div>• 10 Mốc mở rộng quán (8×8 ➔ 26×26)</div>
-                <div>• 126 Nội thất 6 chủ đề, 10 Nhân viên, Tiệc VIP & 60 Thành tựu</div>
+            {/* Bảng tin Bản cập nhật mới nhất kèm ngày (cuộn mượt, hiển thị trên cả Mobile & Desktop) */}
+            <div
+              data-testid="release-notes-box"
+              className="bg-[#FFF8EC] border-2 border-[#4A2E1B] rounded-2xl p-2.5 sm:p-3 text-left"
+            >
+              <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-black text-[#9A3412] border-b border-[#5C3A21]/20 pb-1.5 mb-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+                <span>
+                  Cập nhật mới nhất — {LATEST_RELEASE.version} ({LATEST_RELEASE.date})
+                </span>
               </div>
+              <ul className="max-h-[112px] md:max-h-[216px] overflow-y-auto pr-1 space-y-1 text-[11px] sm:text-xs font-semibold text-[#5C3A21] leading-snug">
+                {LATEST_RELEASE.changes.map((line, idx) => (
+                  <li key={idx} className="flex items-start gap-1.5">
+                    <span className="text-[#EA580C] font-black shrink-0">•</span>
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
 
         {/* Cột phải: Thẻ điều khiển Khởi tạo quán mới / Tiếp tục kinh doanh */}
-        <div className="sm:col-span-5 bg-[#FFF8EC]/98 border-3 border-[#4A2E1B] rounded-3xl p-3.5 sm:p-5 shadow-[0_6px_0_#4A2E1B] flex flex-col gap-2.5">
+        <div className="sm:col-span-5 bg-[#FFF8EC]/98 border-3 border-[#4A2E1B] rounded-3xl p-3 sm:p-4 shadow-[0_6px_0_#4A2E1B] flex flex-col gap-2.5">
           <input
             ref={fileInputRef}
             id="start-import-save-input"
@@ -268,21 +276,3 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onOpenIosFullscreenGui
     </section>
   );
 };
-
-const StorefrontArtwork: React.FC = () => (
-  <svg
-    viewBox="0 0 120 82"
-    className="w-28 h-20 shrink-0"
-    aria-hidden="true"
-  >
-    <rect x="10" y="20" width="100" height="54" rx="8" fill="#F7DC9C" stroke="#4A2E1B" strokeWidth="3" />
-    <path d="M6 22 L114 22 L108 36 L12 36 Z" fill="#EA580C" stroke="#4A2E1B" strokeWidth="2.5" />
-    <rect x="24" y="42" width="32" height="22" rx="4" fill="#BAE6FD" stroke="#4A2E1B" strokeWidth="2.5" />
-    <rect x="68" y="40" width="24" height="34" rx="4" fill="#9A5229" stroke="#4A2E1B" strokeWidth="2.5" />
-    <circle cx="86" cy="57" r="2.2" fill="#FACC15" />
-    <circle cx="20" cy="42" r="5.5" fill="#EF4444" stroke="#4A2E1B" strokeWidth="2" />
-    <circle cx="100" cy="42" r="5.5" fill="#EF4444" stroke="#4A2E1B" strokeWidth="2" />
-    <circle cx="14" cy="69" r="8" fill="#84CC16" stroke="#4A2E1B" strokeWidth="2" />
-    <circle cx="106" cy="69" r="8" fill="#84CC16" stroke="#4A2E1B" strokeWidth="2" />
-  </svg>
-);

@@ -4,20 +4,31 @@ import type { ExpansionTier, GridSize, RecipeMastery } from '../types/game';
 // HỆ SỐ CÂN BẰNG SOLO V2.0.2 (KHÔNG THIU/CHÁY + ĂN RANDOM 1-4 MÓN THEO TỶ LỆ)
 // ============================================================================
 
+// 20 mốc mở rộng mặt bằng (8×8 -> 46×46, tăng +2×2 mỗi mốc, cách đều mỗi 5 Level từ Lv.5 -> Lv.95)
 export const EXPANSION_TIERS: readonly ExpansionTier[] = [
-  { tier: 1, size: 8, name: 'Quán Nhỏ Đầu Ngõ', requiredLevel: 1, priceCoins: 0, requiredLuxury: 0 },
-  { tier: 2, size: 10, name: 'Tiệm Ăn Phố Cũ', requiredLevel: 5, priceCoins: 2_800, requiredLuxury: 25 },
-  { tier: 3, size: 12, name: 'Quán Ngon Góc Phố', requiredLevel: 12, priceCoins: 9_500, requiredLuxury: 70 },
-  { tier: 4, size: 14, name: 'Nhà Hàng Gia Đình', requiredLevel: 20, priceCoins: 26_000, requiredLuxury: 150 },
-  { tier: 5, size: 16, name: 'Nhà Hàng Sân Vườn', requiredLevel: 30, priceCoins: 68_000, requiredLuxury: 280 },
-  { tier: 6, size: 18, name: 'Biệt Thự Ẩm Thực', requiredLevel: 42, priceCoins: 165_000, requiredLuxury: 460 },
-  { tier: 7, size: 20, name: 'Lầu Ngon Phố Lớn', requiredLevel: 55, priceCoins: 380_000, requiredLuxury: 700 },
-  { tier: 8, size: 22, name: 'Tửu Lâu Danh Tiếng', requiredLevel: 68, priceCoins: 820_000, requiredLuxury: 1_020 },
-  { tier: 9, size: 24, name: 'Cung Điện Mỹ Vị', requiredLevel: 82, priceCoins: 1_750_000, requiredLuxury: 1_450 },
-  { tier: 10, size: 26, name: 'Đại Sảnh Hoàng Gia 5★', requiredLevel: 95, priceCoins: 3_600_000, requiredLuxury: 2_000 },
+  { tier: 1, size: 8, name: 'Quán Nhỏ Đầu Ngõ', requiredLevel: 1, priceCoins: 0, requiredStars: 0, requiredLuxury: 0 },
+  { tier: 2, size: 10, name: 'Tiệm Ăn Phố Cũ', requiredLevel: 5, priceCoins: 2_500, requiredStars: 3, requiredLuxury: 20 },
+  { tier: 3, size: 12, name: 'Quán Ngon Góc Phố', requiredLevel: 10, priceCoins: 7_500, requiredStars: 5, requiredLuxury: 45 },
+  { tier: 4, size: 14, name: 'Nhà Hàng Gia Đình', requiredLevel: 15, priceCoins: 16_000, requiredStars: 8, requiredLuxury: 75 },
+  { tier: 5, size: 16, name: 'Nhà Hàng Sân Vườn', requiredLevel: 20, priceCoins: 32_000, requiredStars: 11, requiredLuxury: 115 },
+  { tier: 6, size: 18, name: 'Biệt Thự Ẩm Thực', requiredLevel: 25, priceCoins: 58_000, requiredStars: 14, requiredLuxury: 165 },
+  { tier: 7, size: 20, name: 'Lầu Ngon Phố Lớn', requiredLevel: 30, priceCoins: 98_000, requiredStars: 17, requiredLuxury: 225 },
+  { tier: 8, size: 22, name: 'Tửu Lâu Danh Tiếng', requiredLevel: 35, priceCoins: 155_000, requiredStars: 20, requiredLuxury: 295 },
+  { tier: 9, size: 24, name: 'Cung Điện Mỹ Vị', requiredLevel: 40, priceCoins: 235_000, requiredStars: 23, requiredLuxury: 375 },
+  { tier: 10, size: 26, name: 'Đại Sảnh Phố Cổ', requiredLevel: 45, priceCoins: 345_000, requiredStars: 26, requiredLuxury: 465 },
+  { tier: 11, size: 28, name: 'Hội Quán Ngũ Vị', requiredLevel: 50, priceCoins: 490_000, requiredStars: 29, requiredLuxury: 565 },
+  { tier: 12, size: 30, name: 'Thương Xá Ẩm Thực', requiredLevel: 55, priceCoins: 680_000, requiredStars: 32, requiredLuxury: 675 },
+  { tier: 13, size: 32, name: 'Dinh Thự Hương Vị', requiredLevel: 60, priceCoins: 920_000, requiredStars: 35, requiredLuxury: 795 },
+  { tier: 14, size: 34, name: 'Tổ Hợp Đại Tiệc', requiredLevel: 65, priceCoins: 1_220_000, requiredStars: 38, requiredLuxury: 925 },
+  { tier: 15, size: 36, name: 'Quảng Trường Mỹ Thực', requiredLevel: 70, priceCoins: 1_600_000, requiredStars: 41, requiredLuxury: 1_065 },
+  { tier: 16, size: 38, name: 'Hoàng Thành Gia Vị', requiredLevel: 75, priceCoins: 2_080_000, requiredStars: 44, requiredLuxury: 1_215 },
+  { tier: 17, size: 40, name: 'Kinh Đô Bếp Vàng', requiredLevel: 80, priceCoins: 2_680_000, requiredStars: 47, requiredLuxury: 1_375 },
+  { tier: 18, size: 42, name: 'Thiên Đường Ẩm Thực', requiredLevel: 85, priceCoins: 3_420_000, requiredStars: 50, requiredLuxury: 1_545 },
+  { tier: 19, size: 44, name: 'Đế Chế Thực Thần', requiredLevel: 90, priceCoins: 4_320_000, requiredStars: 53, requiredLuxury: 1_725 },
+  { tier: 20, size: 46, name: 'Đại Sảnh Hoàng Gia 5★', requiredLevel: 95, priceCoins: 5_400_000, requiredStars: 56, requiredLuxury: 1_920 },
 ] as const;
 
-export const MAX_GRID_SIZE: GridSize = 26;
+export const MAX_GRID_SIZE: GridSize = 46;
 export const MAX_PLAYER_LEVEL = 100;
 export const MAX_HIRED_STAFF = 10;
 export const MAX_COOK_TIME_SEC = 24 * 3600; // Trần tối đa 24 giờ
@@ -26,8 +37,9 @@ export const SALARY_CYCLE_SEC = 15 * 60; // Chu kỳ trả lương 15 phút th�
 export const MAX_DEBT_COINS = -500; // Hạn mức nợ tối đa -500 Xu (chỉ cho lương & nguyên liệu nấu)
 export const GOLDEN_FOUNTAIN_CYCLE_SEC = 180; // 3 phút mở game kích hoạt Giờ Vàng
 export const GOLDEN_FOUNTAIN_DURATION_SEC = 30; // 30 giây Giờ Vàng
-export const SIDEWALK_OUTDOOR_ROWS = 2; // Ô 1 & Ô 2 sát tường mặt tiền cho phép đặt đồ
-export const SIDEWALK_TOTAL_ROWS = 4; // Tổng độ sâu vỉa hè 4 ô
+export const SIDEWALK_DINING_ROWS = 2; // Ô 1 & Ô 2 sát tường: CHỈ đặt Bàn & Ghế
+export const SIDEWALK_OUTDOOR_ROWS = 4; // Tổng 4 ô vỉa hè (Ô 1-2: Bàn/Ghế, Ô 3-4: Đồ trang trí)
+export const SIDEWALK_TOTAL_ROWS = 4;
 
 // Đường cong EXP Solo nhẹ hơn ~20% (15 cấp đầu lên nhanh gọn)
 export function getExpRequiredForLevel(level: number): number {

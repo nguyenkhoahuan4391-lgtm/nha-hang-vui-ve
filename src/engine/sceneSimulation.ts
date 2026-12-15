@@ -132,7 +132,7 @@ export class RestaurantSimulation {
           agent.bubbleTimer = 1.8;
           cb.onPopularityDelta(-1);
         }
-        this.advanceAlongPath(agent, dt, furniture, hazards, cb, toRemove, tutorialStep);
+        this.advanceAlongPath(agent, dt, gridSize, furniture, hazards, cb, toRemove, tutorialStep);
       } else if (agent.state === 'sitting') {
         this.updateSeatedCustomer(agent, dt, gridSize, furniture, cb, tutorialStep);
       } else if (agent.state === 'eating') {
@@ -271,6 +271,7 @@ export class RestaurantSimulation {
   private advanceAlongPath(
     agent: SceneAgent,
     dt: number,
+    gridSize: GridSize,
     furniture: readonly PlacedFurniture[],
     hazards: readonly FloorHazard[],
     cb: SimulationCallbacks,
@@ -285,7 +286,7 @@ export class RestaurantSimulation {
       if (agent.kind === 'customer' && agent.seatedChairUid) {
         const chairGx = Math.round(agent.gx);
         const chairGy = Math.round(agent.gy);
-        const adjTable = findAdjacentTable(furniture, chairGx, chairGy);
+        const adjTable = findAdjacentTable(furniture, chairGx, chairGy, gridSize);
         const chairFurn = furniture.find((f) => f.uid === agent.seatedChairUid);
         agent.diningTableUid = adjTable?.uid;
         agent.facing = computeChairFacingTowardTable(chairGx, chairGy, adjTable, chairFurn?.rotation ?? 0);

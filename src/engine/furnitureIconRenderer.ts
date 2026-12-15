@@ -47,7 +47,7 @@ export function getFurnitureIconSprite(item: FurnitureCatalogItem): HTMLCanvasEl
     }
   }
 
-  return getCachedSprite(`furn_icon_v201:${item.id}`, FURN_ICON_SIZE, FURN_ICON_SIZE, (ctx) => {
+  return getCachedSprite(`furn_icon_v213:${item.id}`, FURN_ICON_SIZE, FURN_ICON_SIZE, (ctx) => {
     ctx.clearRect(0, 0, FURN_ICON_SIZE, FURN_ICON_SIZE);
     ctx.save();
     ctx.scale(FURN_ICON_SIZE / 96, FURN_ICON_SIZE / 96);
@@ -97,9 +97,11 @@ export function getFurnitureIconSprite(item: FurnitureCatalogItem): HTMLCanvasEl
       drawWcBooth(ctx, 0, 0, item, 0);
     } else {
       const isTall =
-        item.visualVariant === 'lantern_stand' || item.visualVariant === 'blossom_tree';
-      ctx.translate(48, isTall ? 82 : 74);
-      ctx.scale(isTall ? 0.9 : 1.08, isTall ? 0.9 : 1.08);
+        item.visualVariant === 'lantern_stand' ||
+        item.visualVariant === 'blossom_tree' ||
+        item.visualVariant === 'seasonal_decor';
+      ctx.translate(48, isTall ? 80 : 74);
+      ctx.scale(isTall ? 1.0 : 1.08, isTall ? 1.0 : 1.08);
       drawShadow(ctx, 0, 3, 18, 9);
       drawDecorBody(ctx, 0, 0, item, 0);
     }

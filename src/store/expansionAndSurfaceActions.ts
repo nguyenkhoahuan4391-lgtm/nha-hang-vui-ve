@@ -1,13 +1,13 @@
-import { EXPANSION_TIERS } from '../constants/balance';
+import { EXPANSION_TIERS, SIDEWALK_TOTAL_ROWS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import { getRotatedSpan } from '../engine/isoMath';
 import type { FurnitureCatalogItem, GridSize } from '../types/game';
 import { canAffordPositivePurchase } from './financeAndPayroll';
-import { computeLuxuryScore } from './placementHelpers';
+import { computeLuxuryScore, rescueDoorwayBlockedFurniture } from './placementHelpers';
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
-// ACTIONS ỐP SÀN/TƯỜNG & MỞ RỘNG 10 MỐC MẶT BẰNG (CHẶN XÀI ÂM TIỀN)
+// ACTIONS ỐP SÀN/TƯỜNG & MỞ RỘNG 20 MỐC MẶT BẰNG (8×8 ➔ 46×46, CÁCH 5 LEVEL)
 // ============================================================================
 
 type StateGetter = () => GameStoreState;
@@ -45,28 +45,37 @@ export function createExpansionAndSurfaceActions(
       if (!sandboxFree) {
         const lux = computeLuxuryScore(s);
         if (s.level < tierInfo.requiredLevel) return showToast(`Cần Cấp ${tierInfo.requiredLevel}!`);
+        if (s.zingStars < tierInfo.requiredStars) {
+          return showToast(`Cần đạt mốc ${tierInfo.requiredStars} Zing Sao!`);
+        }
         if (lux < tierInfo.requiredLuxury) return showToast(`Cần Độ sang trọng ${tierInfo.requiredLuxury}!`);
         if (!canAffordPositivePurchase(s.coins, tierInfo.priceCoins)) {
           return showToast(`Chưa đủ ${tierInfo.priceCoins.toLocaleString('vi-VN')} Xu dương!`);
         }
       }
       if (targetSize < s.gridSize) {
+        const maxGy = targetSize + SIDEWALK_TOTAL_ROWS;
         const hasOut = s.furniture.some((f) => {
           const m = CATALOG_MAP.get(f.itemId);
           if (!m) return false;
           const sp = getRotatedSpan(m.width, m.depth, f.rotation);
-          return f.gx + sp.spanX > targetSize || f.gy + sp.spanY > targetSize;
+          return f.gx + sp.spanX > targetSize || f.gy + sp.spanY > maxGy;
         });
         if (hasOut) return showToast('Hãy cất đồ ở rìa ngoài trước khi thu nhỏ mặt bằng!');
       }
 
+      const rescued = rescueDoorwayBlockedFurniture(targetSize, s.furniture, s.inventory);
       setState({
         coins: sandboxFree ? s.coins : s.coins - tierInfo.priceCoins,
         gridSize: targetSize,
+        furniture: rescued.furniture,
+        inventory: rescued.inventory,
         layoutVersion: s.layoutVersion + 1,
         activeModal: 'none',
       });
-      showToast(`Mặt bằng quán hiện tại: ${targetSize}×${targetSize} (${tierInfo.name})!`);
+      const rescueNote =
+        rescued.rescuedCount > 0 ? ` (đã cất ${rescued.rescuedCount} đồ chắn cửa vào Kho)` : '';
+      showToast(`Mặt bằng quán hiện tại: ${targetSize}×${targetSize} (${tierInfo.name})${rescueNote}!`);
     },
   };
 }
