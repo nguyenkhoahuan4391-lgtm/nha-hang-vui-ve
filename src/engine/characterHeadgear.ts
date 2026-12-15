@@ -1,5 +1,5 @@
 import type { SceneAgent, SeasonId } from '../types/game';
-import { ART_PALETTE, strokeHandDrawn } from './artPalette';
+import { ART_PALETTE, drawGlossHighlight, strokeHandDrawn } from './artPalette';
 
 // ============================================================================
 // MŨ & PHỤ KIỆN ĐẦU THEO VAI TRÒ, 7 MÙA LỄ HỘI (CHỦ QUÁN KHÁC HẲN NV) & GACHA
@@ -40,6 +40,11 @@ export function drawAgentHeadgear(
     ctx.closePath();
     ctx.fill();
     strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath();
+    ctx.arc(hx, hy - 15.5, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    drawGlossHighlight(ctx, hx - 3, hy - 20, 2.5, 1.1, -0.3, 0.75);
     return;
   }
 
@@ -81,6 +86,7 @@ export function drawAgentHeadgear(
     ctx.ellipse(hx, hy - 14.5, 12.2, 5.8, -0.08 * dirSign, 0, Math.PI * 2);
     ctx.fill();
     strokeHandDrawn(ctx, 1.7, '#FACC15');
+    drawGlossHighlight(ctx, hx - 3.5, hy - 16.5, 4.2, 1.5, -0.2, 0.45);
 
     ctx.fillStyle = '#FACC15';
     ctx.beginPath();
@@ -90,6 +96,10 @@ export function drawAgentHeadgear(
     ctx.closePath();
     ctx.fill();
     strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineDark);
+    ctx.fillStyle = '#FFFBEB';
+    ctx.beginPath();
+    ctx.arc(hx, hy - 20.3, 1.4, 0, Math.PI * 2);
+    ctx.fill();
     return;
   }
 

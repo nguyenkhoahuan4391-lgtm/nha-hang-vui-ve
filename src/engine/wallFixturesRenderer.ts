@@ -40,8 +40,8 @@ export function drawRecessedWindow3D(
   const g2Bot = p2.wy - botOff + revY * 0.4;
 
   const glassGrad = ctx.createLinearGradient(g1x, g1Top, g2x, g2Bot);
-  glassGrad.addColorStop(0, '#BAE6FD');
-  glassGrad.addColorStop(0.55, '#E0F2FE');
+  glassGrad.addColorStop(0, '#7DD3FC');
+  glassGrad.addColorStop(0.45, '#E0F2FE');
   glassGrad.addColorStop(1, '#FEF9C3');
   ctx.fillStyle = glassGrad;
   ctx.beginPath();
@@ -53,14 +53,20 @@ export function drawRecessedWindow3D(
   ctx.fill();
   strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineMid);
 
-  // Vệt phản chiếu chéo trên kính
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-  ctx.lineWidth = 2.2;
+  // Vệt phản chiếu kính trong sáng nhiều lớp
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.86)';
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(g1x + (g2x - g1x) * 0.22, g1Top + 10);
-  ctx.lineTo(g1x + (g2x - g1x) * 0.38, g1Top + 3);
-  ctx.moveTo(g1x + (g2x - g1x) * 0.62, g2Bot - 5);
-  ctx.lineTo(g1x + (g2x - g1x) * 0.78, g2Bot - 13);
+  ctx.moveTo(g1x + (g2x - g1x) * 0.18, g1Top + 13);
+  ctx.lineTo(g1x + (g2x - g1x) * 0.4, g1Top + 3);
+  ctx.moveTo(g1x + (g2x - g1x) * 0.58, g2Bot - 4);
+  ctx.lineTo(g1x + (g2x - g1x) * 0.82, g2Bot - 15);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(g1x + (g2x - g1x) * 0.28, g1Top + 17);
+  ctx.lineTo(g1x + (g2x - g1x) * 0.46, g1Top + 8);
   ctx.stroke();
 
   // Đố cửa chữ thập gỗ
@@ -141,19 +147,36 @@ export function drawExtrudedSignboard3D(
   ctx.fill();
   strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
 
-  ctx.fillStyle = '#7C3F1D';
+  const boardGrad = ctx.createLinearGradient(0, -14, 0, 12);
+  boardGrad.addColorStop(0, '#924C24');
+  boardGrad.addColorStop(0.55, '#7C3F1D');
+  boardGrad.addColorStop(1, '#5E2E14');
+  ctx.fillStyle = boardGrad;
   ctx.beginPath();
   ctx.roundRect(-halfW, -14, halfW * 2, 26, 7);
   ctx.fill();
   strokeHandDrawn(ctx, 2, ART_PALETTE.outlineDark);
 
   ctx.strokeStyle = '#F59E0B';
-  ctx.lineWidth = 1.3;
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.roundRect(-(halfW - 4), -11, (halfW - 4) * 2, 20, 5);
   ctx.stroke();
 
-  drawGlossHighlight(ctx, -halfW + 14, -9, 9, 1.8, 0, 0.25);
+  // 4 đinh tán đồng 4 góc bảng gỗ tăng độ nổi khối thủ công
+  ctx.fillStyle = '#FDE047';
+  for (const [rx, ry] of [
+    [-(halfW - 7.5), -7.5],
+    [halfW - 7.5, -7.5],
+    [-(halfW - 7.5), 5.5],
+    [halfW - 7.5, 5.5],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(rx, ry, 1.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  drawGlossHighlight(ctx, -halfW + 14, -9, 10, 1.9, 0, 0.32);
 
   ctx.fillStyle = '#FEF3C7';
   ctx.textAlign = 'center';
@@ -210,16 +233,29 @@ export function drawSidewalkLampWithPedestal(
   ctx.fill();
   strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
 
-  ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
+  // Quầng sáng vàng ấm đa lớp quanh bóng đèn đường & ánh phản chiếu dịu trên vỉa hè
+  const poolGrad = ctx.createRadialGradient(wx, wy + 2, 2, wx, wy + 2, 26);
+  poolGrad.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
+  poolGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+  ctx.fillStyle = poolGrad;
   ctx.beginPath();
-  ctx.arc(wx, wy - 48, 13, 0, Math.PI * 2);
+  ctx.ellipse(wx, wy + 2, 26, 12, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#FEF08A';
+  const haloGrad = ctx.createRadialGradient(wx, wy - 48, 3, wx, wy - 48, 22);
+  haloGrad.addColorStop(0, 'rgba(254, 240, 138, 0.48)');
+  haloGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.18)');
+  haloGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+  ctx.fillStyle = haloGrad;
+  ctx.beginPath();
+  ctx.arc(wx, wy - 48, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#FEF9C3';
   ctx.beginPath();
   ctx.arc(wx, wy - 48, 6.8, 0, Math.PI * 2);
   ctx.fill();
   strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
-  drawGlossHighlight(ctx, wx - 2, wy - 50, 2.2, 1.3, -0.35, 0.85);
+  drawGlossHighlight(ctx, wx - 2, wy - 50, 2.3, 1.4, -0.35, 0.9);
   ctx.restore();
 }

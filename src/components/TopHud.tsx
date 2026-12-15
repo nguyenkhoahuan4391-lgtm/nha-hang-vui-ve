@@ -110,7 +110,7 @@ export const TopHud: React.FC<TopHudProps> = ({
     <>
       <header className="pointer-events-none fixed top-0 inset-x-0 z-20 safe-top flex items-center justify-between gap-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
-          <div className="hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-9 flex items-center gap-2 bg-[#FFF8EC]/96 border-2 border-[#5C3A21] rounded-xl md:rounded-2xl px-2.5 shadow-[0_3px_0_#5C3A21] shrink-0">
+          <div className="hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-9 flex items-center gap-2 bg-[#FFF8EC]/96 border-2 border-[#5C3A21] rounded-xl md:rounded-2xl px-2.5 shadow-[0_3px_0_#5C3A21] ring-1 ring-inset ring-white/75 shrink-0">
             <div className="px-1.5 py-0.5 rounded-lg bg-gradient-to-br from-[#FB923C] to-[#DC2626] border border-[#4A2E1B] text-white font-extrabold text-xs shrink-0">
               Lv.{level}
             </div>
@@ -142,7 +142,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                 ? `Sự kiện đang diễn ra: ${getSeasonBannerTitle(realSeason)}`
                 : 'Xem Catalog 7 Mùa Lễ Hội'
             }
-            className={`hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-9 px-2.5 rounded-xl border-2 border-[#5C3A21] shadow-[0_3px_0_#5C3A21] flex items-center gap-1 text-[11px] sm:text-xs font-extrabold cursor-pointer shrink-0 ${
+            className={`hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-9 px-2.5 rounded-xl border-2 border-[#5C3A21] shadow-[0_3px_0_#5C3A21] ring-1 ring-inset ring-white/35 flex items-center gap-1 text-[11px] sm:text-xs font-extrabold cursor-pointer shrink-0 transition-transform hover:-translate-y-[1px] active:translate-y-[1px] ${
               seasonDef
                 ? `bg-gradient-to-r ${seasonDef.bannerBg} text-white`
                 : 'bg-[#FFF8EC]/96 text-[#4A2E1B]'
@@ -295,7 +295,7 @@ const HudIconBtn: React.FC<{
     onClick={onClick}
     title={title}
     aria-label={label}
-    className="w-8 h-8 md:w-9 md:h-9 [@media(max-height:460px)]:w-7.5 [@media(max-height:460px)]:h-7.5 flex items-center justify-center hover:bg-[#FDECC8] rounded-lg text-[#4A2E1B] cursor-pointer"
+    className="w-8 h-8 md:w-9 md:h-9 [@media(max-height:460px)]:w-7.5 [@media(max-height:460px)]:h-7.5 flex items-center justify-center hover:bg-[#FDECC8] active:scale-95 transition-all rounded-lg text-[#4A2E1B] cursor-pointer"
   >
     {children}
   </button>
@@ -307,7 +307,7 @@ const CompactPill: React.FC<{ icon: React.ReactNode; value: string; bg: string }
   bg,
 }) => (
   <div
-    className={`hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-9 ${bg} border-2 border-[#5C3A21] rounded-xl px-2 sm:px-2.5 shadow-[0_3px_0_#5C3A21] flex items-center gap-1 shrink-0`}
+    className={`hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-9 ${bg} border-2 border-[#5C3A21] rounded-xl px-2 sm:px-2.5 shadow-[0_3px_0_#5C3A21] ring-1 ring-inset ring-white/70 flex items-center gap-1 shrink-0`}
   >
     {icon}
     <span className="text-xs sm:text-sm [@media(max-height:460px)]:text-xs font-extrabold text-[#4A2E1B] whitespace-nowrap">

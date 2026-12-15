@@ -19,7 +19,7 @@ import { drawDoorPillar, drawSidewalkLampWithPedestal } from './wallFixturesRend
 type StreetRowKind = 'patio' | 'sidewalk' | 'road_top' | 'road_bottom' | 'curb_lawn';
 
 function getStreetTileSprite(kind: StreetRowKind, isEven: boolean): HTMLCanvasElement {
-  const key = `street_v201:${kind}:${isEven ? '0' : '1'}`;
+  const key = `street_v211:${kind}:${isEven ? '0' : '1'}`;
   const pad = 4;
   return getCachedSprite(key, TILE_W + pad * 2, TILE_H + pad * 2, (ctx) => {
     const cx = HALF_W + pad;
@@ -32,27 +32,38 @@ function getStreetTileSprite(kind: StreetRowKind, isEven: boolean): HTMLCanvasEl
     ctx.closePath();
 
     if (kind === 'road_top' || kind === 'road_bottom') {
-      ctx.fillStyle = isEven ? '#6E6259' : '#665A51';
+      ctx.fillStyle = isEven ? '#6B6058' : '#61564E';
       ctx.fill();
-      strokeHandDrawn(ctx, 0.9, 'rgba(74, 46, 27, 0.18)');
+      strokeHandDrawn(ctx, 0.85, 'rgba(54, 34, 20, 0.16)');
       if (kind === 'road_top' && isEven) {
         ctx.beginPath();
-        ctx.moveTo(cx - 13, topY + HALF_H + 5);
-        ctx.lineTo(cx + 9, topY + TILE_H - 4);
-        strokeHandDrawn(ctx, 2.4, '#FDE68A');
+        ctx.moveTo(cx - 14, topY + HALF_H + 5);
+        ctx.lineTo(cx + 10, topY + TILE_H - 4);
+        strokeHandDrawn(ctx, 2.8, '#FEF08A');
       }
     } else if (kind === 'patio') {
-      ctx.fillStyle = isEven ? '#F9EED8' : '#F0DFBF';
+      // Gạch sân hiên Ô 1-2 sắc ấm rõ đường viền chìm giúp phân biệt tinh tế vùng đặt bàn ngoài trời
+      const g = ctx.createLinearGradient(cx - HALF_W, topY, cx + HALF_W, topY + TILE_H);
+      g.addColorStop(0, isEven ? '#FDF4E3' : '#F6E7CC');
+      g.addColorStop(1, isEven ? '#F5E4C6' : '#EBD4B0');
+      ctx.fillStyle = g;
       ctx.fill();
-      strokeHandDrawn(ctx, 1.25, 'rgba(124, 81, 52, 0.36)');
-      drawGlossHighlight(ctx, cx - 7, topY + HALF_H - 3, 6, 2.2, -0.4, 0.28);
+      strokeHandDrawn(ctx, 1.3, 'rgba(124, 81, 52, 0.4)');
+      ctx.beginPath();
+      ctx.moveTo(cx, topY + 5);
+      ctx.lineTo(cx + HALF_W - 10, topY + HALF_H);
+      ctx.lineTo(cx, topY + TILE_H - 5);
+      ctx.lineTo(cx - HALF_W + 10, topY + HALF_H);
+      ctx.closePath();
+      strokeHandDrawn(ctx, 0.85, 'rgba(180, 128, 72, 0.28)');
+      drawGlossHighlight(ctx, cx - 8, topY + HALF_H - 3.5, 7, 2.2, -0.4, 0.34);
     } else if (kind === 'sidewalk') {
-      ctx.fillStyle = isEven ? '#F5E6CB' : '#EAD5B3';
+      ctx.fillStyle = isEven ? '#EFE1C7' : '#E3D0B1';
       ctx.fill();
-      strokeHandDrawn(ctx, 1.25, 'rgba(124, 81, 52, 0.34)');
-      drawGlossHighlight(ctx, cx - 7, topY + HALF_H - 3, 6, 2.2, -0.4, 0.25);
+      strokeHandDrawn(ctx, 1.2, 'rgba(110, 74, 48, 0.34)');
+      drawGlossHighlight(ctx, cx - 7, topY + HALF_H - 3, 6, 2, -0.4, 0.2);
     } else {
-      ctx.fillStyle = isEven ? '#99CC6E' : '#8EC264';
+      ctx.fillStyle = isEven ? '#99CC6E' : '#8CC260';
       ctx.fill();
       strokeHandDrawn(ctx, 0.9, 'rgba(74, 110, 45, 0.22)');
     }
@@ -192,7 +203,7 @@ function drawLowPerimeterWallsWithDoorCutout(
   const stepOutR = gridToWorld(doorGx + 0.96, gridSize + 0.34);
 
   ctx.save();
-  ctx.fillStyle = '#E11D48';
+  ctx.fillStyle = '#BE123C';
   ctx.beginPath();
   ctx.moveTo(doorIn.wx, doorIn.wy + 6);
   ctx.lineTo(doorIn.wx + HALF_W * 0.78, doorIn.wy + HALF_H * 0.78 + 6);
@@ -200,7 +211,16 @@ function drawLowPerimeterWallsWithDoorCutout(
   ctx.lineTo(doorIn.wx - HALF_W * 0.78, doorIn.wy + HALF_H * 0.78 + 6);
   ctx.closePath();
   ctx.fill();
-  strokeHandDrawn(ctx, 1.8, '#FDE047');
+  strokeHandDrawn(ctx, 2, '#FDE047');
+
+  // Đường thêu vàng viền trong trên thảm chào đón
+  ctx.beginPath();
+  ctx.moveTo(doorIn.wx, doorIn.wy + 10);
+  ctx.lineTo(doorIn.wx + HALF_W * 0.58, doorIn.wy + HALF_H * 0.58 + 10);
+  ctx.lineTo(doorIn.wx, doorIn.wy + TILE_H * 0.58 + 10);
+  ctx.lineTo(doorIn.wx - HALF_W * 0.58, doorIn.wy + HALF_H * 0.58 + 10);
+  ctx.closePath();
+  strokeHandDrawn(ctx, 1, 'rgba(253, 224, 71, 0.75)');
 
   ctx.fillStyle = '#E5B47B';
   ctx.beginPath();

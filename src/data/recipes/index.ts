@@ -1,5 +1,5 @@
 import { getSeasonDef, isSeasonalRecipeCookable } from '../../engine/seasonEngine';
-import type { CuisineId, RecipeDef, RecipeMastery } from '../../types/game';
+import type { CuisineId, PlacedFurniture, RecipeDef, RecipeMastery } from '../../types/game';
 import { GACHA_EXCLUSIVE_RECIPES } from '../gachaExclusives';
 import { SEASONAL_RECIPES } from '../seasonalRecipes';
 import { CHINESE_RECIPES } from './chinese';
@@ -107,4 +107,47 @@ export function checkRecipeUnlocked(
   }
 
   return { unlocked: true, reason: null };
+}
+
+export interface ActiveDishPresence {
+  onStoveIds: ReadonlySet<string>;
+  onCounterIds: ReadonlySet<string>;
+  activeDishIds: ReadonlySet<string>;
+}
+
+// Tập hợp toàn bộ dishId đang nấu trên bếp, đã chín trên bếp hoặc còn >= 1 đĩa trên quầy line
+export function collectActiveStoveAndCounterDishes(
+  furniture: readonly PlacedFurniture[]
+): ActiveDishPresence {
+  const onStoveIds = new Set<string>();
+  const onCounterIds = new Set<string>();
+  const activeDishIds = new Set<string>();
+
+  for (const f of furniture) {
+    const st = f.stoveState;
+    if (st?.recipeId && (st.status === 'cooking' || st.status === 'ready')) {
+      onStoveIds.add(st.recipeId);
+      activeDishIds.add(st.recipeId);
+    }
+    const cs = f.counterState;
+    if (cs?.recipeId && cs.servingsRemaining > 0) {
+      onCounterIds.add(cs.recipeId);
+      activeDishIds.add(cs.recipeId);
+    }
+  }
+
+  return { onStoveIds, onCounterIds, activeDishIds };
+}
+
+// Điều kiện lọc "Chưa có trên bếp & quầy": ĐÃ MỞ KHÓA hợp lệ lúc này VÀ vắng mặt ở mọi bếp + quầy line
+export function isRecipeReadyForNewCook(
+  recipe: RecipeDef,
+  playerLevel: number,
+  masteryMap: Record<string, RecipeMastery>,
+  ownedGachaRecipeIds: readonly string[],
+  activeDishIds: ReadonlySet<string>,
+  nowDate: Date = new Date()
+): boolean {
+  if (activeDishIds.has(recipe.id)) return false;
+  return checkRecipeUnlocked(recipe, playerLevel, masteryMap, ownedGachaRecipeIds, nowDate).unlocked;
 }

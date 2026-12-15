@@ -1,28 +1,69 @@
 import type { RecipeDef } from '../../types/game';
-import { getCachedSprite } from '../artPalette';
+import { drawGlossHighlight, getCachedSprite } from '../artPalette';
 import { drawDishGarnishes } from './garnishes';
 import { drawDishMainSculpture } from './mains';
 import { drawDishVesselBase, drawTallGlassOverlay } from './vessels';
 
 // ============================================================================
-// BỘ CACHE SPRITE 128x128PX CHO 200 MÓN ĂN (60 FPS TRÊN COOKBOOK, BẾP, QUẦY, BÀN)
+// BỘ CACHE SPRITE HIGH-DPI 192x192PX CHO 226 MÓN ĂN (SẮC NÉT DPR 3, 60 FPS)
 // ============================================================================
 
-export const DISH_SPRITE_SIZE = 128;
+export const DISH_SPRITE_SIZE = 192;
+const DISH_LOGICAL_BASE = 128;
 
 export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasElement {
-  const key = `dish128:${recipe.id}:${isSpoiled ? 'spoiled' : 'fresh'}`;
+  const key = `dish192_v211:${recipe.id}:${isSpoiled ? 'spoiled' : 'fresh'}`;
   return getCachedSprite(key, DISH_SPRITE_SIZE, DISH_SPRITE_SIZE, (ctx) => {
+    const scale = DISH_SPRITE_SIZE / DISH_LOGICAL_BASE;
+    ctx.save();
+    ctx.scale(scale, scale);
+
+    // Hào quang dịu riêng cho 5 món Độc quyền Hòm báu & 21 món Signature Lễ hội
+    if (!isSpoiled && (recipe.gachaRarity || recipe.seasonId)) {
+      const auraRgb =
+        recipe.gachaRarity === 'gold'
+          ? '250, 204, 21'
+          : recipe.gachaRarity === 'red'
+            ? '239, 68, 68'
+            : recipe.gachaRarity === 'purple'
+              ? '168, 85, 247'
+              : '245, 158, 11';
+      const glow = ctx.createRadialGradient(64, 68, 12, 64, 68, 54);
+      glow.addColorStop(0, `rgba(${auraRgb}, 0.28)`);
+      glow.addColorStop(1, `rgba(${auraRgb}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(64, 68, 54, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     const { visual } = recipe;
     const { foodCx, foodCy } = drawDishVesselBase(
       ctx,
       visual.vessel,
       isSpoiled,
-      Boolean(visual.isLegendaryGlow || recipe.isLegendary)
+      Boolean(visual.isLegendaryGlow || recipe.isLegendary || recipe.gachaRarity === 'gold')
     );
 
     drawDishMainSculpture(ctx, visual, foodCx, foodCy, isSpoiled);
     drawDishGarnishes(ctx, visual.garnishes, foodCx, foodCy, isSpoiled);
+
+    // Điểm nhấn ánh bóng (specular highlight) làm món ăn bóng bẩy ngon mắt hơn
+    if (!isSpoiled) {
+      drawGlossHighlight(ctx, foodCx - 11, foodCy - 8, 8.5, 3.2, -0.35, 0.36);
+      if (recipe.gachaRarity || recipe.seasonId) {
+        ctx.fillStyle = '#FEF08A';
+        for (const [sx, sy, sr] of [
+          [foodCx - 30, foodCy - 24, 2.8],
+          [foodCx + 32, foodCy - 18, 2.4],
+          [foodCx + 24, foodCy - 32, 1.9],
+        ]) {
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
 
     if (visual.vessel === 'tall_glass') {
       drawTallGlassOverlay(ctx);
@@ -30,8 +71,9 @@ export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasE
 
     // Làn hơi nóng trắng dịu bốc lên cho các món nóng mới ra lò
     if (!isSpoiled && visual.steamLevel > 0) {
-      ctx.strokeStyle = 'rgba(255, 252, 245, 0.62)';
+      ctx.strokeStyle = 'rgba(255, 252, 245, 0.64)';
       ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
       for (let i = 0; i < visual.steamLevel; i++) {
         const sx = foodCx + (i - 1) * 11;
         ctx.beginPath();
@@ -40,6 +82,7 @@ export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasE
         ctx.stroke();
       }
     }
+    ctx.restore();
   });
 }
 

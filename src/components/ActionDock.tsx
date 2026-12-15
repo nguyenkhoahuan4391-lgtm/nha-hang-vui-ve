@@ -87,7 +87,7 @@ export const ActionDock: React.FC = () => {
               ? 'calc(100vw - var(--safe-left) - var(--safe-right) - 52px)'
               : 'calc(100vw - var(--safe-left) - var(--safe-right))',
           }}
-          className="pointer-events-auto bg-[#FFF8EC]/96 border-2 border-[#4A2E1B] rounded-2xl p-1.5 shadow-[0_4px_0_#4A2E1B] flex items-center gap-1.5 overflow-x-auto"
+          className="pointer-events-auto bg-[#FFF8EC]/96 border-2 border-[#4A2E1B] rounded-2xl p-1.5 shadow-[0_4px_0_#4A2E1B,0_8px_18px_rgba(74,46,27,0.22)] ring-1 ring-inset ring-white/75 flex items-center gap-1.5 overflow-x-auto"
         >
           <DockButton
             icon={<BookOpen className="w-4 h-4" />}
@@ -184,10 +184,10 @@ const DockButton: React.FC<DockButtonProps> = ({
     type="button"
     data-tutorial={dataTutorial}
     onClick={onClick}
-    className={`relative min-h-10 md:min-h-11 [@media(max-height:460px)]:min-h-9.5 px-2.5 py-1.5 rounded-xl border-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-transform active:scale-95 cursor-pointer shrink-0 ${
+    className={`relative min-h-10 md:min-h-11 [@media(max-height:460px)]:min-h-9.5 px-2.5 py-1.5 rounded-xl border-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all hover:-translate-y-[1px] active:scale-95 cursor-pointer shrink-0 ${
       active
-        ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
-        : 'bg-[#FDECC8] hover:bg-[#FCD34D]/60 text-[#4A2E1B] border-[#5C3A21]/60'
+        ? 'bg-gradient-to-b from-[#F97316] to-[#EA580C] text-white border-[#4A2E1B] shadow-[0_2px_0_#4A2E1B]'
+        : 'bg-gradient-to-b from-[#FFF3DA] to-[#FDE6B8] hover:from-[#FEF08A]/70 hover:to-[#FCD34D]/65 text-[#4A2E1B] border-[#5C3A21]/60 shadow-[0_2px_0_rgba(92,58,33,0.3)]'
     }`}
   >
     {icon}

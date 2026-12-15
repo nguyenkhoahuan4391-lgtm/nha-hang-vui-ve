@@ -14,7 +14,14 @@ import {
   GACHA_EXCLUSIVE_RECIPES,
   GACHA_EXCLUSIVE_STAFF,
 } from '../src/data/gachaExclusives';
-import { ALL_RECIPES, checkRecipeUnlocked, RECIPE_MAP } from '../src/data/recipes';
+import {
+  ALL_EXTENDED_RECIPES,
+  ALL_RECIPES,
+  checkRecipeUnlocked,
+  collectActiveStoveAndCounterDishes,
+  isRecipeReadyForNewCook,
+  RECIPE_MAP,
+} from '../src/data/recipes';
 import {
   LUNAR_MID_AUTUMN_WINDOWS,
   LUNAR_TET_WINDOWS,
@@ -233,11 +240,43 @@ function runFinalValidation(): void {
   }
   assert(!validateAndParseImportedSave('bad{json').ok, 'Save hỏng phải bị chặn');
 
+  // Kiểm định bộ lọc v2.1.1 "Chưa có trên bếp & quầy" (ẩn món cooking + ready + counter > 0, chỉ hiện món đã mở khóa)
+  const testFilterFurn = [
+    {
+      uid: 'f_s1', itemId: 'stove_vn_clay', gx: 1, gy: 1, rotation: 0 as const,
+      stoveState: { recipeId: 'vn_01', startedAt: now, finishAt: now + 60000, servingsReady: 0, status: 'cooking' as const },
+    },
+    {
+      uid: 'f_s2', itemId: 'stove_vn_clay', gx: 2, gy: 1, rotation: 0 as const,
+      stoveState: { recipeId: 'vn_02', startedAt: now - 60000, finishAt: now - 1000, servingsReady: 16, status: 'ready' as const },
+    },
+    {
+      uid: 'f_c1', itemId: 'counter_vn_bamboo', gx: 3, gy: 1, rotation: 0 as const,
+      counterState: { recipeId: 'drk_01', servingsRemaining: 5, maxServings: 30, starLevel: 1, unitPrice: 12 },
+    },
+    {
+      uid: 'f_c2', itemId: 'counter_vn_bamboo', gx: 4, gy: 1, rotation: 0 as const,
+      counterState: { recipeId: 'vn_03', servingsRemaining: 0, maxServings: 30, starLevel: 1, unitPrice: 14 },
+    },
+  ];
+  const { activeDishIds } = collectActiveStoveAndCounterDishes(testFilterFurn);
+  const readyNewAtLv2 = ALL_EXTENDED_RECIPES.filter((r) =>
+    isRecipeReadyForNewCook(r, 2, {}, [], activeDishIds, new Date(2026, 11, 15))
+  );
+  assert(!readyNewAtLv2.some((r) => r.id === 'vn_01'), 'Lọc mới phải ẩn món đang nấu (cooking)');
+  assert(!readyNewAtLv2.some((r) => r.id === 'vn_02'), 'Lọc mới phải ẩn món đã chín (ready)');
+  assert(!readyNewAtLv2.some((r) => r.id === 'drk_01'), 'Lọc mới phải ẩn món còn đĩa trên quầy line');
+  assert(readyNewAtLv2.some((r) => r.id === 'vn_03'), 'Món trên quầy đã bán hết (0 đĩa) phải hiện lại');
+  assert(
+    readyNewAtLv2.every((r) => checkRecipeUnlocked(r, 2, {}, [], new Date(2026, 11, 15)).unlocked),
+    'Lọc mới tuyệt đối không hiện món chưa mở khóa'
+  );
+
   process.stdout.write(
     [
-      '=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN V2.1: PASS 100% ===',
+      '=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN V2.1.1: PASS 100% ===',
       `- 7 Mùa Lễ Hội: 21 món Signature + 14 đồ trang trí + Âm lịch 2025–2035 + 30/4 2026 = 51 năm`,
-      `- Thực đơn: 200 món cơ bản (-25% giờ nấu: vn_01=135s) + 21 mùa + 5 Hòm = 226 món | 0 thiu/cháy`,
+      `- Thực đơn: 200 món cơ bản (-25% giờ nấu: vn_01=135s) + 21 mùa + 5 Hòm = 226 món | Lọc bếp+quầy+unlock PASS`,
       `- Vỉa hè 4 ô & Bàn: ${allTables.length} mẫu bàn có maxSeats (2/4/6) | A* qua cửa chính ra Ô 1-2`,
       `- Lương 15p & Nợ -500: 10 NV thường (15..65 Xu) + 5 NV Hòm (45..110 Xu) | Tự trừ bù lương thiếu`,
       `- 5 Hòm CS2 & Sculta-3D: 5×100% tỷ lệ | 20 món độc quyền | ${svgCount} file Isometric SVG (29×4)`,

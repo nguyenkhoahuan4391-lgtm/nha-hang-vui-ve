@@ -6,7 +6,13 @@ import {
   formatDurationVi,
   getStarThresholds,
 } from '../../constants/balance';
-import { ALL_EXTENDED_RECIPES, checkRecipeUnlocked, CUISINE_TABS } from '../../data/recipes';
+import {
+  ALL_EXTENDED_RECIPES,
+  checkRecipeUnlocked,
+  collectActiveStoveAndCounterDishes,
+  CUISINE_TABS,
+  isRecipeReadyForNewCook,
+} from '../../data/recipes';
 import { canAffordCookingIngredient } from '../../store/financeAndPayroll';
 import { gameActions, useGameStore } from '../../store/useGameStore';
 import type { CuisineId } from '../../types/game';
@@ -21,7 +27,7 @@ type RecipeStatusFilter = 'all' | 'not_on_stove' | 'unlocked' | 'locked' | 'cook
 
 const STATUS_PILLS: readonly { id: RecipeStatusFilter; label: string }[] = [
   { id: 'all', label: 'Tất cả' },
-  { id: 'not_on_stove', label: 'Chưa có trên bếp' },
+  { id: 'not_on_stove', label: 'Chưa có trên bếp & quầy' },
   { id: 'unlocked', label: 'Đã mở khóa' },
   { id: 'locked', label: 'Chưa mở khóa' },
   { id: 'cooked', label: 'Đã nấu (Có sao)' },
@@ -44,17 +50,11 @@ export const CookbookModal: React.FC = () => {
   const [sortByCookTime, setSortByCookTime] = useState(false);
   const [query, setQuery] = useState('');
 
-  // Tập hợp toàn bộ món hiện có trên bất kỳ bếp nào (gồm cả đang nấu cooking LẪN chín chờ bưng ready)
-  const onStoveRecipeIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const f of furniture) {
-      const st = f.stoveState;
-      if (st?.recipeId && (st.status === 'cooking' || st.status === 'ready')) {
-        set.add(st.recipeId);
-      }
-    }
-    return set;
-  }, [furniture]);
+  // Tập hợp toàn bộ món đang có trên bếp (cooking/ready) và trên quầy line (servingsRemaining > 0)
+  const { onStoveIds, onCounterIds, activeDishIds } = useMemo(
+    () => collectActiveStoveAndCounterDishes(furniture),
+    [furniture]
+  );
 
   const filteredRecipes = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -68,10 +68,12 @@ export const CookbookModal: React.FC = () => {
       }
       if (q && !r.name.toLowerCase().includes(q)) return false;
 
+      if (statusFilter === 'not_on_stove') {
+        return isRecipeReadyForNewCook(r, level, masteryMap, ownedGachaRecipes, activeDishIds);
+      }
       const unlock = checkRecipeUnlocked(r, level, masteryMap, ownedGachaRecipes);
       const cookedCount = masteryMap[r.id]?.cooksCompleted ?? 0;
 
-      if (statusFilter === 'not_on_stove') return !onStoveRecipeIds.has(r.id);
       if (statusFilter === 'unlocked') return unlock.unlocked;
       if (statusFilter === 'locked') return !unlock.unlocked;
       if (statusFilter === 'cooked') return cookedCount > 0;
@@ -92,7 +94,7 @@ export const CookbookModal: React.FC = () => {
       if (preA !== preB) return preA - preB;
       return a.ingredientCost - b.ingredientCost;
     });
-  }, [cuisine, statusFilter, sortByCookTime, query, level, masteryMap, ownedGachaRecipes, onStoveRecipeIds]);
+  }, [cuisine, statusFilter, sortByCookTime, query, level, masteryMap, ownedGachaRecipes, activeDishIds]);
 
   if (activeModal !== 'cookbook') return null;
 
@@ -176,8 +178,10 @@ export const CookbookModal: React.FC = () => {
         </div>
 
         {filteredRecipes.length === 0 ? (
-          <div className="py-12 text-center text-xs font-bold text-[#7C5134]">
-            Không tìm thấy món ăn khớp bộ lọc hiện tại.
+          <div className="py-12 px-4 text-center text-xs sm:text-sm font-bold text-[#7C5134] bg-[#FFF8EC]/80 border-2 border-dashed border-[#5C3A21]/25 rounded-2xl">
+            {statusFilter === 'not_on_stove'
+              ? 'Tất cả món bạn đã mở khóa hiện đều đang có trên bếp hoặc quầy line!'
+              : 'Không tìm thấy món ăn khớp bộ lọc hiện tại.'}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -198,14 +202,15 @@ export const CookbookModal: React.FC = () => {
               const thresholds = getStarThresholds(recipe.cookTimeSec);
               const nextStarTarget = star < 5 ? thresholds[star - 1] : thresholds[4];
               const canAfford = canAffordCookingIngredient(coins, effectiveCost);
-              const isOnStove = onStoveRecipeIds.has(recipe.id);
+              const isOnStove = onStoveIds.has(recipe.id);
+              const isOnCounter = onCounterIds.has(recipe.id);
 
               return (
                 <div
                   key={recipe.id}
                   data-recipe-id={recipe.id}
                   data-recipe-unlocked={unlock.unlocked ? '1' : '0'}
-                  className={`rounded-2xl p-2.5 border-2 flex items-center gap-2.5 ${
+                  className={`rounded-2xl p-2.5 border-2 flex items-center gap-2.5 shadow-sm hover:shadow-md transition-shadow ${
                     recipe.gachaRarity === 'gold'
                       ? 'bg-[#FEFCE8] border-[#EAB308]'
                       : recipe.gachaRarity === 'red'
@@ -251,6 +256,11 @@ export const CookbookModal: React.FC = () => {
                           Đang trên bếp
                         </span>
                       )}
+                      {isOnCounter && (
+                        <span className="px-1.5 py-0.1 rounded bg-[#FEF3C7] text-[10px] font-extrabold text-[#B45309]">
+                          Đang trên quầy
+                        </span>
+                      )}
                       <span className="flex items-center gap-0.5">
                         <Clock className="w-3 h-3 text-[#EA580C]" />
                         {tutorialStep === 1 && totalBatchesCooked === 0 && unlock.unlocked ? (
@@ -279,9 +289,9 @@ export const CookbookModal: React.FC = () => {
                         data-tutorial={recipe.id === 'vn_01' ? 'cook-vn_01' : undefined}
                         disabled={!unlock.unlocked || !canAfford}
                         onClick={() => gameActions.startCookingOnStove(recipe.id, selectedStoveUid)}
-                        className={`min-h-9 px-2.5 py-1 rounded-xl border text-xs font-extrabold flex items-center gap-1 shrink-0 ${
+                        className={`min-h-9 px-2.5 py-1 rounded-xl border text-xs font-extrabold flex items-center gap-1 shrink-0 transition-all ${
                           unlock.unlocked && canAfford
-                            ? 'bg-[#16A34A] hover:bg-[#15803D] text-white border-[#4A2E1B] cursor-pointer'
+                            ? 'bg-gradient-to-b from-[#22C55E] to-[#16A34A] hover:from-[#16A34A] hover:to-[#15803D] text-white border-[#4A2E1B] shadow-[0_2px_0_#14532D] active:translate-y-[1px] cursor-pointer'
                             : 'bg-[#E7E5E4] text-[#78716C] border-[#A8A29E] cursor-not-allowed'
                         }`}
                       >

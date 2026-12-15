@@ -34,25 +34,42 @@ export function renderSceneAgent(
 
   ctx.save();
 
-  // Vầng hào quang dưới chân cho Nhân viên Độc quyền Hòm báu & Khách Quý Tộc Đại Dương
+  // Vầng hào quang & hạt sáng xoay tinh tế dưới chân Nhân viên Độc quyền Hòm báu & Khách Quý Tộc
   if (agent.gachaRarity || agent.isNobleCustomer) {
-    const auraCol =
+    const auraRgb =
       agent.gachaRarity === 'gold'
-        ? 'rgba(250, 204, 21, 0.42)'
+        ? '250, 204, 21'
         : agent.gachaRarity === 'red'
-          ? 'rgba(239, 68, 68, 0.36)'
+          ? '239, 68, 68'
           : agent.gachaRarity === 'purple'
-            ? 'rgba(168, 85, 247, 0.36)'
-            : 'rgba(56, 189, 248, 0.42)';
-    ctx.fillStyle = auraCol;
+            ? '168, 85, 247'
+            : '56, 189, 248';
+    const auraGrad = ctx.createRadialGradient(baseX, world.wy + 4, 2, baseX, world.wy + 4, 21);
+    auraGrad.addColorStop(0, `rgba(${auraRgb}, 0.48)`);
+    auraGrad.addColorStop(1, `rgba(${auraRgb}, 0)`);
+    ctx.fillStyle = auraGrad;
     ctx.beginPath();
-    ctx.ellipse(baseX, world.wy + 4, 18.5, 9.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(baseX, world.wy + 4, 21, 10.5, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    for (let k = 0; k < 2; k++) {
+      const ang = timeSec * 2.4 + k * Math.PI;
+      ctx.fillStyle = `rgba(${auraRgb}, 0.92)`;
+      ctx.beginPath();
+      ctx.arc(baseX + Math.cos(ang) * 16, world.wy - 22 + Math.sin(ang * 1.5) * 9, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
-  ctx.fillStyle = ART_PALETTE.shadowDeep;
+  // Bóng đổ tiếp xúc mềm dưới chân nhân vật
+  const shR = isSitting ? 12.5 : 15.5;
+  const shGrad = ctx.createRadialGradient(baseX, world.wy + 4, 2, baseX, world.wy + 4, shR);
+  shGrad.addColorStop(0, 'rgba(54, 30, 14, 0.36)');
+  shGrad.addColorStop(0.65, 'rgba(54, 30, 14, 0.16)');
+  shGrad.addColorStop(1, 'rgba(54, 30, 14, 0)');
+  ctx.fillStyle = shGrad;
   ctx.beginPath();
-  ctx.ellipse(baseX, world.wy + 4, isSitting ? 11.5 : 14, 6.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(baseX, world.wy + 4, shR, shR * 0.48, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const facingRight = agent.facing === 0 || agent.facing === 3;
@@ -72,16 +89,29 @@ export function renderSceneAgent(
   ctx.fill();
 
   const bodyY = baseY - 14 - bobY;
+  const walkTilt = isWalking ? Math.sin(agent.animPhase * 9) * 0.045 : 0;
+  ctx.save();
+  ctx.translate(baseX, bodyY + 8);
+  ctx.rotate(walkTilt);
+  ctx.translate(-baseX, -(bodyY + 8));
+
   drawRoleOutfit(ctx, baseX, bodyY, agent, showRearBackOnly, dirSign, seasonId);
 
   if ((agent.kind === 'waiter' || Boolean(agent.carryingDishes?.length)) && !showRearBackOnly) {
-    drawWaiterTray(ctx, baseX + dirSign * 13, bodyY - 2, agent.carryingColor);
+    const trayBob = isWalking ? Math.sin(agent.animPhase * 9) * 1.4 : 0;
+    drawWaiterTray(ctx, baseX + dirSign * 13, bodyY - 2 + trayBob, agent.carryingColor);
   } else if (agent.kind === 'janitor') {
-    drawJanitorBroom(ctx, baseX + dirSign * 11.5, bodyY - 4);
+    const sweep = agent.state === 'working' ? Math.sin(timeSec * 12) * 3.5 : 0;
+    drawJanitorBroom(ctx, baseX + dirSign * 11.5 + sweep, bodyY - 4);
   }
 
   const headY = bodyY - 20;
-  ctx.fillStyle = agent.appearance.skinColor;
+  // Chuyển sắc da mặt ấm nhẹ giúp khuôn mặt Chibi có khối tròn tự nhiên
+  const skinGrad = ctx.createRadialGradient(baseX - 3.5, headY - 4.5, 2, baseX, headY, 15);
+  skinGrad.addColorStop(0, shadeHex(agent.appearance.skinColor, 10));
+  skinGrad.addColorStop(0.7, agent.appearance.skinColor);
+  skinGrad.addColorStop(1, shadeHex(agent.appearance.skinColor, -10));
+  ctx.fillStyle = skinGrad;
   ctx.beginPath();
   ctx.arc(baseX, headY, 13.8, 0, Math.PI * 2);
   ctx.fill();
@@ -102,13 +132,14 @@ export function renderSceneAgent(
     const faceOffsetX = isSideSeated ? dirSign * 3.8 : dirSign * 2.2;
     drawChibiFace(ctx, baseX + faceOffsetX, headY + 2, agent.bubble, agent.state === 'eating');
   }
+  ctx.restore();
 
   if (agent.kind === 'owner') {
-    drawOwnerNameplate(ctx, baseX, headY - 27, agent.name);
+    drawOwnerNameplate(ctx, baseX, headY - 29, agent.name);
   }
 
   if (agent.bubble) {
-    const bubbleY = agent.kind === 'owner' ? headY - 45 : headY - 29;
+    const bubbleY = agent.kind === 'owner' ? headY - 49 : headY - 33;
     drawMoodBubble(ctx, baseX, bubbleY, agent.bubble, timeSec);
   }
 
@@ -131,11 +162,19 @@ function drawOwnerNameplate(
   const pillW = textW + 14;
   const pillH = 16;
 
-  ctx.fillStyle = 'rgba(255, 248, 236, 0.94)';
+  ctx.fillStyle = 'rgba(54, 30, 14, 0.22)';
+  ctx.beginPath();
+  ctx.roundRect(cx - pillW * 0.5 + 1, cy - pillH * 0.5 + 2, pillW, pillH, 8);
+  ctx.fill();
+
+  const plateGrad = ctx.createLinearGradient(cx, cy - pillH * 0.5, cx, cy + pillH * 0.5);
+  plateGrad.addColorStop(0, '#FFFDF7');
+  plateGrad.addColorStop(1, '#FDECC8');
+  ctx.fillStyle = plateGrad;
   ctx.beginPath();
   ctx.roundRect(cx - pillW * 0.5, cy - pillH * 0.5, pillW, pillH, 8);
   ctx.fill();
-  strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+  strokeHandDrawn(ctx, 1.7, ART_PALETTE.outlineDark);
 
   ctx.fillStyle = '#4A2E1B';
   ctx.textAlign = 'center';
@@ -259,14 +298,17 @@ function drawChibiFace(
   } else {
     ctx.fillStyle = ART_PALETTE.outlineDark;
     ctx.beginPath();
-    ctx.ellipse(fx - 4.5, fy, 2.3, 2.6, 0, 0, Math.PI * 2);
-    ctx.ellipse(fx + 4.5, fy, 2.3, 2.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx - 4.5, fy, 2.35, 2.65, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx + 4.5, fy, 2.35, 2.65, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // Hai điểm sáng mắt (eye catchlights) giúp khuôn mặt Chibi long lanh, sinh động hơn hẳn
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
-    ctx.arc(fx - 5.1, fy - 0.9, 0.95, 0, Math.PI * 2);
-    ctx.arc(fx + 3.9, fy - 0.9, 0.95, 0, Math.PI * 2);
+    ctx.arc(fx - 5.2, fy - 0.95, 1.0, 0, Math.PI * 2);
+    ctx.arc(fx + 3.8, fy - 0.95, 1.0, 0, Math.PI * 2);
+    ctx.arc(fx - 3.7, fy + 1.0, 0.5, 0, Math.PI * 2);
+    ctx.arc(fx + 5.3, fy + 1.0, 0.5, 0, Math.PI * 2);
     ctx.fill();
   }
 

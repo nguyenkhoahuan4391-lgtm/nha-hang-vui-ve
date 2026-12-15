@@ -125,11 +125,22 @@ export const GachaRouletteStrip: React.FC<GachaRouletteStripProps> = ({
     <div className="space-y-1.5">
       <div
         ref={viewportRef}
-        className="relative h-[106px] rounded-2xl bg-[#2A1B12] border-2 border-[#4A2E1B] overflow-hidden shadow-inner"
+        className="relative h-[108px] rounded-2xl bg-gradient-to-b from-[#1E130D] via-[#2A1B12] to-[#1A100B] border-2 border-[#4A2E1B] overflow-hidden shadow-[inset_0_4px_14px_rgba(0,0,0,0.65),0_3px_0_#4A2E1B]"
       >
-        {/* Kim chỉ chính giữa chuẩn CS:GO / CS2 */}
-        <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-1 bg-[#FACC15] z-20 shadow-[0_0_10px_#FACC15]" />
-        <div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[7px] border-r-[7px] border-t-[9px] border-l-transparent border-r-transparent border-t-[#FACC15] z-20" />
+        {/* Hiệu ứng tối viền 2 bên chuẩn CS2 giúp hút ánh nhìn vào vùng dừng kim giữa */}
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#170E09]/90 to-transparent z-10" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#170E09]/90 to-transparent z-10" />
+
+        {/* Kim chỉ chính giữa chuẩn CS:GO / CS2 kèm ánh sáng dừng kim */}
+        <div
+          className={`pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 z-20 transition-all duration-300 ${
+            !spinning && activeResult
+              ? 'w-1.5 bg-[#FEF08A] shadow-[0_0_18px_4px_#FACC15]'
+              : 'w-1 bg-[#FACC15] shadow-[0_0_12px_#FACC15]'
+          }`}
+        />
+        <div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[8px] border-r-[8px] border-t-[10px] border-l-transparent border-r-transparent border-t-[#FACC15] z-20" />
+        <div className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[8px] border-r-[8px] border-b-[10px] border-l-transparent border-r-transparent border-b-[#FACC15] z-20" />
 
         <div
           className="flex items-center h-full px-1 will-change-transform"

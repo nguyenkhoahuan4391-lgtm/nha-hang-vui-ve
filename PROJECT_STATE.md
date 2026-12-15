@@ -1,9 +1,18 @@
-# PROJECT STATE — Nhà Hàng Vui Vẻ HD v2.1 (`D:\Projects\NhaHangVuiVe`)
+# PROJECT STATE — Nhà Hàng Vui Vẻ HD v2.1.1 (`D:\Projects\NhaHangVuiVe`)
 
 - **GitHub Repo:** https://github.com/nguyenkhoahuan4391-lgtm/nha-hang-vui-ve
 - **Live GitHub Pages:** https://nguyenkhoahuan4391-lgtm.github.io/nha-hang-vui-ve/
 
-## Trạng thái Phiên bản v2.1 (HOÀN THÀNH 100%)
+## Trạng thái Phiên bản v2.1.1 (HOÀN THÀNH 100%)
+
+- **[HOÀN THÀNH] Update v2.1.1 — Nâng Cấp Bộ Lọc Chọn Nấu (`Chưa có trên bếp & quầy`, Chỉ Hiện Món Đã Unlock) & Đợt Polish Toàn Diện Đồ Họa 2.5D / High-DPI:**
+  - **Bộ lọc chọn nấu chính xác (`src/data/recipes/index.ts`, `src/components/modals/CookbookModal.tsx`, `scripts/validateData.ts`):**
+    - Đổi nhãn nút lọc thành **`Chưa có trên bếp & quầy`**; tập `activeDishIds` gộp đủ món đang nấu (`cooking`), đã chín (`ready`) trên mọi bếp và còn >= 1 đĩa (`servingsRemaining > 0`) trên mọi quầy line.
+    - Bắt buộc đồng thời: đã mở khóa hợp lệ ngay lúc này (đủ cấp/sao, đã quay trúng Hòm hoặc đúng mùa thật — không tính Preview-only, **0 món khóa**) và vắng mặt trên mọi bếp + quầy line; bán hết về `0` đĩa món tự hiện lại ngay; có thông báo trạng thái rỗng rõ ràng & nhãn **`Đang trên quầy`** trên thẻ.
+  - **Nâng cấp đồ họa toàn diện giữ mượt 60 FPS (cache sprite + DPR 3):**
+    - **Sàn, Tường 2.5D & Vỉa hè 4 ô (`environmentRenderer.ts`, `wallRenderer.ts`, `wallFixturesRenderer.ts`, `streetRenderer.ts`):** Vân gạch chéo + viền vát sáng tối bake cache, bóng tiếp xúc AO 2 lớp + góc phòng, ánh nắng xiên dịu hắt từ cửa sổ xuống sàn, kính cửa sổ đa lớp glint, bảng hiệu 4 đinh tán đồng, đèn đường quầng sáng kép + ánh phản chiếu mặt gạch, cây công viên 4 lớp tán & bóng mềm, vỉa hè Ô 1–2 gạch viền chìm phân tách tinh tế với Ô 3–4, thảm chào thêu viền vàng đôi.
+    - **Nội thất Isometric, Quầy kính & Gian hàng Quay hòm (`furnitureRenderer.ts`, `furnitureOverlays.ts`, `gachaBoothRenderer.ts`):** Bóng tiếp xúc radial mềm dưới mọi nội thất Sculta-3D, lớp phản chiếu kính trong suốt trên quầy line, lửa bếp có quầng sáng ấm + 4 lớp hơi nước cuộn mềm, bóng đĩa & hơi ấm cho cụm 1–4 món trên bàn, hiệu ứng chữ `+Xu/+EXP` bật nảy mượt, hào quang + hạt sáng/cá Koi/cánh hoa rơi cho đồ Hòm độc quyền, và Gian hàng Quay hòm bên trái với sân đá tròn viền vàng + ánh đèn mái bạt + hạt lấp lánh xoay.
+    - **Chibi, Món ăn & UI (`characterRenderer.ts`, `characterPropsAndBubbles.ts`, `characterHeadgear.ts`, `dishArt/index.ts`, `TopHud.tsx`, `ActionDock.tsx`, `GachaRouletteStrip.tsx`):** Chuyển sắc da mặt tròn khối, 2 điểm sáng mắt long lanh, dáng bước đi nghiêng nhẹ, bóng chân mềm, vương miện/mũ có điểm sáng ngọc, hạt sáng xoay cho 5 nhân viên Hòm, cache món ăn nâng lên **`192×192`** sắc nét DPR 3 kèm hào quang Signature/Hòm, HUD & ActionDock viền sáng tactile, và băng chuyền CS2 có tối viền 2 bên + kim vàng kép phát sáng khi dừng.
 
 - **[HOÀN THÀNH] Update v2.1 — 7 Mùa Lễ Hội Tự Động + Catalog & Preview-Only, Giảm 25% Giờ Nấu, Đầu Bếp Tự Bưng & Khóa Kín Quầy, Lương 15 Phút & Nợ `-500 Xu` Tự Trả Bù, Lọc Món Chưa Có Trên Bếp, Sức Chứa Bàn, Vỉa Hè 4 Ô Ngoài Trời & Khu Quay Hòm CS:GO/CS2 (5 Hòm):**
   - **7 Mùa Lễ Hội Tự Động + Catalog & Preview-Only (`src/data/seasonalEvents.ts`, `src/data/seasonalRecipes.ts`, `src/engine/seasonEngine.ts`, `src/engine/seasonalAtmosphereRenderer.ts`, `src/engine/audioThemes.ts`, `src/components/modals/SeasonCatalogModal.tsx`):**

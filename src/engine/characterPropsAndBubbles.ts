@@ -206,11 +206,16 @@ export function drawMoodBubble(
   const y = by + bounce;
   const isAlert = bubble === 'blocked' || bubble === 'angry';
 
-  ctx.fillStyle = isAlert ? '#FEF2F2' : '#FFFBEB';
+  ctx.fillStyle = 'rgba(54, 30, 14, 0.2)';
+  ctx.beginPath();
+  ctx.roundRect(bx - 12, y - 11, 26, 22, 9);
+  ctx.fill();
+
+  ctx.fillStyle = isAlert ? '#FEF2F2' : '#FFFDF5';
   ctx.beginPath();
   ctx.roundRect(bx - 13, y - 13, 26, 22, 9);
   ctx.fill();
-  strokeHandDrawn(ctx, 2, isAlert ? '#DC2626' : ART_PALETTE.outlineDark);
+  strokeHandDrawn(ctx, 1.9, isAlert ? '#DC2626' : ART_PALETTE.outlineDark);
 
   ctx.fillStyle = isAlert ? '#FEF2F2' : '#FFFBEB';
   ctx.beginPath();
@@ -251,9 +256,11 @@ export function drawMoodBubble(
     ctx.stroke();
   } else if (bubble === 'sleep') {
     ctx.fillStyle = '#2563EB';
-    ctx.font = '700 10px "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Zzz', bx, y + 2);
+    ctx.font = '800 8px "Segoe UI", sans-serif';
+    ctx.fillText('z', bx - 5, y + 3);
+    ctx.font = '800 10px "Segoe UI", sans-serif';
+    ctx.fillText('Z', bx + 2, y + 0.5);
   } else {
     ctx.fillStyle = '#EA580C';
     ctx.beginPath();

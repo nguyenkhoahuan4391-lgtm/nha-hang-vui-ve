@@ -102,6 +102,27 @@ function renderCounterOverlay(
   if (!recipe) return;
 
   drawDishOnWorldSurface(ctx, recipe, wx, wy - 11, 32, false);
+
+  // Lớp phản chiếu kính trong suốt nhẹ lên mặt quầy trưng bày thức ăn
+  ctx.save();
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.22)';
+  ctx.beginPath();
+  ctx.moveTo(wx - 17, wy - 17);
+  ctx.lineTo(wx + 17, wy - 17);
+  ctx.lineTo(wx + 13, wy - 3);
+  ctx.lineTo(wx - 13, wy - 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(wx - 10, wy - 15);
+  ctx.lineTo(wx - 4, wy - 6);
+  ctx.moveTo(wx - 3, wy - 15);
+  ctx.lineTo(wx + 1, wy - 9);
+  ctx.stroke();
+  ctx.restore();
+
   drawStatusBubble(ctx, wx + 16, wy - 32, `×${cs.servingsRemaining}`, '#FEF3C7', '#9A3412', '#D97706');
 }
 
@@ -160,7 +181,19 @@ function renderTableOverlay(
       const rec = RECIPE_MAP.get(shown[i].recipeId);
       if (!rec) continue;
       const [ox, oy] = offsets[i];
+      // Bóng đĩa tiếp xúc mềm + hơi ấm nhẹ bay lên từ đĩa món nóng trên bàn
+      ctx.fillStyle = 'rgba(58, 33, 16, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(wx + ox, wy + oy + size * 0.22, size * 0.38, size * 0.18, 0, 0, Math.PI * 2);
+      ctx.fill();
       drawDishOnWorldSurface(ctx, rec, wx + ox, wy + oy, size, false);
+      if (rec.visual.steamLevel > 0) {
+        const sp = (timeSec * 0.7 + i * 0.37) % 1;
+        ctx.fillStyle = `rgba(255, 252, 245, ${(Math.sin(sp * Math.PI) * 0.4).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(wx + ox + Math.sin(timeSec * 2 + i) * 2.5, wy + oy - 7 - sp * 11, 2.2 + sp * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     return;
   }
@@ -170,11 +203,16 @@ function renderTableOverlay(
     ctx.save();
     const stackCount = Math.min(4, dirty);
     for (let i = 0; i < stackCount; i++) {
-      ctx.fillStyle = '#E2E8F0';
+      ctx.fillStyle = i === stackCount - 1 ? '#F8FAFC' : '#E2E8F0';
       ctx.beginPath();
-      ctx.ellipse(wx, wy - 3 - i * 2.8, 10, 5.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(wx, wy - 3 - i * 2.8, 10.2, 5.2, 0, 0, Math.PI * 2);
       ctx.fill();
-      strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineDark);
+      strokeHandDrawn(ctx, 1.35, ART_PALETTE.outlineDark);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(wx, wy - 3 - i * 2.8, 6.2, 3, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
     const bob = Math.sin(timeSec * 5 + placed.gx) * 2.2;
     drawStatusBubble(
@@ -200,16 +238,23 @@ export function renderFloatingTexts(
   ctx.textAlign = 'center';
 
   for (const item of items) {
-    const age = (nowMs - item.bornAt) / 1400;
+    const age = (nowMs - item.bornAt) / 1450;
     if (age < 0 || age > 1) continue;
+    const eased = 1 - Math.pow(1 - age, 2.4);
+    const popScale = age < 0.16 ? 0.8 + (age / 0.16) * 0.34 : 1.14 - Math.min(0.14, (age - 0.16) * 0.45);
     const pos = tileCenterToWorld(item.gx, item.gy);
-    const y = pos.wy - 34 - age * 26;
-    ctx.globalAlpha = 1 - age * age;
-    ctx.lineWidth = 3.2;
-    ctx.strokeStyle = '#FFF8EC';
-    ctx.strokeText(item.text, pos.wx, y);
+    const y = pos.wy - 36 - eased * 30;
+    ctx.save();
+    ctx.translate(pos.wx, y);
+    ctx.scale(popScale, popScale);
+    ctx.globalAlpha = age > 0.72 ? Math.max(0, 1 - (age - 0.72) / 0.28) : 1;
+    ctx.lineWidth = 3.8;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#FFFDF5';
+    ctx.strokeText(item.text, 0, 0);
     ctx.fillStyle = item.color;
-    ctx.fillText(item.text, pos.wx, y);
+    ctx.fillText(item.text, 0, 0);
+    ctx.restore();
   }
   ctx.restore();
 }

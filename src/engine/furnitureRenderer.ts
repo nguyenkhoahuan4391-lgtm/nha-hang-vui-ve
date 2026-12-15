@@ -10,6 +10,7 @@ import {
 import { drawChairBody, drawDecorBody, drawWcBooth } from './furnitureDecorShapes';
 import { renderFurnitureGameplayOverlay } from './furnitureOverlays';
 import { getScultaFurnitureSprite } from './furnitureScultaRenderer';
+import { drawGachaFurnitureAuraVfx } from './gachaBoothRenderer';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 
 // ============================================================================
@@ -75,6 +76,21 @@ export function renderPlacedFurniture(
   }
 
   const drawOrigin = gridToWorld(placed.gx + offGx, placed.gy + offGy);
+  const footCx = drawOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
+  const footCy = drawOrigin.wy + (spanX + spanY) * (HALF_H * 0.5);
+
+  // Bóng đổ tiếp xúc mềm đồng nhất dưới chân mọi món nội thất Isometric
+  const shRadX = (catalog.category === 'chair' ? 18 : 29) * Math.max(spanX, spanY);
+  const shRadY = shRadX * 0.5;
+  const shGrad = ctx.createRadialGradient(footCx, footCy + 2, 3, footCx, footCy + 2, shRadX);
+  shGrad.addColorStop(0, 'rgba(54, 30, 14, 0.30)');
+  shGrad.addColorStop(0.62, 'rgba(54, 30, 14, 0.14)');
+  shGrad.addColorStop(1, 'rgba(54, 30, 14, 0)');
+  ctx.fillStyle = shGrad;
+  ctx.beginPath();
+  ctx.ellipse(footCx, footCy + 2, shRadX, shRadY, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   const scultaSprite = getScultaFurnitureSprite(catalog, rot);
   if (scultaSprite) {
     ctx.drawImage(
@@ -90,6 +106,10 @@ export function renderPlacedFurniture(
       drawFurnitureSprite(sCtx, catalog, rot);
     });
     ctx.drawImage(sprite, drawOrigin.wx - FURN_ANCHOR_X, drawOrigin.wy - FURN_ANCHOR_Y);
+  }
+
+  if (catalog.gachaRarity) {
+    drawGachaFurnitureAuraVfx(ctx, catalog, footCx, footCy, timeSec);
   }
 
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
@@ -192,13 +212,25 @@ function drawAnimatedCookingFlames(
   timeSec: number
 ): void {
   ctx.save();
+  const glow = ctx.createRadialGradient(wx, wy, 2, wx, wy, 19);
+  glow.addColorStop(0, 'rgba(251, 146, 60, 0.45)');
+  glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.ellipse(wx, wy, 19, 9.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   for (let i = -2; i <= 2; i++) {
-    const flick = Math.sin(timeSec * 14 + i * 1.9) * 2.2;
-    const fx = wx + i * 5.2;
-    const fy = wy + Math.abs(i) * 0.8;
-    ctx.fillStyle = i % 2 === 0 ? '#F97316' : '#FACC15';
+    const flick = Math.sin(timeSec * 15 + i * 1.9) * 2.2;
+    const fx = wx + i * 4.8;
+    const fy = wy + Math.abs(i) * 0.7;
+    ctx.fillStyle = i % 2 === 0 ? '#EA580C' : '#F97316';
     ctx.beginPath();
-    ctx.ellipse(fx, fy - 2, 2.6, 3.8 + flick * 0.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(fx, fy - 2, 2.7, 4.1 + flick * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.ellipse(fx, fy - 1.2, 1.3, 2.1 + flick * 0.25, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -211,14 +243,14 @@ function drawAnimatedStoveSteam(
   timeSec: number
 ): void {
   ctx.save();
-  for (let i = 0; i < 3; i++) {
-    const phase = (timeSec * 0.95 + i * 0.33) % 1;
-    const y = wy - 12 - phase * 24;
-    const x = wx + Math.sin(timeSec * 2.8 + i * 2) * 5.5;
-    const alpha = (1 - phase) * 0.62;
-    ctx.fillStyle = `rgba(255, 252, 244, ${alpha.toFixed(3)})`;
+  for (let i = 0; i < 4; i++) {
+    const phase = (timeSec * 0.85 + i * 0.25) % 1;
+    const y = wy - 10 - phase * 27;
+    const x = wx + Math.sin(timeSec * 2.6 + i * 1.8) * (4.5 + phase * 3.5);
+    const alpha = Math.sin(phase * Math.PI) * 0.56;
+    ctx.fillStyle = `rgba(255, 253, 246, ${alpha.toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(x, y, 4.2 + phase * 5.2, 0, Math.PI * 2);
+    ctx.ellipse(x, y, 4.4 + phase * 4.8, 3.2 + phase * 3.4, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();

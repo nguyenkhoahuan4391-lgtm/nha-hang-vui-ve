@@ -134,19 +134,22 @@ export function drawVolumetricBackWalls(
 
 export function drawWallAmbientOcclusion(
   ctx: CanvasRenderingContext2D,
-  gridSize: GridSize
+  gridSize: GridSize,
+  seasonId: SeasonId | null = null
 ): void {
   const apex = gridToWorld(0, 0);
   const leftEnd = gridToWorld(0, gridSize);
   const rightEnd = gridToWorld(gridSize, 0);
-  const aoInApex = gridToWorld(0.38, 0.38);
-  const aoLeft = gridToWorld(0.38, gridSize);
-  const aoRight = gridToWorld(gridSize, 0.38);
+  const aoInApex = gridToWorld(0.55, 0.55);
+  const aoLeft = gridToWorld(0.55, gridSize);
+  const aoRight = gridToWorld(gridSize, 0.55);
 
   ctx.save();
+  // Dải bóng tiếp xúc mềm dọc chân tường trái & tường phải tạo chiều sâu 2.5D rõ rệt
   const gLeft = ctx.createLinearGradient(apex.wx, apex.wy, aoInApex.wx, aoInApex.wy);
-  gLeft.addColorStop(0, 'rgba(58, 33, 16, 0.28)');
-  gLeft.addColorStop(1, 'rgba(58, 33, 16, 0)');
+  gLeft.addColorStop(0, 'rgba(54, 30, 14, 0.34)');
+  gLeft.addColorStop(0.45, 'rgba(54, 30, 14, 0.14)');
+  gLeft.addColorStop(1, 'rgba(54, 30, 14, 0)');
   ctx.fillStyle = gLeft;
   ctx.beginPath();
   ctx.moveTo(apex.wx, apex.wy);
@@ -157,8 +160,9 @@ export function drawWallAmbientOcclusion(
   ctx.fill();
 
   const gRight = ctx.createLinearGradient(apex.wx, apex.wy, aoInApex.wx, aoInApex.wy);
-  gRight.addColorStop(0, 'rgba(58, 33, 16, 0.25)');
-  gRight.addColorStop(1, 'rgba(58, 33, 16, 0)');
+  gRight.addColorStop(0, 'rgba(54, 30, 14, 0.30)');
+  gRight.addColorStop(0.45, 'rgba(54, 30, 14, 0.12)');
+  gRight.addColorStop(1, 'rgba(54, 30, 14, 0)');
   ctx.fillStyle = gRight;
   ctx.beginPath();
   ctx.moveTo(apex.wx, apex.wy);
@@ -167,7 +171,56 @@ export function drawWallAmbientOcclusion(
   ctx.lineTo(aoInApex.wx, aoInApex.wy);
   ctx.closePath();
   ctx.fill();
+
+  // Điểm tối góc phòng (corner AO) tại (0, 0) giúp 2 bức tường bám chặt xuống nền gạch
+  const cornerGrad = ctx.createRadialGradient(apex.wx, apex.wy + 8, 2, apex.wx, apex.wy + 8, 42);
+  cornerGrad.addColorStop(0, 'rgba(50, 26, 10, 0.24)');
+  cornerGrad.addColorStop(1, 'rgba(50, 26, 10, 0)');
+  ctx.fillStyle = cornerGrad;
+  ctx.beginPath();
+  ctx.ellipse(apex.wx, apex.wy + 8, 42, 22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Ánh nắng xiên dịu hắt từ các ô cửa sổ tường trái xuống sàn quán
+  drawWindowSunlightShafts(ctx, gridSize, seasonId);
   ctx.restore();
+}
+
+function drawWindowSunlightShafts(
+  ctx: CanvasRenderingContext2D,
+  gridSize: GridSize,
+  seasonId: SeasonId | null
+): void {
+  const beamColor =
+    seasonId === 'halloween'
+      ? 'rgba(216, 180, 254, 0.08)'
+      : seasonId === 'christmas'
+        ? 'rgba(224, 242, 254, 0.13)'
+        : seasonId === 'valentine'
+          ? 'rgba(255, 228, 230, 0.12)'
+          : 'rgba(255, 248, 210, 0.15)';
+  const winPositions = gridSize === 8 ? [1.4, 5.15] : [];
+  if (gridSize !== 8) {
+    for (let pos = 1.4; pos <= gridSize - 2.3; pos += 3.6) winPositions.push(pos);
+  }
+  const span = 1.24;
+  for (const gy of winPositions) {
+    const p1 = gridToWorld(0.08, gy + 0.05);
+    const p2 = gridToWorld(0.08, gy + span - 0.05);
+    const d1 = gridToWorld(2.35, gy + 0.45);
+    const d2 = gridToWorld(2.35, gy + span + 0.35);
+    const grad = ctx.createLinearGradient(p1.wx, p1.wy, d2.wx, d2.wy);
+    grad.addColorStop(0, beamColor);
+    grad.addColorStop(1, 'rgba(255, 248, 210, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(p1.wx, p1.wy);
+    ctx.lineTo(p2.wx, p2.wy);
+    ctx.lineTo(d2.wx, d2.wy);
+    ctx.lineTo(d1.wx, d1.wy);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 function drawVolumetricBaseboard(
