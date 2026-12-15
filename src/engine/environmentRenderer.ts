@@ -1,5 +1,5 @@
 import { CATALOG_MAP, getDoorGx } from '../constants/starterData';
-import type { FurnitureCatalogItem, GridSize } from '../types/game';
+import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, getCachedSprite, shadeHex, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
 import { gridToWorld, HALF_H, HALF_W, isWorldPointInViewport, TILE_H, TILE_W } from './isoMath';
@@ -54,7 +54,9 @@ export function renderRestaurantEnvironment(
   cam: CameraState,
   viewW: number,
   viewH: number,
-  restaurantName = 'VUI VẺ QUÁN'
+  restaurantName = 'VUI VẺ QUÁN',
+  seasonId: SeasonId | null = null,
+  timeSec = 0
 ): number {
   let drawnTiles = 0;
   const floorItem = CATALOG_MAP.get(floorId) ?? CATALOG_MAP.get('floor_vn_terracotta')!;
@@ -63,7 +65,7 @@ export function renderRestaurantEnvironment(
 
   drawOutdoorParkScenery(ctx, gridSize, cam, viewW, viewH);
   drawFoundationSlabWithDoorGap(ctx, gridSize, doorGx);
-  drawVolumetricBackWalls(ctx, gridSize, wallItem, restaurantName);
+  drawVolumetricBackWalls(ctx, gridSize, wallItem, restaurantName, seasonId, timeSec);
 
   const padX = HALF_W + 12;
   const padY = HALF_H + 12;
@@ -97,8 +99,8 @@ export function renderRestaurantEnvironment(
   // Bóng đổ tiếp xúc (Ambient Occlusion) phủ mềm dọc theo chân 2 bức tường hậu lên mặt gạch
   drawWallAmbientOcclusion(ctx, gridSize);
 
-  // Vỉa hè, gờ bó vỉa, bờ tường thấp mặt tiền khoét hở cửa ra vào & đèn đường
-  drawFrontStreetAndPerimeter(ctx, gridSize, doorGx, wallItem, cam, viewW, viewH);
+  // Vỉa hè 4 ô, gờ bó vỉa, bờ tường thấp khoét cửa, đèn đường & trang trí lễ hội
+  drawFrontStreetAndPerimeter(ctx, gridSize, doorGx, wallItem, cam, viewW, viewH, buildMode, seasonId);
   return drawnTiles;
 }
 

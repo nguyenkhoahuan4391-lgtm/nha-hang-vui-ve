@@ -1,9 +1,29 @@
-import type { AgentMoodBubble, SceneAgent } from '../types/game';
+import type { AgentMoodBubble, SceneAgent, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, shadeHex, strokeHandDrawn } from './artPalette';
 
 // ============================================================================
-// ĐỒNG PHỤC 4 VAI TRÒ CHIBI, ĐẠO CỤ (KHAY / CHỔI) & BÓNG THOẠI CẢM XÚC V2.0
+// ĐỒNG PHỤC 4 VAI TRÒ + 7 MÙA LỄ HỘI (CHỦ QUÁN KHÁC HẲN NHÂN VIÊN) + GACHA AURA
 // ============================================================================
+
+const SEASON_STAFF_OUTFIT: Readonly<Record<SeasonId, { body: string; trim: string }>> = {
+  christmas: { body: '#15803D', trim: '#EF4444' },
+  new_year: { body: '#1D4ED8', trim: '#FACC15' },
+  tet: { body: '#DC2626', trim: '#FDE047' },
+  valentine: { body: '#EC4899', trim: '#FFF1F2' },
+  reunification: { body: '#DC2626', trim: '#FACC15' },
+  mid_autumn: { body: '#D97706', trim: '#FEF08A' },
+  halloween: { body: '#6D28D9', trim: '#FB923C' },
+};
+
+const SEASON_OWNER_OUTFIT: Readonly<Record<SeasonId, { body: string; sash: string }>> = {
+  christmas: { body: '#991B1B', sash: '#FEF3C7' },
+  new_year: { body: '#0F172A', sash: '#FACC15' },
+  tet: { body: '#F59E0B', sash: '#DC2626' },
+  valentine: { body: '#881337', sash: '#FBCFE8' },
+  reunification: { body: '#FFFBEB', sash: '#DC2626' },
+  mid_autumn: { body: '#1E3A8A', sash: '#FACC15' },
+  halloween: { body: '#1E1B4B', sash: '#F59E0B' },
+};
 
 export function drawRoleOutfit(
   ctx: CanvasRenderingContext2D,
@@ -11,9 +31,19 @@ export function drawRoleOutfit(
   by: number,
   agent: SceneAgent,
   facingBack: boolean,
-  dirSign: number
+  dirSign: number,
+  seasonId: SeasonId | null = null
 ): void {
-  const baseCol = agent.kind === 'chef' ? '#FFFDF8' : agent.appearance.outfitColor;
+  const isStaff = agent.kind === 'chef' || agent.kind === 'waiter' || agent.kind === 'janitor';
+  let baseCol = agent.kind === 'chef' ? '#FFFDF8' : agent.appearance.outfitColor;
+  if (agent.isNobleCustomer) {
+    baseCol = '#0369A1';
+  } else if (agent.kind === 'owner' && seasonId) {
+    baseCol = SEASON_OWNER_OUTFIT[seasonId].body;
+  } else if (isStaff && seasonId && !agent.gachaRarity) {
+    baseCol = SEASON_STAFF_OUTFIT[seasonId].body;
+  }
+
   const bodyGrad = ctx.createLinearGradient(bx - 10, by - 10, bx + 10, by + 12);
   bodyGrad.addColorStop(0, shadeHex(baseCol, 10));
   bodyGrad.addColorStop(1, shadeHex(baseCol, -10));
@@ -26,8 +56,62 @@ export function drawRoleOutfit(
 
   if (facingBack) return;
 
+  if (agent.isNobleCustomer) {
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.roundRect(bx - 5, by - 8, 10, 18, 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.2, ART_PALETTE.outlineDark);
+    return;
+  }
+
+  if (agent.kind === 'owner') {
+    // Chủ quán luôn nổi bật với áo khoác thủ lĩnh + dải băng hoàng kim riêng biệt hoàn toàn với nhân viên
+    const sashCol = seasonId ? SEASON_OWNER_OUTFIT[seasonId].sash : '#FACC15';
+    ctx.fillStyle = '#FFFDF8';
+    ctx.beginPath();
+    ctx.roundRect(bx - 6.5, by - 2, 13, 12, 3);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.2, ART_PALETTE.outlineMid);
+
+    ctx.strokeStyle = sashCol;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(bx - 8, by - 7);
+    ctx.lineTo(bx + 8, by + 7);
+    ctx.stroke();
+
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(bx + dirSign * 4.5, by - 4.5, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.1, ART_PALETTE.outlineDark);
+    return;
+  }
+
+  if (isStaff && seasonId && !agent.gachaRarity) {
+    // Điểm nhấn đồng phục mùa riêng cho Nhân viên (nơ/ngôi sao/tim/khăn mùa)
+    ctx.fillStyle = SEASON_STAFF_OUTFIT[seasonId].trim;
+    ctx.beginPath();
+    ctx.roundRect(bx - 7, by + 1, 14, 9, 3);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.1, ART_PALETTE.outlineDark);
+    if (seasonId === 'reunification') {
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.arc(bx, by - 3.5, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (seasonId === 'valentine') {
+      ctx.fillStyle = '#FFF1F2';
+      ctx.beginPath();
+      ctx.arc(bx, by - 3.5, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return;
+  }
+
   if (agent.kind === 'chef') {
-    ctx.fillStyle = '#DC2626';
+    ctx.fillStyle = agent.gachaRarity === 'gold' ? '#FACC15' : '#DC2626';
     ctx.beginPath();
     ctx.moveTo(bx - 5, by - 8);
     ctx.lineTo(bx + 5, by - 8);
@@ -51,7 +135,7 @@ export function drawRoleOutfit(
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#E11D48';
+    ctx.fillStyle = agent.exclusiveSkillId === 'dual_tray_carry' ? '#FACC15' : '#E11D48';
     ctx.beginPath();
     ctx.ellipse(bx - 2, by - 6.2, 2.2, 1.3, 0.2, 0, Math.PI * 2);
     ctx.ellipse(bx + 2, by - 6.2, 2.2, 1.3, -0.2, 0, Math.PI * 2);
@@ -63,23 +147,11 @@ export function drawRoleOutfit(
     ctx.fill();
     strokeHandDrawn(ctx, 1.2, ART_PALETTE.outlineMid);
   } else if (agent.kind === 'janitor') {
-    ctx.fillStyle = '#FEF3C7';
+    ctx.fillStyle = agent.exclusiveSkillId === 'radius_clean_tip' ? '#F3E8FF' : '#FEF3C7';
     ctx.beginPath();
     ctx.roundRect(bx - 7, by - 3, 14, 13, 3);
     ctx.fill();
     strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineMid);
-  } else if (agent.kind === 'owner') {
-    ctx.fillStyle = '#FFFBEB';
-    ctx.beginPath();
-    ctx.roundRect(bx - 6.5, by - 1, 13, 11, 3);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.2, ART_PALETTE.outlineMid);
-
-    ctx.fillStyle = '#FACC15';
-    ctx.beginPath();
-    ctx.arc(bx + dirSign * 4.5, by - 4.5, 2.4, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1, ART_PALETTE.outlineDark);
   }
 }
 

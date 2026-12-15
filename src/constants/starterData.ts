@@ -1,9 +1,18 @@
-import { SHOP_ITEM_MAP, SHOP_ITEMS } from '../data/shopItems';
+import { GACHA_EXCLUSIVE_FURNITURE } from '../data/gachaExclusives';
+import { SEASONAL_DECOR_ITEMS } from '../data/seasonalEvents';
+import { SHOP_ITEMS } from '../data/shopItems';
 import type { FurnitureCatalogItem, GridSize, PlacedFurniture } from '../types/game';
 
-// Kết nối trực tiếp toàn bộ 126 vật phẩm của 6 Bộ Chủ Đề cho toàn bộ Engine & UI
+// Kết nối toàn bộ 126 vật phẩm Shop + 14 Đồ trang trí 7 mùa + 10 Nội thất Độc quyền Hòm báu
 export const STARTER_CATALOG: readonly FurnitureCatalogItem[] = SHOP_ITEMS;
-export const CATALOG_MAP: ReadonlyMap<string, FurnitureCatalogItem> = SHOP_ITEM_MAP;
+export const ALL_FURNITURE_ITEMS: readonly FurnitureCatalogItem[] = [
+  ...SHOP_ITEMS,
+  ...SEASONAL_DECOR_ITEMS,
+  ...GACHA_EXCLUSIVE_FURNITURE,
+];
+export const CATALOG_MAP: ReadonlyMap<string, FurnitureCatalogItem> = new Map(
+  ALL_FURNITURE_ITEMS.map((item) => [item.id, item])
+);
 
 export function getDoorGx(gridSize: GridSize): number {
   return Math.floor(gridSize / 2);

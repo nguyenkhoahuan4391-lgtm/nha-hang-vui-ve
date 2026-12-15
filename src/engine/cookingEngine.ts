@@ -27,13 +27,15 @@ export function computeEffectiveCookTimeMs(
   staff: readonly StaffMember[]
 ): number {
   const stoveMeta = CATALOG_MAP.get(stoveItemId);
-  const stoveBonus = stoveMeta?.cookSpeedBonus ?? 0;
+  const isDragonStove = stoveMeta?.passiveId === 'dragon_stove_40';
+  const stoveBonus = isDragonStove ? 0.4 : (stoveMeta?.cookSpeedBonus ?? 0);
   const activeChefs = staff.filter(
-    (s) => s.hired && !s.isResting && s.role === 'chef' && s.stamina > 0
+    (s) => s.hired && !s.isReserve && !s.isResting && s.role === 'chef' && s.stamina > 0
   ).length;
   const chefBonus = Math.min(0.24, activeChefs * CHEF_COOK_SPEED_BONUS_EACH);
-  const totalSpeedUp = Math.min(0.55, stoveBonus + chefBonus);
-  return Math.max(15_000, Math.round(recipe.cookTimeSec * 1000 * (1 - totalSpeedUp)));
+  const maxCap = isDragonStove ? 0.68 : 0.55;
+  const totalSpeedUp = Math.min(maxCap, stoveBonus + chefBonus);
+  return Math.max(12_000, Math.round(recipe.cookTimeSec * 1000 * (1 - totalSpeedUp)));
 }
 
 export function computeBatchServings(
@@ -41,7 +43,12 @@ export function computeBatchServings(
   masteryMap: Record<string, RecipeMastery>
 ): number {
   const star = masteryMap[recipe.id]?.starLevel ?? 1;
-  return calculateStarServings(recipe.baseServings, star);
+  const base = calculateStarServings(recipe.baseServings, star);
+  // Phở Bò Tái Lăn Đá Nóng: +40% số đĩa mỗi mẻ
+  if (recipe.exclusivePassive === 'pho_hot_stone') {
+    return Math.round(base * 1.4);
+  }
+  return base;
 }
 
 export function applyExpAndLevelUp(
@@ -117,19 +124,23 @@ export function tickStovesByClock(
   return { furniture: updated, newlyFinished, changed };
 }
 
-// Cập nhật thể lực nhân viên theo khoảng thời gian trôi qua (giây)
+// Cập nhật thể lực nhân viên theo khoảng thời gian trôi qua (giây), có tính hiệu quả lương & Giàn Hoa Giấy Tím (+50% bền sức)
 export function tickStaffStamina(
   staff: readonly StaffMember[],
-  elapsedSec: number
+  elapsedSec: number,
+  hasStaminaShield = false
 ): StaffMember[] {
   const mins = elapsedSec / 60;
   if (mins <= 0) return [...staff];
+  // +50% thời gian làm việc liên tục <=> tiêu hao = 2/3 tốc độ gốc
+  const shieldFactor = hasStaminaShield ? 2 / 3 : 1;
 
   return staff.map((member) => {
-    if (!member.hired) return member;
+    if (!member.hired || member.isReserve) return member;
+    const drainMult = (member.staminaDrainFactor ?? 1) * shieldFactor;
     const delta = member.isResting
       ? STAFF_REST_RECOVERY_PER_MIN * mins
-      : -STAFF_STAMINA_DRAIN_PER_MIN * mins;
+      : -STAFF_STAMINA_DRAIN_PER_MIN * drainMult * mins;
     const nextStamina = Math.min(100, Math.max(0, Number((member.stamina + delta).toFixed(2))));
     return nextStamina === member.stamina ? member : { ...member, stamina: nextStamina };
   });

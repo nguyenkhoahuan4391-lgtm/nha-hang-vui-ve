@@ -1,0 +1,137 @@
+import type { Direction, GridPos, GridSize, OrderedDishItem } from './game';
+import type { ExclusiveStaffSkillId, GachaRarity } from './v21';
+
+// ============================================================================
+// KIỂU DỮ LIỆU NHÂN SỰ, ĐẶC VỤ CANVAS, GIAO DIỆN NỔI & MỞ RỘNG MẶT BẰNG
+// ============================================================================
+
+export type StaffRole = 'chef' | 'waiter' | 'janitor';
+
+export type AgentKind =
+  | 'owner'
+  | 'chef'
+  | 'waiter'
+  | 'janitor'
+  | 'customer'
+  | 'pedestrian';
+
+export type AgentMoodBubble =
+  | 'blocked'
+  | 'heart'
+  | 'angry'
+  | 'sleep'
+  | 'cooking'
+  | 'serving'
+  | 'cleaning'
+  | null;
+
+export interface ChibiAppearance {
+  skinColor: string;
+  hairStyle: 'short' | 'bun' | 'bob' | 'spiky' | 'ponytail';
+  hairColor: string;
+  outfitColor: string;
+  accentColor: string;
+}
+
+export interface OwnerProfile {
+  name: string;
+  appearance: ChibiAppearance;
+}
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  role: StaffRole;
+  stamina: number; // 0..100
+  isResting: boolean;
+  isReserve?: boolean;
+  unlockLevel: number;
+  hireCostCoins: number;
+  salaryPerCycle: number;
+  speedMultiplier?: number;
+  staminaDrainFactor?: number;
+  workEfficiency?: number;
+  gachaRarity?: GachaRarity;
+  exclusiveSkillId?: ExclusiveStaffSkillId;
+  exclusiveSkillName?: string;
+  exclusiveSkillDesc?: string;
+  hired: boolean;
+  appearance: ChibiAppearance;
+  bio: string;
+}
+
+export interface SceneAgent {
+  id: string;
+  staffId?: string;
+  name: string;
+  kind: AgentKind;
+  gx: number;
+  gy: number;
+  targetGx: number;
+  targetGy: number;
+  facing: Direction;
+  path: GridPos[];
+  pathIndex: number;
+  speed: number;
+  state: 'idle' | 'walking' | 'working' | 'sitting' | 'eating' | 'leaving';
+  waitTimer: number;
+  eatDurationSec?: number;
+  bubble: AgentMoodBubble;
+  bubbleTimer: number;
+  seatedChairUid?: string;
+  diningTableUid?: string;
+  orderedDishes?: OrderedDishItem[];
+  carryingDishes?: OrderedDishItem[];
+  carryingBatch2?: {
+    customerId: string;
+    chairUid: string;
+    dishes: OrderedDishItem[];
+  };
+  platingStoveUid?: string;
+  platingCounterUid?: string;
+  isNobleCustomer?: boolean;
+  exclusiveSkillId?: ExclusiveStaffSkillId;
+  gachaRarity?: GachaRarity;
+  targetCustomerAgentId?: string;
+  targetFurnitureUid?: string;
+  appearance: ChibiAppearance;
+  animPhase: number;
+  stamina: number;
+  carryingColor?: string;
+}
+
+export interface FloatingText {
+  id: string;
+  gx: number;
+  gy: number;
+  text: string;
+  color: string;
+  bornAt: number;
+}
+
+export interface OfflineReport {
+  awaySeconds: number;
+  dishesFinished: number;
+  platesSold: number;
+  coinsEarned: number;
+  expEarned: number;
+}
+
+export interface ExpansionTier {
+  tier: number;
+  size: GridSize;
+  name: string;
+  requiredLevel: number;
+  priceCoins: number;
+  requiredLuxury: number;
+}
+
+export interface BuildDraft {
+  mode: 'none' | 'place_catalog' | 'place_inventory' | 'move_placed';
+  itemId: string | null;
+  placedUid: string | null;
+  rotation: Direction;
+  hoverGx: number;
+  hoverGy: number;
+  touchAnchored: boolean;
+}

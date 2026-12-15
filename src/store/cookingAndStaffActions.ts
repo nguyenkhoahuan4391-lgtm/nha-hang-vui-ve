@@ -4,6 +4,7 @@ import {
   FIRST_COOK_EXP_MULTIPLIER,
   FIRST_COOK_ZING_STAR_REWARD,
   FIVE_STAR_ZING_STAR_REWARD,
+  MAX_DEBT_COINS,
   SPICE_INSTANT_REDUCTION_RATIO,
 } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
@@ -14,12 +15,15 @@ import {
   computeBatchServings,
   computeEffectiveCookTimeMs,
 } from '../engine/cookingEngine';
+import { findAvailableCounterForRecipe } from '../engine/simTaskRouter';
 import type { FloatingText } from '../types/game';
+import { canAffordCookingIngredient } from './financeAndPayroll';
+import { resolveChefPlatingSkillEffects } from './platingHelpers';
 import { createStaffAndConsumableActions } from './staffActions';
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
-// ACTIONS CHU TRÌNH BẾP NẤU V2.0.2 (KHÔNG THIU/CHÁY, FIRST-COOK BONUS & QUẦY)
+// ACTIONS BẾP NẤU V2.1: HẠN MỨC NỢ -500, ĐẦU BẾP TỰ BƯNG, BẾP RỒNG & VUA BẾP
 // ============================================================================
 
 type StateGetter = () => GameStoreState;
@@ -59,16 +63,10 @@ export function createCookingAndStaffActions(
       const targetUid =
         stoveUid ??
         s.furniture.find(
-          (f) =>
-            CATALOG_MAP.get(f.itemId)?.category === 'stove' &&
-            (!f.stoveState || f.stoveState.status === 'idle')
+          (f) => CATALOG_MAP.get(f.itemId)?.category === 'stove' && (!f.stoveState || f.stoveState.status === 'idle')
         )?.uid ??
         null;
-      setState({
-        selectedStoveUid: targetUid,
-        inspectedFurnitureUid: null,
-        activeModal: 'cookbook',
-      });
+      setState({ selectedStoveUid: targetUid, inspectedFurnitureUid: null, activeModal: 'cookbook' });
     },
 
     handleStoveTap(stoveUid: string): void {
@@ -78,13 +76,7 @@ export function createCookingAndStaffActions(
       const st = stove.stoveState;
       if (!st || st.status === 'idle') return this.openCookbookForStove(stoveUid);
       if (st.status === 'ready') return this.serveStoveToCounter(stoveUid);
-      setState(
-        {
-          selectedStoveUid: s.selectedStoveUid === stoveUid ? null : stoveUid,
-          inspectedFurnitureUid: null,
-        },
-        true
-      );
+      setState({ selectedStoveUid: s.selectedStoveUid === stoveUid ? null : stoveUid, inspectedFurnitureUid: null }, true);
     },
 
     startCookingOnStove(recipeId: string, explicitStoveUid?: string | null): void {
@@ -92,7 +84,8 @@ export function createCookingAndStaffActions(
       const recipe = RECIPE_MAP.get(recipeId);
       if (!recipe) return;
 
-      const unlock = checkRecipeUnlocked(recipe, s.level, s.recipeMastery);
+      // KHÓA CỨNG Preview-only & Hòm độc quyền: dùng đúng ngày thực (không mở trái mùa khi Xem trước)
+      const unlock = checkRecipeUnlocked(recipe, s.level, s.recipeMastery, s.ownedGachaRecipes);
       if (!unlock.unlocked) {
         showToast(unlock.reason ?? 'Món ăn chưa mở khóa!');
         return;
@@ -117,8 +110,23 @@ export function createCookingAndStaffActions(
         showToast('Bếp này đang bận, hãy chọn bếp trống khác!');
         return;
       }
-      if (s.coins < recipe.ingredientCost) {
-        showToast(`Chưa đủ ${recipe.ingredientCost.toLocaleString('vi-VN')} Xu mua nguyên liệu!`);
+
+      // Lẩu Gà Lá É: tiết kiệm 50% tiền vốn nguyên liệu
+      const baseCost =
+        recipe.exclusivePassive === 'chicken_hotpot_50cost'
+          ? Math.max(1, Math.round(recipe.ingredientCost * 0.5))
+          : recipe.ingredientCost;
+
+      // Bếp Lò Rồng Đỏ: hoàn lại ngay 25% tiền vốn mỗi lần bật bếp
+      const isDragonStove = CATALOG_MAP.get(stove.itemId)?.passiveId === 'dragon_stove_40';
+      const dragonRefund = isDragonStove ? Math.round(baseCost * 0.25) : 0;
+      const netCost = Math.max(1, baseCost - dragonRefund);
+
+      // Cho phép âm tối đa -500 Xu riêng cho tiền vốn nguyên liệu nấu món
+      if (!canAffordCookingIngredient(s.coins, netCost)) {
+        showToast(
+          `Vượt hạn mức nợ tối đa ${MAX_DEBT_COINS} Xu! Hãy chờ thu thêm Xu trước khi đặt nấu.`
+        );
         return;
       }
 
@@ -130,7 +138,7 @@ export function createCookingAndStaffActions(
       const servings = computeBatchServings(recipe, s.recipeMastery);
 
       setState({
-        coins: s.coins - recipe.ingredientCost,
+        coins: s.coins - netCost,
         activeModal: 'none',
         selectedStoveUid: null,
         furniture: s.furniture.map((f) =>
@@ -149,15 +157,22 @@ export function createCookingAndStaffActions(
         ),
       });
       soundEngine.playSfx('cook_start');
-      pushFloatingText(stove.gx, stove.gy, `-${recipe.ingredientCost} Xu`, '#EA580C');
+      pushFloatingText(
+        stove.gx,
+        stove.gy,
+        dragonRefund > 0 ? `-${netCost} Xu (Hoàn 25%)` : `-${netCost} Xu`,
+        '#EA580C'
+      );
       showToast(
         isTutorialFirstBatch
           ? `⚡ Tăng tốc hướng dẫn! ${recipe.name} sẽ chín sau 5 giây!`
-          : `Đang nấu ${recipe.name} (${servings} đĩa)!`
+          : dragonRefund > 0
+            ? `🐉 Long Hỏa Cấp Tốc! Đang nấu ${recipe.name} (-40% giờ, hoàn ${dragonRefund} Xu)!`
+            : `Đang nấu ${recipe.name} (${servings} đĩa)!`
       );
     },
 
-    serveStoveToCounter(stoveUid: string): void {
+    serveStoveToCounter(stoveUid: string, byStaffId?: string): void {
       const s = getState();
       const stove = s.furniture.find((f) => f.uid === stoveUid);
       const st = stove?.stoveState;
@@ -165,46 +180,57 @@ export function createCookingAndStaffActions(
       const recipe = RECIPE_MAP.get(st.recipeId);
       if (!recipe) return;
 
-      const counters = s.furniture.filter((f) => CATALOG_MAP.get(f.itemId)?.category === 'counter');
-      let targetCounter = counters.find((c) => {
-        const cap = CATALOG_MAP.get(c.itemId)?.counterCapacity ?? 30;
-        return c.counterState?.recipeId === recipe.id && (c.counterState.servingsRemaining ?? 0) < cap;
-      });
+      const targetCounter = findAvailableCounterForRecipe(s.furniture, recipe.id);
       if (!targetCounter) {
-        targetCounter = counters.find(
-          (c) => !c.counterState?.recipeId || c.counterState.servingsRemaining <= 0
-        );
-      }
-      if (!targetCounter) {
-        showToast('Quầy thức ăn đã đầy! Hãy mua thêm Quầy hoặc chờ thực khách ăn bớt.');
+        if (!byStaffId) {
+          showToast('Quầy thức ăn đã kín chỗ — Hãy chờ khách ăn bớt hoặc thêm quầy!');
+        }
         return;
       }
+
+      const { platedServings, doubledByChef, goldenStamped, fireBoostedStoveUid } =
+        resolveChefPlatingSkillEffects(st.servingsReady, stove, s.furniture, s.staff, byStaffId);
 
       const prevMastery = s.recipeMastery[recipe.id];
       const prevCooks = prevMastery?.cooksCompleted ?? 0;
       const isFirstCook = prevCooks === 0;
-      const nextMastery = evaluateMasteryProgress(recipe.cookTimeSec, prevCooks + 1);
+      // Phở Bò Tái Lăn Đá Nóng: lên Sao nhanh x1,5
+      const masteryDelta = recipe.exclusivePassive === 'pho_hot_stone' ? 1.5 : 1;
+      const nextMastery = evaluateMasteryProgress(recipe.cookTimeSec, prevCooks + masteryDelta);
       const hitFiveStarFirstTime = (prevMastery?.starLevel ?? 1) < 5 && nextMastery.starLevel === 5;
 
-      const unitPrice = calculateStarUnitPrice(recipe.basePricePerPlate, nextMastery.starLevel);
+      const counterMeta = CATALOG_MAP.get(targetCounter.itemId);
+      const baseUnitPrice = calculateStarUnitPrice(recipe.basePricePerPlate, nextMastery.starLevel);
+      // Quầy Hải Sản Kính San Hô: +20% giá bán/đĩa cho mọi món đặt trong quầy này
+      const unitPrice =
+        counterMeta?.passiveId === 'coral_counter_20'
+          ? Math.round(baseUnitPrice * 1.2)
+          : baseUnitPrice;
+
       const gainedExp = isFirstCook ? recipe.expReward * FIRST_COOK_EXP_MULTIPLIER : recipe.expReward;
       const gainedStars =
         (isFirstCook ? FIRST_COOK_ZING_STAR_REWARD : 0) +
         (hitFiveStarFirstTime ? FIVE_STAR_ZING_STAR_REWARD : 0);
 
       const lvRes = applyExpAndLevelUp(s.level, s.exp, gainedExp);
-      const maxCap = CATALOG_MAP.get(targetCounter.itemId)?.counterCapacity ?? 30;
+      const maxCap = counterMeta?.counterCapacity ?? 30;
       const currentCount =
         targetCounter.counterState?.recipeId === recipe.id
           ? targetCounter.counterState.servingsRemaining
           : 0;
-      const nextServings = Math.min(maxCap, currentCount + st.servingsReady);
+      const nextServings = Math.min(maxCap, currentCount + platedServings);
+      const keepGolden =
+        goldenStamped ||
+        (targetCounter.counterState?.recipeId === recipe.id &&
+          Boolean(targetCounter.counterState.goldenStamped));
+      const nowMs = Date.now();
 
       soundEngine.playSfx(
         isFirstCook || hitFiveStarFirstTime || lvRes.leveledUp ? 'fanfare' : 'dish_ready'
       );
       const nextTutorialStep =
         s.tutorialStep === 1 || s.tutorialStep === 2 ? 3 : s.tutorialStep;
+
       setState({
         level: lvRes.level,
         exp: lvRes.exp,
@@ -223,7 +249,7 @@ export function createCookingAndStaffActions(
               stoveState: { recipeId: null, startedAt: null, finishAt: null, servingsReady: 0, status: 'idle' },
             };
           }
-          if (f.uid === targetCounter!.uid) {
+          if (f.uid === targetCounter.uid) {
             return {
               ...f,
               counterState: {
@@ -232,6 +258,17 @@ export function createCookingAndStaffActions(
                 maxServings: maxCap,
                 starLevel: nextMastery.starLevel,
                 unitPrice,
+                goldenStamped: keepGolden,
+              },
+            };
+          }
+          if (f.uid === fireBoostedStoveUid && f.stoveState?.finishAt) {
+            const rem = Math.max(0, f.stoveState.finishAt - nowMs);
+            return {
+              ...f,
+              stoveState: {
+                ...f.stoveState,
+                finishAt: Math.max(nowMs + 500, f.stoveState.finishAt - Math.round(rem * 0.2)),
               },
             };
           }
@@ -239,15 +276,20 @@ export function createCookingAndStaffActions(
         }),
       });
 
-      pushFloatingText(targetCounter.gx, targetCounter.gy, `+${gainedExp} EXP`, '#16A34A');
+      const badge = goldenStamped
+        ? '✦ Ấn Dát Vàng!'
+        : doubledByChef
+          ? `x2 (${platedServings} đĩa)!`
+          : `+${gainedExp} EXP`;
+      pushFloatingText(targetCounter.gx, targetCounter.gy, badge, goldenStamped ? '#D97706' : '#16A34A');
       if (isFirstCook) {
         showToast(`Món mới mở sổ: ${recipe.name}! Nhận x2 EXP (+${gainedExp}) & +1 Zing Sao!`);
       } else if (hitFiveStarFirstTime) {
         showToast(`Tuyệt đỉnh! ${recipe.name} chạm mốc 5★ (+${FIVE_STAR_ZING_STAR_REWARD} Zing Sao)!`);
       } else if (lvRes.leveledUp) {
         showToast(`Chúc mừng lên Cấp ${lvRes.level}! Nhiều món ngon mới đã mở khóa!`);
-      } else {
-        showToast(`Đã bưng ${st.servingsReady} đĩa ${recipe.name} ra Quầy!`);
+      } else if (!byStaffId) {
+        showToast(`Đã bưng ${platedServings} đĩa ${recipe.name} ra Quầy!`);
       }
     },
 
@@ -263,16 +305,7 @@ export function createCookingAndStaffActions(
         inspectedFurnitureUid: null,
         furniture: s.furniture.map((f) =>
           f.uid === counterUid
-            ? {
-                ...f,
-                counterState: {
-                  recipeId: null,
-                  servingsRemaining: 0,
-                  maxServings: maxCap,
-                  starLevel: 1,
-                  unitPrice: 0,
-                },
-              }
+            ? { ...f, counterState: { recipeId: null, servingsRemaining: 0, maxServings: maxCap, starLevel: 1, unitPrice: 0, goldenStamped: false } }
             : f
         ),
       });
@@ -282,18 +315,11 @@ export function createCookingAndStaffActions(
     useStoveSpice(stoveUid: string): void {
       const s = getState();
       const count = s.consumables.spice_speed ?? 0;
-      if (count <= 0) {
-        showToast('Đã hết Gia vị tăng tốc! Bạn có thể mua thêm trong Cửa hàng.');
-        return;
-      }
+      if (count <= 0) return showToast('Đã hết Gia vị tăng tốc! Bạn có thể mua thêm trong Cửa hàng.');
       const stove = s.furniture.find((f) => f.uid === stoveUid);
       const st = stove?.stoveState;
       if (!stove || !st || st.status !== 'cooking' || !st.startedAt || !st.finishAt) return;
-
-      const cutMs = Math.max(
-        15 * 60 * 1000,
-        Math.round((st.finishAt - st.startedAt) * SPICE_INSTANT_REDUCTION_RATIO)
-      );
+      const cutMs = Math.max(15 * 60 * 1000, Math.round((st.finishAt - st.startedAt) * SPICE_INSTANT_REDUCTION_RATIO));
       setState({
         consumables: { ...s.consumables, spice_speed: count - 1 },
         furniture: s.furniture.map((f) =>

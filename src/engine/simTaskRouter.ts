@@ -1,4 +1,3 @@
-import { computeCustomerEatDurationSec } from '../constants/balance';
 import { CATALOG_MAP, getDoorGx } from '../constants/starterData';
 import { RECIPE_MAP } from '../data/recipes';
 import type {
@@ -11,20 +10,31 @@ import type {
 import { pickRandomWalkableTile } from './agentFactory';
 import {
   computeChairFacingTowardTable,
+  countActiveDinersAtTable,
   findAdjacentTable,
+  getTableMaxSeats,
   rollCustomerWantedDishCount,
 } from './diningHelpers';
-import {
-  findPathAStar,
-  findPathToFurnitureInteraction,
-  type NavigationGrid,
-} from './pathfinding';
+import { findPathAStar, type NavigationGrid } from './pathfinding';
 import type { SimulationCallbacks } from './sceneSimulation';
+import {
+  applyEatDurationWithTablePassive,
+  findAvailableCounterForRecipe,
+  handleStaffArrivalAtTarget,
+  routeStaffToFurnitureList,
+} from './simStaffActions';
 
-export { computeChairFacingTowardTable, findAdjacentTable, rollCustomerWantedDishCount };
+export {
+  applyEatDurationWithTablePassive,
+  computeChairFacingTowardTable,
+  findAdjacentTable,
+  findAvailableCounterForRecipe,
+  handleStaffArrivalAtTarget,
+  rollCustomerWantedDishCount,
+};
 
 // ============================================================================
-// ĐIỀU PHỐI AI TASK V2.0.2: BƯNG KHAY RANDOM 1-4 MÓN & HƯỚNG MẶT KHÁCH THEO BÀN
+// ĐIỀU PHỐI AI TASK V2.1: GIỚI HẠN GHẾ BÀN, ĐẦU BẾP TỰ BƯNG & MÂM ĐÔI ANH TƯ
 // ============================================================================
 
 export function sendCustomerToExit(
@@ -40,7 +50,14 @@ export function sendCustomerToExit(
     agent.state = 'leaving';
     return;
   }
-  const res = findPathAStar(navGrid, Math.round(agent.gx), Math.round(agent.gy), doorGx, gridSize - 1, true);
+  const res = findPathAStar(
+    navGrid,
+    Math.round(agent.gx),
+    Math.round(agent.gy),
+    doorGx,
+    gridSize - 1,
+    true
+  );
   if (res.blocked) {
     agent.bubble = 'blocked';
     agent.bubbleTimer = 2.5;
@@ -55,68 +72,6 @@ export function sendCustomerToExit(
   agent.state = 'leaving';
 }
 
-export function handleStaffArrivalAtTarget(
-  agent: SceneAgent,
-  allAgents: readonly SceneAgent[],
-  furniture: readonly PlacedFurniture[],
-  hazards: readonly FloorHazard[],
-  cb: SimulationCallbacks,
-  tutorialStep: TutorialStep
-): void {
-  if (agent.kind === 'janitor') {
-    const nearHazard = hazards.find(
-      (h) => Math.abs(h.gx - Math.round(agent.gx)) + Math.abs(h.gy - Math.round(agent.gy)) <= 1
-    );
-    if (nearHazard) {
-      cb.onCleanFloorHazard(nearHazard.id);
-      agent.bubble = 'cleaning';
-      agent.bubbleTimer = 1.0;
-      agent.state = 'working';
-      agent.waitTimer = 0.7;
-      return;
-    }
-  }
-  const targetFurn = agent.targetFurnitureUid
-    ? furniture.find((f) => f.uid === agent.targetFurnitureUid)
-    : undefined;
-
-  if (
-    tutorialStep !== 3 &&
-    targetFurn &&
-    (targetFurn.dirtyPlates ?? 0) > 0 &&
-    (agent.kind === 'janitor' || agent.kind === 'waiter')
-  ) {
-    cb.onCleanTablePlates(targetFurn.uid, targetFurn.gx, targetFurn.gy);
-    agent.bubble = 'cleaning';
-    agent.bubbleTimer = 1.0;
-    agent.state = 'working';
-    agent.waitTimer = agent.kind === 'janitor' ? 0.65 : 1.1;
-    return;
-  }
-
-  if (agent.targetCustomerAgentId && agent.carryingDishes && agent.carryingDishes.length > 0) {
-    const cust = allAgents.find((c) => c.id === agent.targetCustomerAgentId);
-    if (cust && cust.state === 'sitting') {
-      const dishes = agent.carryingDishes;
-      const eatDur = computeCustomerEatDurationSec(dishes.length, tutorialStep === 3);
-      cust.orderedDishes = dishes;
-      cust.state = 'eating';
-      cust.waitTimer = eatDur;
-      cust.eatDurationSec = eatDur;
-      cust.bubble = 'heart';
-      cust.bubbleTimer = 1.6;
-      if (cust.diningTableUid) cb.onSetTableActiveDishes(cust.diningTableUid, dishes);
-    }
-    agent.carryingDishes = undefined;
-    agent.carryingColor = undefined;
-    agent.targetCustomerAgentId = undefined;
-    agent.bubble = null;
-  }
-
-  agent.state = 'working';
-  agent.waitTimer = 0.8;
-}
-
 function tryAssignServeCustomerTask(
   navGrid: NavigationGrid,
   agent: SceneAgent,
@@ -126,37 +81,59 @@ function tryAssignServeCustomerTask(
   tutorialStep: TutorialStep
 ): boolean {
   if (agent.carryingDishes && agent.carryingDishes.length > 0) return false;
-  const alreadyTargetedIds = new Set(
-    allAgents.map((a) => a.targetCustomerAgentId).filter((id): id is string => Boolean(id))
-  );
-  const waitingCust = allAgents.find(
+  const alreadyTargeted = new Set<string>();
+  for (const a of allAgents) {
+    if (a.targetCustomerAgentId) alreadyTargeted.add(a.targetCustomerAgentId);
+    if (a.carryingBatch2?.customerId) alreadyTargeted.add(a.carryingBatch2.customerId);
+  }
+  const waitingList = allAgents.filter(
     (a) =>
       a.kind === 'customer' &&
       a.state === 'sitting' &&
       (!a.orderedDishes || a.orderedDishes.length === 0) &&
-      !alreadyTargetedIds.has(a.id)
+      !alreadyTargeted.has(a.id)
   );
   const hasAnyStock = furniture.some(
     (f) =>
       CATALOG_MAP.get(f.itemId)?.category === 'counter' &&
       (f.counterState?.servingsRemaining ?? 0) > 0
   );
-  if (!waitingCust || !hasAnyStock) return false;
+  if (waitingList.length === 0 || !hasAnyStock) return false;
 
-  const chairFurn = furniture.find((f) => f.uid === waitingCust.seatedChairUid);
-  if (!chairFurn) return false;
+  const hasComboArch = furniture.some((f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'combo_boost_25');
+  const firstCust = waitingList[0];
+  const chair1 = furniture.find((f) => f.uid === firstCust.seatedChairUid);
+  if (!chair1) return false;
 
-  const wantedCount = rollCustomerWantedDishCount(tutorialStep);
-  const dishes = cb.onConsumeCustomerOrder(wantedCount);
-  if (dishes.length === 0) return false;
+  const wanted1 = rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(firstCust.isNobleCustomer));
+  const dishes1 = cb.onConsumeCustomerOrder(wanted1, Boolean(firstCust.isNobleCustomer));
+  if (dishes1.length === 0) return false;
 
-  agent.carryingDishes = dishes;
-  agent.carryingColor = RECIPE_MAP.get(dishes[0].recipeId)?.visual.baseColor ?? '#EA580C';
-  agent.targetCustomerAgentId = waitingCust.id;
+  agent.carryingDishes = dishes1;
+  agent.carryingColor = RECIPE_MAP.get(dishes1[0].recipeId)?.visual.baseColor ?? '#EA580C';
+  agent.targetCustomerAgentId = firstCust.id;
   agent.bubble = 'serving';
   agent.bubbleTimer = 3.5;
-  waitingCust.waitTimer = 10.0;
-  routeStaffToFurnitureList(navGrid, agent, [chairFurn]);
+  firstCust.waitTimer = 11.0;
+
+  if (agent.exclusiveSkillId === 'dual_tray_carry') {
+    for (const wc of waitingList) {
+      wc.waitTimer = Math.max(wc.waitTimer, 12.0);
+      wc.bubble = 'heart';
+      wc.bubbleTimer = 1.4;
+    }
+    const secondCust = waitingList[1];
+    const chair2 = secondCust ? furniture.find((f) => f.uid === secondCust.seatedChairUid) : undefined;
+    if (secondCust && chair2) {
+      const wanted2 = rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(secondCust.isNobleCustomer));
+      const dishes2 = cb.onConsumeCustomerOrder(wanted2, Boolean(secondCust.isNobleCustomer));
+      if (dishes2.length > 0) {
+        agent.carryingBatch2 = { customerId: secondCust.id, chairUid: chair2.uid, dishes: dishes2 };
+      }
+    }
+  }
+
+  routeStaffToFurnitureList(navGrid, agent, [chair1]);
   return true;
 }
 
@@ -177,9 +154,16 @@ export function assignAgentNextTask(
     const takenChairs = new Set(
       allAgents.map((a) => a.seatedChairUid).filter((id): id is string => Boolean(id))
     );
-    const freeChairs = furniture.filter(
-      (f) => CATALOG_MAP.get(f.itemId)?.category === 'chair' && !takenChairs.has(f.uid)
-    );
+    const freeChairs = furniture.filter((f) => {
+      if (CATALOG_MAP.get(f.itemId)?.category !== 'chair' || takenChairs.has(f.uid)) return false;
+      const adjTable = findAdjacentTable(furniture, f.gx, f.gy);
+      if (adjTable) {
+        const maxSeats = getTableMaxSeats(CATALOG_MAP.get(adjTable.itemId));
+        if (countActiveDinersAtTable(allAgents, furniture, adjTable.uid) >= maxSeats) return false;
+      }
+      return true;
+    });
+
     if (freeChairs.length === 0) {
       agent.bubble = 'angry';
       cb.onPopularityDelta(-1);
@@ -223,10 +207,7 @@ export function assignAgentNextTask(
     }
     if (tutorialStep !== 3) {
       const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
-      if (dirtyTables.length > 0) {
-        routeStaffToFurnitureList(navGrid, agent, dirtyTables);
-        return;
-      }
+      if (dirtyTables.length > 0) return routeStaffToFurnitureList(navGrid, agent, dirtyTables);
     }
   }
 
@@ -234,26 +215,40 @@ export function assignAgentNextTask(
     if (tryAssignServeCustomerTask(navGrid, agent, allAgents, furniture, cb, tutorialStep)) return;
     if (tutorialStep !== 3) {
       const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
-      if (dirtyTables.length > 0) {
-        routeStaffToFurnitureList(navGrid, agent, dirtyTables);
-        return;
-      }
+      if (dirtyTables.length > 0) return routeStaffToFurnitureList(navGrid, agent, dirtyTables);
     }
     const countersAndTables = furniture.filter((f) => {
       const cat = CATALOG_MAP.get(f.itemId)?.category;
       return cat === 'counter' || cat === 'table';
     });
-    routeStaffToFurnitureList(navGrid, agent, countersAndTables);
-    return;
+    return routeStaffToFurnitureList(navGrid, agent, countersAndTables);
   }
 
   if (agent.kind === 'chef') {
+    const claimedStoves = new Set(
+      allAgents.map((a) => a.platingStoveUid).filter((id): id is string => Boolean(id))
+    );
+    const readyStove = furniture.find(
+      (f) =>
+        CATALOG_MAP.get(f.itemId)?.category === 'stove' &&
+        f.stoveState?.status === 'ready' &&
+        Boolean(f.stoveState.recipeId) &&
+        !claimedStoves.has(f.uid) &&
+        findAvailableCounterForRecipe(furniture, f.stoveState.recipeId!) !== null
+    );
+    if (readyStove && readyStove.stoveState?.recipeId) {
+      const counter = findAvailableCounterForRecipe(furniture, readyStove.stoveState.recipeId);
+      if (counter) {
+        agent.platingStoveUid = readyStove.uid;
+        agent.platingCounterUid = counter.uid;
+        return routeStaffToFurnitureList(navGrid, agent, [readyStove]);
+      }
+    }
     const targets = furniture.filter((f) => {
       const cat = CATALOG_MAP.get(f.itemId)?.category;
       return cat === 'stove' || cat === 'counter';
     });
-    routeStaffToFurnitureList(navGrid, agent, targets);
-    return;
+    return routeStaffToFurnitureList(navGrid, agent, targets);
   }
 
   if (agent.kind === 'owner') {
@@ -279,47 +274,4 @@ export function assignAgentNextTask(
     agent.state = 'walking';
     agent.bubble = null;
   }
-}
-
-function routeStaffToFurnitureList(
-  navGrid: NavigationGrid,
-  agent: SceneAgent,
-  targets: readonly PlacedFurniture[]
-): void {
-  if (targets.length === 0) {
-    agent.waitTimer = 1.2;
-    return;
-  }
-  const pool = targets.filter((t) => t.uid !== agent.targetFurnitureUid);
-  const list = pool.length > 0 ? pool : targets;
-  const chosen = list[Math.floor(Math.random() * list.length)];
-  const meta = CATALOG_MAP.get(chosen.itemId);
-  if (!meta) return;
-
-  const res = findPathToFurnitureInteraction(
-    navGrid,
-    Math.round(agent.gx),
-    Math.round(agent.gy),
-    chosen,
-    meta.width,
-    meta.depth
-  );
-  if (res.blocked) {
-    agent.bubble = 'blocked';
-    agent.bubbleTimer = 3.0;
-    agent.waitTimer = 1.4;
-    agent.state = 'idle';
-    return;
-  }
-  agent.targetFurnitureUid = chosen.uid;
-  const last = res.path[res.path.length - 1] ?? {
-    gx: Math.round(agent.gx),
-    gy: Math.round(agent.gy),
-  };
-  agent.targetGx = last.gx;
-  agent.targetGy = last.gy;
-  agent.path = res.path;
-  agent.pathIndex = 0;
-  agent.state = 'walking';
-  agent.bubble = agent.carryingDishes && agent.carryingDishes.length > 0 ? 'serving' : null;
 }

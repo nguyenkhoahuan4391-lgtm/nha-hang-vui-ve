@@ -1,3 +1,10 @@
+import type {
+  ExclusiveDishPassiveId,
+  ExclusiveItemPassiveId,
+  GachaRarity,
+  SeasonId,
+} from './v21';
+
 // Hệ thống kiểu dữ liệu trung tâm cho Nhà Hàng Vui Vẻ HD (Strict TypeScript, 0 any)
 
 export type Direction = 0 | 1 | 2 | 3; // 0: Đông-Nam, 1: Tây-Nam, 2: Tây-Bắc, 3: Đông-Bắc
@@ -52,7 +59,19 @@ export type FurnitureVisualVariant =
   | 'blossom_tree'
   | 'wc_booth'
   | 'floor_tile'
-  | 'wall_paper';
+  | 'wall_paper'
+  | 'gacha_arch_lantern'
+  | 'gacha_table_mosaic'
+  | 'gacha_trellis_bougainvillea'
+  | 'gacha_table_parasol'
+  | 'gacha_koi_rockery'
+  | 'gacha_stove_dragon'
+  | 'gacha_counter_coral'
+  | 'gacha_table_crystal'
+  | 'gacha_fountain_lion'
+  | 'gacha_table_imperial'
+  | 'gacha_booth'
+  | 'seasonal_decor';
 
 export interface FurnitureCatalogItem {
   id: string;
@@ -67,6 +86,12 @@ export interface FurnitureCatalogItem {
   depth: number;
   cookSpeedBonus?: number;
   counterCapacity?: number;
+  maxSeats?: number;
+  seasonId?: SeasonId;
+  gachaRarity?: GachaRarity;
+  passiveId?: ExclusiveItemPassiveId;
+  passiveTitle?: string;
+  passiveDescription?: string;
   visualVariant: FurnitureVisualVariant;
   primaryColor: string;
   secondaryColor: string;
@@ -86,6 +111,7 @@ export interface OrderedDishItem {
   recipeId: string;
   unitPrice: number;
   starLevel: number;
+  goldenStamped?: boolean;
 }
 
 export interface CounterSlotState {
@@ -94,6 +120,7 @@ export interface CounterSlotState {
   maxServings: number;
   starLevel: number;
   unitPrice: number;
+  goldenStamped?: boolean;
 }
 
 export interface PlacedFurniture {
@@ -184,6 +211,10 @@ export interface RecipeDef {
   prerequisiteRecipeId?: string;
   prerequisiteStar?: 2 | 3;
   isLegendary?: boolean;
+  seasonId?: SeasonId;
+  gachaRarity?: GachaRarity;
+  exclusivePassive?: ExclusiveDishPassiveId;
+  exclusivePassiveDesc?: string;
   description: string;
   visual: DishVisualMeta;
 }
@@ -206,116 +237,6 @@ export interface ConsumableItem {
   accentColor: string;
 }
 
-export type StaffRole = 'chef' | 'waiter' | 'janitor';
-
-export type AgentKind =
-  | 'owner'
-  | 'chef'
-  | 'waiter'
-  | 'janitor'
-  | 'customer'
-  | 'pedestrian';
-
-export type AgentMoodBubble =
-  | 'blocked'
-  | 'heart'
-  | 'angry'
-  | 'sleep'
-  | 'cooking'
-  | 'serving'
-  | 'cleaning'
-  | null;
-
-export interface ChibiAppearance {
-  skinColor: string;
-  hairStyle: 'short' | 'bun' | 'bob' | 'spiky' | 'ponytail';
-  hairColor: string;
-  outfitColor: string;
-  accentColor: string;
-}
-
-export interface OwnerProfile {
-  name: string;
-  appearance: ChibiAppearance;
-}
-
-export interface StaffMember {
-  id: string;
-  name: string;
-  role: StaffRole;
-  stamina: number; // 0..100
-  isResting: boolean;
-  unlockLevel: number;
-  hireCostCoins: number;
-  hired: boolean;
-  appearance: ChibiAppearance;
-  bio: string;
-}
-
-export interface SceneAgent {
-  id: string;
-  staffId?: string;
-  name: string;
-  kind: AgentKind;
-  gx: number;
-  gy: number;
-  targetGx: number;
-  targetGy: number;
-  facing: Direction;
-  path: GridPos[];
-  pathIndex: number;
-  speed: number;
-  state: 'idle' | 'walking' | 'working' | 'sitting' | 'eating' | 'leaving';
-  waitTimer: number;
-  eatDurationSec?: number;
-  bubble: AgentMoodBubble;
-  bubbleTimer: number;
-  seatedChairUid?: string;
-  diningTableUid?: string;
-  orderedDishes?: OrderedDishItem[];
-  carryingDishes?: OrderedDishItem[];
-  targetCustomerAgentId?: string;
-  targetFurnitureUid?: string;
-  appearance: ChibiAppearance;
-  animPhase: number;
-  stamina: number;
-  carryingColor?: string;
-}
-
-export interface FloatingText {
-  id: string;
-  gx: number;
-  gy: number;
-  text: string;
-  color: string;
-  bornAt: number;
-}
-
-export interface OfflineReport {
-  awaySeconds: number;
-  dishesFinished: number;
-  platesSold: number;
-  coinsEarned: number;
-  expEarned: number;
-}
-
-export interface ExpansionTier {
-  tier: number;
-  size: GridSize;
-  name: string;
-  requiredLevel: number;
-  priceCoins: number;
-  requiredLuxury: number;
-}
-
-export interface BuildDraft {
-  mode: 'none' | 'place_catalog' | 'place_inventory' | 'move_placed';
-  itemId: string | null;
-  placedUid: string | null;
-  rotation: Direction;
-  hoverGx: number;
-  hoverGy: number;
-  touchAnchored: boolean;
-}
-
+export * from './entities';
 export * from './social';
+export * from './v21';

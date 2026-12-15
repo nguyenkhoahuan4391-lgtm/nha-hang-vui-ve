@@ -1,4 +1,4 @@
-import { EXPANSION_TIERS } from '../constants/balance';
+import { EXPANSION_TIERS, MAX_DEBT_COINS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import type { GridSize, PlacedFurniture } from '../types/game';
 import { type PersistedSavePayload, sanitizeFurnitureState } from './storeHelpers';
@@ -78,7 +78,7 @@ export function validateAndParseImportedSave(
     d.level < 1 ||
     d.level > 100 ||
     typeof d.coins !== 'number' ||
-    d.coins < 0 ||
+    d.coins < MAX_DEBT_COINS ||
     typeof d.zingStars !== 'number' ||
     d.zingStars < 0 ||
     typeof d.gridSize !== 'number' ||

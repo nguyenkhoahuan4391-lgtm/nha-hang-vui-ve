@@ -1,5 +1,6 @@
-import type { AgentMoodBubble, SceneAgent } from '../types/game';
+import type { AgentMoodBubble, SceneAgent, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, shadeHex, strokeHandDrawn } from './artPalette';
+import { drawAgentHeadgear } from './characterHeadgear';
 import {
   drawJanitorBroom,
   drawMoodBubble,
@@ -17,7 +18,8 @@ export function renderSceneAgent(
   agent: SceneAgent,
   timeSec: number,
   offsetGx = 0,
-  offsetGy = 0
+  offsetGy = 0,
+  seasonId: SeasonId | null = null
 ): void {
   const world = tileCenterToWorld(agent.gx + offsetGx, agent.gy + offsetGy);
   const isWalking = agent.state === 'walking' || agent.state === 'leaving';
@@ -31,6 +33,22 @@ export function renderSceneAgent(
   const baseY = world.wy + sitOffset;
 
   ctx.save();
+
+  // Vầng hào quang dưới chân cho Nhân viên Độc quyền Hòm báu & Khách Quý Tộc Đại Dương
+  if (agent.gachaRarity || agent.isNobleCustomer) {
+    const auraCol =
+      agent.gachaRarity === 'gold'
+        ? 'rgba(250, 204, 21, 0.42)'
+        : agent.gachaRarity === 'red'
+          ? 'rgba(239, 68, 68, 0.36)'
+          : agent.gachaRarity === 'purple'
+            ? 'rgba(168, 85, 247, 0.36)'
+            : 'rgba(56, 189, 248, 0.42)';
+    ctx.fillStyle = auraCol;
+    ctx.beginPath();
+    ctx.ellipse(baseX, world.wy + 4, 18.5, 9.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.fillStyle = ART_PALETTE.shadowDeep;
   ctx.beginPath();
@@ -54,7 +72,7 @@ export function renderSceneAgent(
   ctx.fill();
 
   const bodyY = baseY - 14 - bobY;
-  drawRoleOutfit(ctx, baseX, bodyY, agent, showRearBackOnly, dirSign);
+  drawRoleOutfit(ctx, baseX, bodyY, agent, showRearBackOnly, dirSign, seasonId);
 
   if ((agent.kind === 'waiter' || Boolean(agent.carryingDishes?.length)) && !showRearBackOnly) {
     drawWaiterTray(ctx, baseX + dirSign * 13, bodyY - 2, agent.carryingColor);
@@ -78,7 +96,7 @@ export function renderSceneAgent(
     strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
   }
 
-  drawChibiHairAndHat(ctx, baseX, headY, agent, showRearBackOnly, isSideSeated, dirSign);
+  drawChibiHairAndHat(ctx, baseX, headY, agent, showRearBackOnly, isSideSeated, dirSign, seasonId);
 
   if (!showRearBackOnly) {
     const faceOffsetX = isSideSeated ? dirSign * 3.8 : dirSign * 2.2;
@@ -133,7 +151,8 @@ function drawChibiHairAndHat(
   agent: SceneAgent,
   showRearBackOnly: boolean,
   isSideSeated: boolean,
-  dirSign: number
+  dirSign: number,
+  seasonId: SeasonId | null
 ): void {
   const hair = agent.appearance.hairColor;
   const style = agent.appearance.hairStyle;
@@ -205,33 +224,7 @@ function drawChibiHairAndHat(
     strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
   }
 
-  if (agent.kind === 'chef') {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(hx - 5.5, hy - 19, 6.8, 0, Math.PI * 2);
-    ctx.arc(hx + 5.5, hy - 19, 6.8, 0, Math.PI * 2);
-    ctx.arc(hx, hy - 22.5, 8, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
-
-    ctx.fillStyle = '#FEF3C7';
-    ctx.beginPath();
-    ctx.roundRect(hx - 10.5, hy - 15.5, 21, 5.5, 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
-  } else if (agent.kind === 'janitor') {
-    ctx.fillStyle = '#F59E0B';
-    ctx.beginPath();
-    ctx.roundRect(hx - 12.5, hy - 13, 25, 5, 2.5);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
-  } else if (agent.kind === 'owner') {
-    ctx.fillStyle = '#E11D48';
-    ctx.beginPath();
-    ctx.ellipse(hx, hy - 14.5, 11.5, 5.2, -0.1 * dirSign, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.7, ART_PALETTE.outlineDark);
-  }
+  drawAgentHeadgear(ctx, hx, hy, agent, dirSign, seasonId);
 }
 
 function drawChibiFace(

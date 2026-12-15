@@ -9,13 +9,15 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'lucide-react'],
-          gamedata: [
-            './src/data/recipes/index.ts',
-            './src/data/shopItems.ts',
-            './src/data/achievements.ts',
-          ],
+        manualChunks(id: string) {
+          const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('/node_modules/')) {
+            return 'vendor';
+          }
+          if (normalized.includes('/src/data/') || normalized.includes('/src/engine/')) {
+            return 'gamecore';
+          }
+          return undefined;
         },
       },
     },

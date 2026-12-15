@@ -1,7 +1,9 @@
-import { Hammer, Package, Sparkles } from 'lucide-react';
+import { Hammer, Package, Sparkles, Users } from 'lucide-react';
 import React, { useState } from 'react';
 import { CATALOG_MAP } from '../../constants/starterData';
+import { GACHA_RARITY_META } from '../../data/gachaBoxes';
 import { CONSUMABLE_ITEMS } from '../../data/shopItems';
+import { getTableMaxSeats } from '../../engine/diningHelpers';
 import { gameActions, useGameStore } from '../../store/useGameStore';
 import { FurnitureArtwork } from '../FurnitureArtwork';
 import { LandscapeModal } from './LandscapeModal';
@@ -70,35 +72,49 @@ export const InventoryModal: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {storedItems.map(({ meta, count }) => (
-              <div
-                key={meta.id}
-                className="rounded-2xl p-2.5 border-2 border-[#5C3A21]/35 bg-white flex items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <FurnitureArtwork item={meta} size={46} />
-                  <div className="min-w-0">
-                    <div className="font-extrabold text-xs sm:text-sm text-[#4A2E1B] truncate">
-                      {meta.name}
-                    </div>
-                    <div className="text-[11px] font-bold text-[#15803D] flex items-center gap-2">
-                      <span>Số lượng: ×{count}</span>
-                      <span className="text-[#7E22CE] flex items-center gap-0.5">
-                        <Sparkles className="w-3 h-3" /> +{meta.luxury}
-                      </span>
+            {storedItems.map(({ meta, count }) => {
+              const rm = meta.gachaRarity ? GACHA_RARITY_META[meta.gachaRarity] : null;
+              return (
+                <div
+                  key={meta.id}
+                  style={rm ? { borderColor: rm.border, backgroundColor: rm.bg } : undefined}
+                  className="rounded-2xl p-2.5 border-2 border-[#5C3A21]/35 bg-white flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <FurnitureArtwork item={meta} size={46} />
+                    <div className="min-w-0">
+                      <div className="font-extrabold text-xs sm:text-sm text-[#4A2E1B] truncate">
+                        {meta.name}
+                      </div>
+                      <div className="text-[11px] font-bold text-[#15803D] flex flex-wrap items-center gap-1.5">
+                        <span>SL: ×{count}</span>
+                        <span className="text-[#7E22CE] flex items-center gap-0.5">
+                          <Sparkles className="w-3 h-3" /> +{meta.luxury}
+                        </span>
+                        {meta.category === 'table' && (
+                          <span className="px-1.5 py-0.2 rounded bg-[#E0F2FE] text-[#0369A1] text-[10px] flex items-center gap-0.5">
+                            <Users className="w-2.5 h-2.5" /> Tối đa {getTableMaxSeats(meta)} khách
+                          </span>
+                        )}
+                      </div>
+                      {meta.passiveTitle && (
+                        <div className="text-[10px] font-bold text-[#7E22CE] truncate">
+                          ✦ {meta.passiveTitle}
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
 
-                <button
-                  type="button"
-                  onClick={() => gameActions.startPlaceFromInventory(meta.id)}
-                  className="min-h-9 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white border border-[#4A2E1B] text-xs font-extrabold flex items-center gap-1 shrink-0 cursor-pointer"
-                >
-                  <Hammer className="w-3.5 h-3.5" /> Đặt ra
-                </button>
-              </div>
-            ))}
+                  <button
+                    type="button"
+                    onClick={() => gameActions.startPlaceFromInventory(meta.id)}
+                    className="min-h-9 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white border border-[#4A2E1B] text-xs font-extrabold flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <Hammer className="w-3.5 h-3.5" /> Đặt ra
+                  </button>
+                </div>
+              );
+            })}
           </div>
         )
       ) : (

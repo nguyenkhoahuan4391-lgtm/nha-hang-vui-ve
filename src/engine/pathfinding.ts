@@ -1,10 +1,10 @@
-import { CATALOG_MAP } from '../constants/starterData';
+import { SIDEWALK_OUTDOOR_ROWS } from '../constants/balance';
+import { CATALOG_MAP, getDoorGx } from '../constants/starterData';
 import type { Direction, FurnitureCatalogItem, GridPos, GridSize, PlacedFurniture } from '../types/game';
 import { getRotatedSpan } from './isoMath';
 
 // ============================================================================
-// PATHFINDING A* THỜI GIAN THỰC + BỘ NHỚ ĐỆM LRU THEO PHIÊN BẢN BỐ CỤC QUÁN
-// Giữ vững 60 FPS ngay cả trên đại sảnh 26x26 đông nhân viên & thực khách
+// PATHFINDING A* V2.1: MỞ RỘNG SANG 2 Ô VỈA HÈ NGOÀI TRỜI (ĐI QUA CỬA CHÍNH)
 // ============================================================================
 
 export interface PathResult {
@@ -14,11 +14,13 @@ export interface PathResult {
 
 export interface NavigationGrid {
   size: GridSize;
+  rows: number; // gridSize + 2 (bao gồm Ô 1 & Ô 2 vỉa hè ngoài trời)
+  doorGx: number;
   version: number;
   cells: Uint8Array; // 0 = đi được, 1 = vật cản cứng, 2 = ghế ngồi
 }
 
-const MAX_PATH_CACHE_SIZE = 512;
+const MAX_PATH_CACHE_SIZE = 640;
 const pathCache = new Map<string, PathResult>();
 let cachedVersion = -1;
 
@@ -35,7 +37,8 @@ export function buildNavigationGrid(
   version: number,
   catalogLookup: (itemId: string) => FurnitureCatalogItem | undefined = (id) => CATALOG_MAP.get(id)
 ): NavigationGrid {
-  const cells = new Uint8Array(size * size);
+  const rows = size + SIDEWALK_OUTDOOR_ROWS;
+  const cells = new Uint8Array(size * rows);
   for (const item of furniture) {
     const meta = catalogLookup(item.itemId);
     if (!meta || meta.category === 'floor' || meta.category === 'wall') continue;
@@ -45,13 +48,17 @@ export function buildNavigationGrid(
       for (let dy = 0; dy < spanY; dy++) {
         const tx = item.gx + dx;
         const ty = item.gy + dy;
-        if (tx >= 0 && tx < size && ty >= 0 && ty < size) {
+        if (tx >= 0 && tx < size && ty >= 0 && ty < rows) {
           cells[ty * size + tx] = code;
         }
       }
     }
   }
-  return { size, version, cells };
+  return { size, rows, doorGx: getDoorGx(size), version, cells };
+}
+
+export function isInsideNav(nav: NavigationGrid, gx: number, gy: number): boolean {
+  return gx >= 0 && gx < nav.size && gy >= 0 && gy < nav.rows;
 }
 
 export function isInsideGrid(size: number, gx: number, gy: number): boolean {
@@ -59,11 +66,17 @@ export function isInsideGrid(size: number, gx: number, gy: number): boolean {
 }
 
 export function isWalkableCell(nav: NavigationGrid, gx: number, gy: number): boolean {
-  if (!isInsideGrid(nav.size, gx, gy)) return false;
+  if (!isInsideNav(nav, gx, gy)) return false;
   return nav.cells[gy * nav.size + gx] === 0;
 }
 
-// Tìm đường A* có cache theo layoutVersion; cho phép bước cuối đặt lên ô đích (ví dụ ghế trống)
+function canCrossFrontWall(nav: NavigationGrid, cx: number, cy: number, ny: number): boolean {
+  const crossingOut = cy === nav.size - 1 && ny === nav.size;
+  const crossingIn = cy === nav.size && ny === nav.size - 1;
+  if (!crossingOut && !crossingIn) return true;
+  return cx === nav.doorGx;
+}
+
 export function findPathAStar(
   nav: NavigationGrid,
   startGx: number,
@@ -77,7 +90,7 @@ export function findPathAStar(
   const tx = Math.round(goalGx);
   const ty = Math.round(goalGy);
 
-  if (!isInsideGrid(nav.size, sx, sy) || !isInsideGrid(nav.size, tx, ty)) {
+  if (!isInsideNav(nav, sx, sy) || !isInsideNav(nav, tx, ty)) {
     return { path: [], blocked: true };
   }
   if (sx === tx && sy === ty) {
@@ -100,7 +113,7 @@ export function findPathAStar(
     return res;
   }
 
-  const total = nav.size * nav.size;
+  const total = nav.size * nav.rows;
   const gScore = new Float32Array(total).fill(Infinity);
   const fScore = new Float32Array(total).fill(Infinity);
   const cameFrom = new Int16Array(total).fill(-1);
@@ -114,7 +127,6 @@ export function findPathAStar(
   openList.push(startIdx);
 
   while (openList.length > 0) {
-    // Chọn nút có fScore nhỏ nhất
     let bestPos = 0;
     let currentIdx = openList[0];
     let bestF = fScore[currentIdx];
@@ -150,7 +162,9 @@ export function findPathAStar(
     for (const d of ORTHO_DIRS) {
       const nx = cx + d.gx;
       const ny = cy + d.gy;
-      if (!isInsideGrid(nav.size, nx, ny)) continue;
+      if (!isInsideNav(nav, nx, ny)) continue;
+      if (!canCrossFrontWall(nav, cx, cy, ny)) continue;
+
       const nIdx = ny * nav.size + nx;
       if (closed[nIdx]) continue;
 
@@ -175,7 +189,6 @@ export function findPathAStar(
   return blockedRes;
 }
 
-// Tìm đường tới ô đứng thao tác cạnh Bếp / Quầy / Bàn (ưu tiên mặt trước theo hướng xoay)
 export function findPathToFurnitureInteraction(
   nav: NavigationGrid,
   startGx: number,
@@ -186,9 +199,9 @@ export function findPathToFurnitureInteraction(
 ): PathResult {
   const { spanX, spanY } = getRotatedSpan(width, depth, target.rotation);
   const candidates: GridPos[] = [];
-
   const frontVec = directionToVector(target.rotation);
-  // Thu thập tất cả các ô kề 4 cạnh của nội thất
+  const targetIsOutdoor = target.gy >= nav.size;
+
   for (let dx = 0; dx < spanX; dx++) {
     candidates.push({ gx: target.gx + dx, gy: target.gy - 1 });
     candidates.push({ gx: target.gx + dx, gy: target.gy + spanY });
@@ -198,11 +211,15 @@ export function findPathToFurnitureInteraction(
     candidates.push({ gx: target.gx + spanX, gy: target.gy + dy });
   }
 
-  // Lọc ô hợp lệ đi được và sắp xếp ưu tiên mặt trước + gần nhân vật nhất
   const centerFx = target.gx + spanX * 0.5;
   const centerFy = target.gy + spanY * 0.5;
   const walkableCandidates = candidates
-    .filter((c) => isWalkableCell(nav, c.gx, c.gy))
+    .filter((c) => {
+      if (!isWalkableCell(nav, c.gx, c.gy)) return false;
+      // Không đứng bên kia tường mặt tiền để thao tác đồ phía đối diện
+      const candOutdoor = c.gy >= nav.size;
+      return candOutdoor === targetIsOutdoor;
+    })
     .sort((a, b) => {
       const aFront = (a.gx + 0.5 - centerFx) * frontVec.gx + (a.gy + 0.5 - centerFy) * frontVec.gy;
       const bFront = (b.gx + 0.5 - centerFx) * frontVec.gx + (b.gy + 0.5 - centerFy) * frontVec.gy;
@@ -212,9 +229,7 @@ export function findPathToFurnitureInteraction(
       return distA - distB;
     });
 
-  if (walkableCandidates.length === 0) {
-    return { path: [], blocked: true };
-  }
+  if (walkableCandidates.length === 0) return { path: [], blocked: true };
 
   for (const goal of walkableCandidates) {
     const res = findPathAStar(nav, startGx, startGy, goal.gx, goal.gy, false);
@@ -227,13 +242,13 @@ export function findPathToFurnitureInteraction(
 export function directionToVector(dir: Direction): GridPos {
   switch (dir) {
     case 0:
-      return { gx: 1, gy: 0 }; // Đông-Nam
+      return { gx: 1, gy: 0 };
     case 1:
-      return { gx: 0, gy: 1 }; // Tây-Nam
+      return { gx: 0, gy: 1 };
     case 2:
-      return { gx: -1, gy: 0 }; // Tây-Bắc
+      return { gx: -1, gy: 0 };
     case 3:
-      return { gx: 0, gy: -1 }; // Đông-Bắc
+      return { gx: 0, gy: -1 };
   }
 }
 

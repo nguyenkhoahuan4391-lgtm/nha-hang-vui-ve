@@ -6,20 +6,22 @@ import {
   formatDurationVi,
   getStarThresholds,
 } from '../../constants/balance';
-import { ALL_RECIPES, checkRecipeUnlocked, CUISINE_TABS } from '../../data/recipes';
+import { ALL_EXTENDED_RECIPES, checkRecipeUnlocked, CUISINE_TABS } from '../../data/recipes';
+import { canAffordCookingIngredient } from '../../store/financeAndPayroll';
 import { gameActions, useGameStore } from '../../store/useGameStore';
 import type { CuisineId } from '../../types/game';
 import { DishArtwork } from '../DishArtwork';
 import { LandscapeModal } from './LandscapeModal';
 
 // ============================================================================
-// SỔ THỰC ĐƠN 200 MÓN V2.0.1: SẮP XẾP TỪ TRÊN XUỐNG & 5 BỘ LỌC TRẠNG THÁI
+// SỔ THỰC ĐƠN V2.1: GIẢM 25% GIỜ NẤU, LỌC "CHƯA CÓ TRÊN BẾP", 7 MÙA & HÒM BÁU
 // ============================================================================
 
-type RecipeStatusFilter = 'all' | 'unlocked' | 'locked' | 'cooked' | 'uncooked';
+type RecipeStatusFilter = 'all' | 'not_on_stove' | 'unlocked' | 'locked' | 'cooked' | 'uncooked';
 
 const STATUS_PILLS: readonly { id: RecipeStatusFilter; label: string }[] = [
   { id: 'all', label: 'Tất cả' },
+  { id: 'not_on_stove', label: 'Chưa có trên bếp' },
   { id: 'unlocked', label: 'Đã mở khóa' },
   { id: 'locked', label: 'Chưa mở khóa' },
   { id: 'cooked', label: 'Đã nấu (Có sao)' },
@@ -31,24 +33,45 @@ export const CookbookModal: React.FC = () => {
   const level = useGameStore((s) => s.level);
   const coins = useGameStore((s) => s.coins);
   const masteryMap = useGameStore((s) => s.recipeMastery);
+  const ownedGachaRecipes = useGameStore((s) => s.ownedGachaRecipes);
+  const furniture = useGameStore((s) => s.furniture);
   const selectedStoveUid = useGameStore((s) => s.selectedStoveUid);
   const tutorialStep = useGameStore((s) => s.tutorialStep);
   const totalBatchesCooked = useGameStore((s) => s.stats.totalBatchesCooked);
 
-  const [cuisine, setCuisine] = useState<CuisineId | 'all'>('all');
+  const [cuisine, setCuisine] = useState<CuisineId | 'all' | 'seasonal' | 'gacha'>('all');
   const [statusFilter, setStatusFilter] = useState<RecipeStatusFilter>('all');
   const [sortByCookTime, setSortByCookTime] = useState(false);
   const [query, setQuery] = useState('');
 
+  // Tập hợp toàn bộ món hiện có trên bất kỳ bếp nào (gồm cả đang nấu cooking LẪN chín chờ bưng ready)
+  const onStoveRecipeIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of furniture) {
+      const st = f.stoveState;
+      if (st?.recipeId && (st.status === 'cooking' || st.status === 'ready')) {
+        set.add(st.recipeId);
+      }
+    }
+    return set;
+  }, [furniture]);
+
   const filteredRecipes = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = ALL_RECIPES.filter((r) => {
-      if (cuisine !== 'all' && r.cuisine !== cuisine) return false;
+    const list = ALL_EXTENDED_RECIPES.filter((r) => {
+      if (cuisine === 'seasonal') {
+        if (!r.seasonId) return false;
+      } else if (cuisine === 'gacha') {
+        if (!r.gachaRarity) return false;
+      } else if (cuisine !== 'all') {
+        if (r.cuisine !== cuisine || r.seasonId || r.gachaRarity) return false;
+      }
       if (q && !r.name.toLowerCase().includes(q)) return false;
 
-      const unlock = checkRecipeUnlocked(r, level, masteryMap);
+      const unlock = checkRecipeUnlocked(r, level, masteryMap, ownedGachaRecipes);
       const cookedCount = masteryMap[r.id]?.cooksCompleted ?? 0;
 
+      if (statusFilter === 'not_on_stove') return !onStoveRecipeIds.has(r.id);
       if (statusFilter === 'unlocked') return unlock.unlocked;
       if (statusFilter === 'locked') return !unlock.unlocked;
       if (statusFilter === 'cooked') return cookedCount > 0;
@@ -56,10 +79,9 @@ export const CookbookModal: React.FC = () => {
       return true;
     });
 
-    // Sắp xếp từ trên xuống: Đã mở khóa luôn nằm trên (Lv tăng -> giá nguyên liệu), Chưa mở khóa nằm dưới (Lv tăng)
     return [...list].sort((a, b) => {
-      const unA = checkRecipeUnlocked(a, level, masteryMap).unlocked ? 0 : 1;
-      const unB = checkRecipeUnlocked(b, level, masteryMap).unlocked ? 0 : 1;
+      const unA = checkRecipeUnlocked(a, level, masteryMap, ownedGachaRecipes).unlocked ? 0 : 1;
+      const unB = checkRecipeUnlocked(b, level, masteryMap, ownedGachaRecipes).unlocked ? 0 : 1;
       if (unA !== unB) return unA - unB;
       if (sortByCookTime && unA === 0) {
         if (a.cookTimeSec !== b.cookTimeSec) return a.cookTimeSec - b.cookTimeSec;
@@ -70,7 +92,7 @@ export const CookbookModal: React.FC = () => {
       if (preA !== preB) return preA - preB;
       return a.ingredientCost - b.ingredientCost;
     });
-  }, [cuisine, statusFilter, sortByCookTime, query, level, masteryMap]);
+  }, [cuisine, statusFilter, sortByCookTime, query, level, masteryMap, ownedGachaRecipes, onStoveRecipeIds]);
 
   if (activeModal !== 'cookbook') return null;
 
@@ -104,7 +126,7 @@ export const CookbookModal: React.FC = () => {
       </button>
 
       <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#7C5134] px-1">
-        8 Nền ẩm thực
+        Danh mục món ăn
       </div>
       {CUISINE_TABS.map((t) => (
         <button
@@ -125,13 +147,12 @@ export const CookbookModal: React.FC = () => {
 
   return (
     <LandscapeModal
-      title={`Sổ Thực Đơn 200 Món (${filteredRecipes.length} món)`}
+      title={`Sổ Thực Đơn (${filteredRecipes.length} món)`}
       icon={<BookOpen className="w-5 h-5" />}
       onClose={() => gameActions.setActiveModal('none')}
       sidebar={sidebar}
     >
       <div className="space-y-2.5">
-        {/* Thanh Bộ lọc Trạng thái (Filter Pills) */}
         <div
           role="group"
           aria-label="Bộ lọc trạng thái món ăn"
@@ -141,6 +162,7 @@ export const CookbookModal: React.FC = () => {
             <button
               key={pill.id}
               type="button"
+              data-testid={`cookbook-filter-${pill.id}`}
               onClick={() => setStatusFilter(pill.id)}
               className={`min-h-8 px-3 py-1 rounded-full border text-xs font-extrabold cursor-pointer transition-colors ${
                 statusFilter === pill.id
@@ -160,32 +182,45 @@ export const CookbookModal: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {filteredRecipes.map((recipe) => {
-              const unlock = checkRecipeUnlocked(recipe, level, masteryMap);
+              const unlock = checkRecipeUnlocked(recipe, level, masteryMap, ownedGachaRecipes);
               const mastery = masteryMap[recipe.id];
               const cookedCount = mastery?.cooksCompleted ?? 0;
               const star = mastery?.starLevel ?? 1;
-              const servings = calculateStarServings(recipe.baseServings, star);
+              const baseServ = calculateStarServings(recipe.baseServings, star);
+              const servings =
+                recipe.exclusivePassive === 'pho_hot_stone' ? Math.round(baseServ * 1.4) : baseServ;
               const unitPrice = calculateStarUnitPrice(recipe.basePricePerPlate, star);
-              const netProfit = servings * unitPrice - recipe.ingredientCost;
+              const effectiveCost =
+                recipe.exclusivePassive === 'chicken_hotpot_50cost'
+                  ? Math.max(1, Math.round(recipe.ingredientCost * 0.5))
+                  : recipe.ingredientCost;
+              const netProfit = servings * unitPrice - effectiveCost;
               const thresholds = getStarThresholds(recipe.cookTimeSec);
               const nextStarTarget = star < 5 ? thresholds[star - 1] : thresholds[4];
-              const canAfford = coins >= recipe.ingredientCost;
+              const canAfford = canAffordCookingIngredient(coins, effectiveCost);
+              const isOnStove = onStoveRecipeIds.has(recipe.id);
 
               return (
                 <div
                   key={recipe.id}
+                  data-recipe-id={recipe.id}
                   data-recipe-unlocked={unlock.unlocked ? '1' : '0'}
-                  data-recipe-level={recipe.unlockLevel}
                   className={`rounded-2xl p-2.5 border-2 flex items-center gap-2.5 ${
-                    recipe.isLegendary
-                      ? 'bg-gradient-to-br from-[#FFFBEB] to-[#FEF3C7] border-[#D97706]'
-                      : unlock.unlocked
-                        ? 'bg-white border-[#5C3A21]/35'
-                        : 'bg-[#F5F5F4] border-[#A8A29E]/70 opacity-88'
+                    recipe.gachaRarity === 'gold'
+                      ? 'bg-[#FEFCE8] border-[#EAB308]'
+                      : recipe.gachaRarity === 'red'
+                        ? 'bg-[#FEF2F2] border-[#DC2626]'
+                        : recipe.gachaRarity === 'purple'
+                          ? 'bg-[#FAF5FF] border-[#9333EA]'
+                          : recipe.isLegendary
+                            ? 'bg-gradient-to-br from-[#FFFBEB] to-[#FEF3C7] border-[#D97706]'
+                            : unlock.unlocked
+                              ? 'bg-white border-[#5C3A21]/35'
+                              : 'bg-[#F5F5F4] border-[#A8A29E]/70 opacity-88'
                   }`}
                 >
                   <div className="relative shrink-0 bg-[#FFF8EC] border border-[#5C3A21]/25 rounded-2xl p-1">
-                    <DishArtwork recipe={recipe} size={56} />
+                    <DishArtwork recipe={recipe} size={54} />
                     {cookedCount === 0 && unlock.unlocked && (
                       <span className="absolute -top-1.5 -left-1.5 px-1.5 py-0.2 rounded-md bg-[#E11D48] text-white text-[9px] font-extrabold">
                         x2 EXP
@@ -209,14 +244,17 @@ export const CookbookModal: React.FC = () => {
 
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-[#5C3A21]">
                       <span className="px-1.5 py-0.1 rounded bg-[#FDECC8] text-[10px] font-bold text-[#7C5134]">
-                        Lv.{recipe.unlockLevel}
+                        {recipe.seasonId ? 'Mùa lễ hội' : recipe.gachaRarity ? 'Hòm báu' : `Lv.${recipe.unlockLevel}`}
                       </span>
+                      {isOnStove && (
+                        <span className="px-1.5 py-0.1 rounded bg-[#FEE2E2] text-[10px] font-extrabold text-[#B91C1C]">
+                          Đang trên bếp
+                        </span>
+                      )}
                       <span className="flex items-center gap-0.5">
                         <Clock className="w-3 h-3 text-[#EA580C]" />
                         {tutorialStep === 1 && totalBatchesCooked === 0 && unlock.unlocked ? (
-                          <span className="font-extrabold text-[#EA580C]">
-                            5 giây (Tăng tốc hướng dẫn!)
-                          </span>
+                          <span className="font-extrabold text-[#EA580C]">5 giây (Hướng dẫn)</span>
                         ) : (
                           formatDurationVi(recipe.cookTimeSec)
                         )}
@@ -231,8 +269,8 @@ export const CookbookModal: React.FC = () => {
                           <Lock className="w-3 h-3 shrink-0" /> {unlock.reason}
                         </span>
                       ) : (
-                        <span className="text-[10px] font-semibold text-[#7C5134]">
-                          Đã nấu: {cookedCount}/{nextStarTarget} mẻ (+{recipe.expReward} EXP)
+                        <span className="text-[10px] font-semibold text-[#7C5134] truncate">
+                          {recipe.exclusivePassiveDesc ?? `Đã nấu: ${Math.floor(cookedCount)}/${nextStarTarget} (+${recipe.expReward} EXP)`}
                         </span>
                       )}
 
@@ -251,7 +289,7 @@ export const CookbookModal: React.FC = () => {
                         <span>Nấu</span>
                         <span className="flex items-center gap-0.5 text-[11px]">
                           (<Coins className="w-3 h-3" />
-                          {recipe.ingredientCost.toLocaleString('vi-VN')})
+                          {effectiveCost.toLocaleString('vi-VN')})
                         </span>
                       </button>
                     </div>

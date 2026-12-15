@@ -1,6 +1,7 @@
 import type { Direction, FurnitureCatalogItem } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, shadeHex, strokeHandDrawn } from './artPalette';
 import { drawIsoBox } from './furnitureCoreShapes';
+import { drawSeasonalDecorSprite } from './gachaBoothRenderer';
 
 // ============================================================================
 // HÌNH KHỐI GHẾ XOAY 4 HƯỚNG, PHÒNG WC MÁI GỖ & ĐỒ TRANG TRÍ VẼ TAY V2.0
@@ -200,6 +201,14 @@ export function drawDecorBody(
     ctx.moveTo(cx + 1.5 + faceDir, cy - 23);
     ctx.arc(cx + 3.5 + faceDir, cy - 23, 2, Math.PI, 0);
     ctx.stroke();
+    return;
+  }
+
+  if (item.visualVariant === 'seasonal_decor') {
+    ctx.save();
+    ctx.translate(cx, cy);
+    drawSeasonalDecorSprite(ctx, item);
+    ctx.restore();
     return;
   }
 

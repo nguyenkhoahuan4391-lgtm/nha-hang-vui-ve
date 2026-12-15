@@ -6,9 +6,11 @@ import { GameCanvas } from './components/GameCanvas';
 import { AchievementsModal } from './components/modals/AchievementsModal';
 import { CookbookModal } from './components/modals/CookbookModal';
 import { CreateRestaurantModal } from './components/modals/CreateRestaurantModal';
+import { GachaModal } from './components/modals/GachaModal';
 import { InventoryModal } from './components/modals/InventoryModal';
 import { IosFullscreenModal } from './components/modals/IosFullscreenModal';
 import { OfflineSummaryModal } from './components/modals/OfflineSummaryModal';
+import { SeasonCatalogModal } from './components/modals/SeasonCatalogModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { ShopModal } from './components/modals/ShopModal';
 import { StaffModal } from './components/modals/StaffModal';
@@ -68,6 +70,8 @@ export const App: React.FC = () => {
           <AchievementsModal />
           <ExpansionModal />
           <SettingsModal />
+          <SeasonCatalogModal />
+          <GachaModal />
           <OfflineSummaryModal />
         </>
       )}

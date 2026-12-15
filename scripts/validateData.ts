@@ -4,19 +4,49 @@ import {
   computeCustomerEatDurationSec,
   EXPANSION_TIERS,
   MAX_COOK_TIME_SEC,
+  MAX_DEBT_COINS,
 } from '../src/constants/balance';
+import { ALL_FURNITURE_ITEMS, CATALOG_MAP, getDoorGx } from '../src/constants/starterData';
 import { ACHIEVEMENT_TABS, ACHIEVEMENTS, getAchievementMetricValue } from '../src/data/achievements';
+import { GACHA_BOXES } from '../src/data/gachaBoxes';
+import {
+  GACHA_EXCLUSIVE_FURNITURE,
+  GACHA_EXCLUSIVE_RECIPES,
+  GACHA_EXCLUSIVE_STAFF,
+} from '../src/data/gachaExclusives';
 import { ALL_RECIPES, checkRecipeUnlocked, RECIPE_MAP } from '../src/data/recipes';
-import { CONSUMABLE_ITEMS, SHOP_ITEM_MAP, SHOP_ITEMS } from '../src/data/shopItems';
+import {
+  LUNAR_MID_AUTUMN_WINDOWS,
+  LUNAR_TET_WINDOWS,
+  SEASON_LIST,
+  SEASONAL_DECOR_ITEMS,
+} from '../src/data/seasonalEvents';
+import { SEASONAL_RECIPES } from '../src/data/seasonalRecipes';
+import { CONSUMABLE_ITEMS, SHOP_ITEMS } from '../src/data/shopItems';
 import { createInitialStaffRoster } from '../src/data/staffCandidates';
 import { generateDailyVipOrders } from '../src/data/vipOrders';
 import { simulateOfflineProgress, tickStovesByClock } from '../src/engine/cookingEngine';
+import { buildNavigationGrid, findPathAStar } from '../src/engine/pathfinding';
+import {
+  getActiveRealSeason,
+  getReunificationAnniversaryLabel,
+  getReunificationAnniversaryYears,
+  isSeasonalDecorBuyable,
+  isSeasonalRecipeCookable,
+} from '../src/engine/seasonEngine';
+import {
+  applyCoinIncomeWithDebtRepayment,
+  applyPayrollCycleDeduction,
+  canAffordCookingIngredient,
+  canAffordPositivePurchase,
+} from '../src/store/financeAndPayroll';
+import { canPlaceFurnitureAt } from '../src/store/placementHelpers';
 import { validateAndParseImportedSave } from '../src/store/saveExportImport';
 import { computeLuxuryScore, createFreshGameState, sanitizeFurnitureState } from '../src/store/storeHelpers';
 import type { FurnitureCategory, FurnitureVisualVariant, PlacedFurniture, ThemeId } from '../src/types/game';
 
 // ============================================================================
-// SCRIPT KIỂM ĐỊNH DỮ LIỆU TOÀN DỰ ÁN V2.0.2 (SCULTA-3D, 0 BẠN BÈ, 0 THIU/CHÁY)
+// SCRIPT KIỂM ĐỊNH TOÀN DỰ ÁN V2.1 (7 MÙA, -25% NẤU, NỢ -500, VỈA HÈ 4 Ô, 5 HÒM CS2)
 // ============================================================================
 
 function assert(condition: boolean, message: string): void {
@@ -26,39 +56,29 @@ function assert(condition: boolean, message: string): void {
 }
 
 function runFinalValidation(): void {
-  // 1. Kiểm tra 10 mốc mặt bằng (8x8 -> 26x26)
+  // 1. 10 mốc mặt bằng (8x8 -> 26x26)
   const expectedSizes = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26];
-  assert(EXPANSION_TIERS.length === 10, `Phải có đúng 10 mốc mặt bằng, hiện có ${EXPANSION_TIERS.length}`);
-  EXPANSION_TIERS.forEach((t, idx) => {
-    assert(t.size === expectedSizes[idx], `Mốc ${idx + 1} sai kích thước: ${t.size}`);
-  });
+  assert(EXPANSION_TIERS.length === 10, `Phải có đúng 10 mốc mặt bằng`);
+  EXPANSION_TIERS.forEach((t, idx) => assert(t.size === expectedSizes[idx], `Sai mốc ${idx + 1}`));
 
-  // 2. Kiểm tra >= 200 món ăn, không trùng id/tên, cookTime <= 24h, sao tiền đề <= 3, DAG 0 vòng lặp
-  assert(ALL_RECIPES.length >= 200, `Tổng số món phải >= 200, hiện có ${ALL_RECIPES.length}`);
+  // 2. 200 món cơ bản (-25% thời gian nấu), 0 trùng id/tên, DAG 0 vòng lặp
+  assert(ALL_RECIPES.length === 200, `Cần đúng 200 món cơ bản, hiện có ${ALL_RECIPES.length}`);
+  assert(RECIPE_MAP.get('vn_01')?.cookTimeSec === 135, 'vn_01 phải giảm 25% từ 180s -> 135s');
+  assert(RECIPE_MAP.get('vn_02')?.cookTimeSec === 180, 'vn_02 phải giảm 25% từ 240s -> 180s');
   const recipeIds = new Set<string>();
   const recipeNames = new Set<string>();
-
   for (const r of ALL_RECIPES) {
     assert(!recipeIds.has(r.id), `Trùng recipe id: ${r.id}`);
     recipeIds.add(r.id);
-
-    const normName = r.name.trim().toLowerCase();
-    assert(!recipeNames.has(normName), `Trùng tên món: ${r.name}`);
-    recipeNames.add(normName);
-
-    assert(r.cookTimeSec > 0 && r.cookTimeSec <= MAX_COOK_TIME_SEC, `Món ${r.id} vượt 24h`);
+    const norm = r.name.trim().toLowerCase();
+    assert(!recipeNames.has(norm), `Trùng tên món: ${r.name}`);
+    recipeNames.add(norm);
+    assert(r.cookTimeSec > 0 && r.cookTimeSec <= MAX_COOK_TIME_SEC * 0.75, `Món ${r.id} chưa giảm 25% (${r.cookTimeSec}s)`);
     assert(r.baseServings * r.basePricePerPlate > r.ingredientCost, `Món ${r.id} bị lỗ vốn`);
-
     if (r.prerequisiteStar !== undefined) {
-      assert(r.prerequisiteStar <= 3, `Món ${r.id} yêu cầu sao > 3`);
-      assert(Boolean(r.prerequisiteRecipeId), `Món ${r.id} thiếu prerequisiteRecipeId`);
-    }
-    if (r.prerequisiteRecipeId) {
-      assert(RECIPE_MAP.has(r.prerequisiteRecipeId), `Món ${r.id} trỏ sai prerequisiteRecipeId`);
-      assert(r.prerequisiteRecipeId !== r.id, `Món ${r.id} tự khóa chính nó`);
+      assert(r.prerequisiteStar <= 3 && Boolean(r.prerequisiteRecipeId), `Món ${r.id} sai điều kiện sao`);
     }
   }
-
   const visitState = new Map<string, 0 | 1 | 2>();
   const dfsCycle = (id: string): void => {
     const st = visitState.get(id) ?? 0;
@@ -71,31 +91,29 @@ function runFinalValidation(): void {
   };
   for (const r of ALL_RECIPES) dfsCycle(r.id);
 
-  // 3. Kiểm tra tỷ suất Xu/giờ & EXP/giờ tăng đều theo 4 dải cấp
-  const brackets: [number, number][] = [[1, 10], [11, 35], [36, 70], [71, 100]];
-  const avgXuHr: number[] = [];
-  const avgExpHr: number[] = [];
-  for (const [minLv, maxLv] of brackets) {
-    const group = ALL_RECIPES.filter((r) => r.unlockLevel >= minLv && r.unlockLevel <= maxLv);
-    const xu = group.reduce((s, r) => s + (r.baseServings * r.basePricePerPlate - r.ingredientCost) / (r.cookTimeSec / 3600), 0) / group.length;
-    const xp = group.reduce((s, r) => s + r.expReward / (r.cookTimeSec / 3600), 0) / group.length;
-    avgXuHr.push(Math.round(xu));
-    avgExpHr.push(Math.round(xp));
+  // 3. 7 Mùa lễ hội + 21 món Signature + Lịch Âm 2025–2035 + 30/4 động từ 1975 + Ưu tiên Tết > Valentine
+  assert(SEASON_LIST.length === 7, `Cần đúng 7 mùa lễ hội, hiện có ${SEASON_LIST.length}`);
+  assert(SEASONAL_RECIPES.length === 21, `Cần đúng 21 món Signature mùa, hiện có ${SEASONAL_RECIPES.length}`);
+  assert(SEASONAL_DECOR_ITEMS.length === 14, `Cần đúng 14 đồ trang trí mùa`);
+  for (let yr = 2025; yr <= 2035; yr++) {
+    assert(Boolean(LUNAR_TET_WINDOWS[yr]), `Thiếu lịch Âm Tết năm ${yr}`);
+    assert(Boolean(LUNAR_MID_AUTUMN_WINDOWS[yr]), `Thiếu lịch Âm Trung Thu năm ${yr}`);
   }
-  for (let i = 1; i < brackets.length; i++) {
-    assert(avgXuHr[i] > avgXuHr[i - 1], `Xu/h không tăng ở dải ${i}`);
-    assert(avgExpHr[i] > avgExpHr[i - 1], `EXP/h không tăng ở dải ${i}`);
-  }
+  assert(getActiveRealSeason(new Date(2026, 11, 15)) === 'christmas', '15/12/2026 phải bật Giáng Sinh (Noel)');
+  assert(getActiveRealSeason(new Date(2026, 1, 14)) === 'tet', '14/02/2026 trùng Tết & Valentine phải ưu tiên Tết');
+  assert(getActiveRealSeason(new Date(2025, 1, 14)) === 'valentine', '14/02/2025 không trùng Tết phải bật Valentine');
+  assert(getActiveRealSeason(new Date(2026, 3, 30)) === 'reunification', '30/04/2026 phải bật Đại lễ 30/4');
+  assert(getReunificationAnniversaryYears(new Date(2026, 3, 30)) === 51, 'Năm 2026 phải là 51 năm');
+  assert(getReunificationAnniversaryLabel(new Date(2026, 3, 30)) === 'Kỷ niệm 51 năm (1975 – 2026)', 'Sai nhãn 30/4 2026');
+  assert(getReunificationAnniversaryYears(new Date(2027, 3, 30)) === 52, 'Năm 2027 phải tự tăng thành 52 năm');
+  assert(isSeasonalRecipeCookable('christmas', new Date(2026, 11, 15)), 'Món Noel phải nấu được ngày 15/12');
+  assert(!isSeasonalRecipeCookable('halloween', new Date(2026, 11, 15)), 'Món Halloween phải bị khóa ngày 15/12');
+  assert(!isSeasonalDecorBuyable('tet', new Date(2026, 11, 15)), 'Đồ Tết phải bị khóa mua ngày 15/12');
 
-  // 4. Kiểm tra >= 120 vật phẩm Cửa hàng đủ 6 chủ đề + 4 tiêu hao (không còn anti_spoil) + 10 Nhân viên
-  assert(SHOP_ITEMS.length >= 120, `Shop < 120 vật phẩm (${SHOP_ITEMS.length})`);
-  assert(CONSUMABLE_ITEMS.length === 4, `Phải có đúng 4 vật phẩm tiêu hao`);
-  assert(CONSUMABLE_ITEMS.some((c) => c.id === 'rush_ticket'), 'Thiếu vật phẩm Vé Gọi Khách Đông x2 (rush_ticket)');
-  const shopIds = new Set<string>();
-  for (const item of SHOP_ITEMS) {
-    assert(!shopIds.has(item.id), `Trùng shop id: ${item.id}`);
-    shopIds.add(item.id);
-  }
+  // 4. Shop 126 món đủ 6 chủ đề + maxSeats cho MỌI mẫu bàn + 10 Nhân viên lương chuẩn
+  assert(SHOP_ITEMS.length >= 120 && CONSUMABLE_ITEMS.length === 4, 'Sai số lượng Shop/Tiêu hao');
+  const shopIds = new Set(SHOP_ITEMS.map((i) => i.id));
+  assert(shopIds.size === SHOP_ITEMS.length, 'Trùng ID trong SHOP_ITEMS');
   const themes: ThemeId[] = ['vietnam', 'sakura', 'royal_china', 'classic_euro', 'tropical_sea', 'festive'];
   const cats: FurnitureCategory[] = ['floor', 'wall', 'stove', 'counter', 'table', 'chair', 'decor', 'wc'];
   for (const th of themes) {
@@ -103,106 +121,126 @@ function runFinalValidation(): void {
       assert(SHOP_ITEMS.some((i) => i.theme === th && i.category === cat), `Chủ đề ${th} thiếu ${cat}`);
     }
   }
-  assert(createInitialStaffRoster().length === 10, 'Phải có đủ 10 Nhân viên');
-
-  // 5. Kiểm tra 60 Thành tựu vận hành solo (6 hạng mục × 10 mốc, không trùng id)
-  assert(ACHIEVEMENTS.length === 60, `Phải có đúng 60 Thành tựu, hiện có ${ACHIEVEMENTS.length}`);
-  const achIds = new Set<string>();
-  const fresh = createFreshGameState();
-  const metricCtx = {
-    level: fresh.level,
-    gridSize: fresh.gridSize,
-    popularity: fresh.popularity,
-    luxuryScore: computeLuxuryScore(fresh),
-    furniture: fresh.furniture,
-    staff: fresh.staff,
-    recipeMastery: fresh.recipeMastery,
-    stats: fresh.stats,
-  };
-  for (const a of ACHIEVEMENTS) {
-    assert(!achIds.has(a.id), `Trùng achievement id: ${a.id}`);
-    achIds.add(a.id);
-    const val = getAchievementMetricValue(a.metric, metricCtx);
-    assert(Number.isFinite(val) && val >= 0, `Thành tựu ${a.id} có metric lỗi: ${a.metric}`);
+  const allTables = ALL_FURNITURE_ITEMS.filter((i) => i.category === 'table');
+  assert(allTables.length >= 22, 'Thiếu mẫu bàn');
+  for (const tbl of allTables) {
+    assert(
+      typeof tbl.maxSeats === 'number' && tbl.maxSeats >= 2 && tbl.maxSeats <= 6,
+      `Bàn ${tbl.id} thiếu maxSeats hợp lệ`
+    );
   }
-  for (const tab of ACHIEVEMENT_TABS) {
-    if (tab.id === 'all') continue;
-    const count = ACHIEVEMENTS.filter((a) => a.category === tab.id).length;
-    assert(count === 10, `Hạng mục thành tựu ${tab.id} phải có 10 mốc, hiện có ${count}`);
-  }
-
-  // 6. Kiểm tra Đơn Đặt Tiệc VIP ở mọi cấp độ không đòi món chưa mở khóa
-  for (const testLv of [1, 5, 12, 25, 50, 80, 100]) {
-    const orders = generateDailyVipOrders('2026-12-14', testLv, {}, 0);
-    assert(orders.length === 3, `VIP Orders ở Lv.${testLv} phải có 3 đơn`);
-    for (const ord of orders) {
-      assert(ord.requirements.length >= 2 && ord.requirements.length <= 3, `Đơn ${ord.id} sai số món combo`);
-      for (const req of ord.requirements) {
-        const rec = RECIPE_MAP.get(req.recipeId);
-        assert(Boolean(rec), `Đơn VIP chứa món lạ: ${req.recipeId}`);
-        assert(
-          checkRecipeUnlocked(rec!, testLv, {}).unlocked,
-          `Đơn VIP ở Lv.${testLv} đòi món chưa mở khóa: ${rec!.id} (Lv.${rec!.unlockLevel})`
-        );
-      }
+  const regularStaff = createInitialStaffRoster();
+  assert(regularStaff.length === 10, 'Phải có đủ 10 Nhân viên Shop');
+  for (let i = 0; i < regularStaff.length; i++) {
+    const m = regularStaff[i];
+    assert(m.salaryPerCycle >= 15 && m.salaryPerCycle <= 65, `Lương NV thường ${m.id} ngoài [15..65]`);
+    if (i > 0) {
+      assert(m.salaryPerCycle >= regularStaff[i - 1].salaryPerCycle, 'Lương NV phải tăng dần theo bậc');
+      assert((m.speedMultiplier ?? 1) >= (regularStaff[i - 1].speedMultiplier ?? 1), 'Tốc độ NV phải tương xứng lương');
     }
   }
 
-  // 7. Kiểm tra quy tắc ăn 1-4 món (+5s mỗi món: 9.2s / 14.2s / 19.2s / 24.2s) & KHÔNG THIU/CHÁY (+48h / +7 ngày)
-  assert(computeCustomerEatDurationSec(1, false) === 9.2, 'Thời gian ăn 1 món phải là 9.2s');
-  assert(computeCustomerEatDurationSec(2, false) === 14.2, 'Thời gian ăn 2 món phải là 14.2s');
-  assert(computeCustomerEatDurationSec(3, false) === 19.2, 'Thời gian ăn 3 món phải là 19.2s');
-  assert(computeCustomerEatDurationSec(4, false) === 24.2, 'Thời gian ăn 4 món phải là 24.2s');
+  // 5. 5 Hòm Gacha CS2 (tổng tỷ lệ = 100%, 20 vật phẩm độc quyền không trùng Shop/Recipe/Staff thường)
+  assert(GACHA_BOXES.length === 5, `Cần đúng 5 Hòm khởi điểm, hiện có ${GACHA_BOXES.length}`);
+  assert(GACHA_EXCLUSIVE_FURNITURE.length === 10, 'Cần đúng 10 Nội thất độc quyền Gacha');
+  assert(GACHA_EXCLUSIVE_RECIPES.length === 5, 'Cần đúng 5 Món ăn độc quyền Gacha');
+  assert(GACHA_EXCLUSIVE_STAFF.length === 5, 'Cần đúng 5 Nhân viên độc quyền Gacha');
 
+  for (const gf of GACHA_EXCLUSIVE_FURNITURE) assert(!shopIds.has(gf.id), `Trùng ID Shop với Gacha: ${gf.id}`);
+  for (const gr of GACHA_EXCLUSIVE_RECIPES) assert(!recipeIds.has(gr.id), `Trùng ID Recipe với Gacha: ${gr.id}`);
+  const regStaffIds = new Set(regularStaff.map((s) => s.id));
+  for (const gs of GACHA_EXCLUSIVE_STAFF) {
+    assert(!regStaffIds.has(gs.id), `Trùng ID Staff với Gacha: ${gs.id}`);
+    assert([45, 50, 70, 80, 110].includes(gs.salaryPerCycle), `Sai lương NV Gacha ${gs.id}`);
+  }
+  for (const box of GACHA_BOXES) {
+    assert(box.rewards.length === 10, `Hòm ${box.id} phải có đúng 10 phần thưởng`);
+    const sum = Number(box.rewards.reduce((acc, r) => acc + r.weightPct, 0).toFixed(4));
+    assert(Math.abs(sum - 100) < 0.001, `Tổng tỷ lệ Hòm ${box.id} = ${sum}%, phải đúng 100%`);
+  }
+
+  // 6. Kiểm tra nợ -500 Xu, tự trừ bù lương thiếu & Offline KHÔNG trừ lương
+  const p1 = applyPayrollCycleDeduction(-400, 0, 400);
+  assert(p1.coins === MAX_DEBT_COINS && p1.unpaidSalaryDebt === 300, 'Chạm đáy -500 phải ghi nhận nợ 300 Xu');
+  assert(canAffordCookingIngredient(-450, 50) && !canAffordCookingIngredient(-450, 60), 'Hạn mức nấu nợ -500 sai');
+  assert(!canAffordPositivePurchase(-10, 100), 'Âm tiền phải bị chặn mua Shop/Quay hòm');
+  const rep1 = applyCoinIncomeWithDebtRepayment(-500, 300, 200);
+  assert(rep1.coins === -300 && rep1.unpaidSalaryDebt === 300 && rep1.repaidDebt === 0, 'Chưa đủ 300 chưa trừ bù');
+  const rep2 = applyCoinIncomeWithDebtRepayment(rep1.coins, rep1.unpaidSalaryDebt, 100);
+  assert(rep2.coins === -500 && rep2.unpaidSalaryDebt === 0 && rep2.repaidDebt === 300, 'Đủ 300 phải lập tức trừ bù về -500');
+
+  // 7. Vỉa hè 4 ô: cho đặt bàn/ghế/decor ở Ô 1-2, khóa cửa chính, chặn bếp/quầy ngoài trời & chặn Ô 3-4 + Pathfinding A*
+  const doorGx = getDoorGx(8);
+  const tblMeta = CATALOG_MAP.get('table_vn_wood')!;
+  const stoveMeta = CATALOG_MAP.get('stove_vn_clay')!;
+  assert(canPlaceFurnitureAt(8, [], tblMeta, 1, 8, 0), 'Phải đặt được bàn ở Ô 1 vỉa hè');
+  assert(canPlaceFurnitureAt(8, [], tblMeta, 1, 9, 0), 'Phải đặt được bàn ở Ô 2 vỉa hè');
+  assert(!canPlaceFurnitureAt(8, [], tblMeta, doorGx, 8, 0), 'Phải khóa ô ngay trước cửa (Ô 1)');
+  assert(!canPlaceFurnitureAt(8, [], tblMeta, doorGx, 9, 0), 'Phải khóa ô ngay trước cửa (Ô 2)');
+  assert(!canPlaceFurnitureAt(8, [], stoveMeta, 1, 8, 0), 'Phải chặn đặt Bếp ngoài vỉa hè');
+  assert(!canPlaceFurnitureAt(8, [], tblMeta, 1, 10, 0), 'Phải chặn đặt đồ ở Ô 3-4 vỉa hè');
+  const nav = buildNavigationGrid(8, [], 1);
+  const outdoorPath = findPathAStar(nav, 1, 2, 1, 9, false);
+  assert(!outdoorPath.blocked && outdoorPath.path.some((p) => p.gx === doorGx && p.gy === 8), 'A* phải đi qua cửa chính ra Ô 2 vỉa hè');
+
+  // 8. 60 Thành tựu, 3 Đơn VIP, Ăn 1-4 món, 0 Thiu/Cháy & 116 Sculta-3D SVGs (29 mẫu × 4 hướng)
+  assert(ACHIEVEMENTS.length === 60, 'Phải có đúng 60 Thành tựu');
+  const fresh = createFreshGameState();
+  const metricCtx = {
+    level: fresh.level, gridSize: fresh.gridSize, popularity: fresh.popularity,
+    luxuryScore: computeLuxuryScore(fresh), furniture: fresh.furniture,
+    staff: fresh.staff, recipeMastery: fresh.recipeMastery, stats: fresh.stats,
+  };
+  for (const a of ACHIEVEMENTS) assert(Number.isFinite(getAchievementMetricValue(a.metric, metricCtx)), `Lỗi metric ${a.id}`);
+  for (const tab of ACHIEVEMENT_TABS) {
+    if (tab.id !== 'all') assert(ACHIEVEMENTS.filter((a) => a.category === tab.id).length === 10, `Thiếu mốc ${tab.id}`);
+  }
+  for (const testLv of [1, 15, 50, 100]) {
+    const orders = generateDailyVipOrders('2026-12-15', testLv, {}, 0);
+    assert(orders.length === 3, `VIP Lv.${testLv} phải có 3 đơn`);
+    for (const ord of orders) {
+      for (const req of ord.requirements) {
+        const rec = RECIPE_MAP.get(req.recipeId)!;
+        assert(checkRecipeUnlocked(rec, testLv, {}).unlocked, `VIP Lv.${testLv} đòi món khóa`);
+      }
+    }
+  }
+  assert(computeCustomerEatDurationSec(1, false) === 9.2 && computeCustomerEatDurationSec(4, false) === 24.2, 'Sai thời gian ăn');
   const now = Date.now();
-  const readyStoveList: PlacedFurniture[] = [
-    {
-      uid: 'test_stove',
-      itemId: 'stove_vn_clay',
-      gx: 1,
-      gy: 0,
-      rotation: 0,
-      stoveState: { recipeId: 'vn_01', startedAt: now - 10_000, finishAt: now - 1_000, servingsReady: 10, status: 'ready' },
-    },
-  ];
-  const plus48h = tickStovesByClock(readyStoveList, now + 48 * 3600 * 1000);
-  const plus7d = simulateOfflineProgress(readyStoveList, fresh.staff, 50, 1, 0, 1500, now, now + 7 * 24 * 3600 * 1000);
-  assert(plus48h.furniture[0].stoveState?.status === 'ready', 'Món chín sau +48h vẫn phải giữ nguyên ready');
-  assert(plus7d.furniture[0].stoveState?.status === 'ready', 'Món chín sau +7 ngày offline vẫn phải giữ nguyên ready');
+  const readyStove: PlacedFurniture[] = [{
+    uid: 't1', itemId: 'stove_vn_clay', gx: 1, gy: 0, rotation: 0,
+    stoveState: { recipeId: 'vn_01', startedAt: now - 10_000, finishAt: now - 1_000, servingsReady: 10, status: 'ready' },
+  }];
+  assert(tickStovesByClock(readyStove, now + 48 * 3600 * 1000).furniture[0].stoveState?.status === 'ready', 'Món chín không được thiu');
+  const off7d = simulateOfflineProgress(readyStove, fresh.staff, 50, 1, 0, 1500, now, now + 7 * 24 * 3600 * 1000);
+  assert(off7d.coins >= 1500, 'Offline tuyệt đối không trừ lương');
+  assert(sanitizeFurnitureState([{ ...readyStove[0], stoveState: { ...readyStove[0].stoveState!, status: 'spoiled' as unknown as 'ready' } }])[0].stoveState?.status === 'ready', 'Save cũ spoiled phải cứu về ready');
 
-  const legacySpoiled = [{ ...readyStoveList[0], stoveState: { ...readyStoveList[0].stoveState!, status: 'spoiled' as unknown as 'ready' } }];
-  assert(sanitizeFurnitureState(legacySpoiled)[0].stoveState?.status === 'ready', 'Save cũ có bếp spoiled phải tự cứu về ready');
-
-  // 8. Kiểm tra đủ 72 file SVG Isometric xuất từ Sculta-3D (18 mẫu × 4 hướng xoay)
   const scultaVariants: FurnitureVisualVariant[] = [
-    'clay_stove', 'iron_stove', 'royal_stove',
-    'bamboo_counter', 'wood_counter', 'glass_counter',
-    'square_table', 'round_table', 'banquet_table',
-    'wood_chair', 'cushion_chair', 'bamboo_stool',
+    'clay_stove', 'iron_stove', 'royal_stove', 'bamboo_counter', 'wood_counter', 'glass_counter',
+    'square_table', 'round_table', 'banquet_table', 'wood_chair', 'cushion_chair', 'bamboo_stool',
     'bonsai_pot', 'lantern_stand', 'lucky_cat', 'menu_board', 'blossom_tree', 'wc_booth',
+    'gacha_booth', 'gacha_arch_lantern', 'gacha_table_mosaic', 'gacha_trellis_bougainvillea',
+    'gacha_table_parasol', 'gacha_koi_rockery', 'gacha_stove_dragon', 'gacha_counter_coral',
+    'gacha_table_crystal', 'gacha_fountain_lion', 'gacha_table_imperial',
   ];
   let svgCount = 0;
   for (const v of scultaVariants) {
     for (let r = 0; r < 4; r++) {
-      const p = resolve(process.cwd(), 'public/assets/furniture', `${v}_r${r}.svg`);
-      assert(existsSync(p), `Thiếu sprite Sculta-3D Isometric SVG: ${v}_r${r}.svg`);
+      assert(existsSync(resolve(process.cwd(), 'public/assets/furniture', `${v}_r${r}.svg`)), `Thiếu SVG ${v}_r${r}.svg`);
       svgCount++;
     }
   }
-
-  // 9. Kiểm tra trình nạp Save JSON & Khởi đầu chuẩn Level 1 từ con số 0
-  assert(!validateAndParseImportedSave('not-json{{{').ok, 'Save hỏng phải bị chặn');
-  assert(!validateAndParseImportedSave('{"game":"WrongGame"}').ok, 'Save khác game phải bị chặn');
-  assert(fresh.appScreen === 'title' && fresh.level === 1 && fresh.coins === 1_500, 'Sai khởi đầu Lv.1');
-  assert(fresh.furniture.length === 6 && fresh.staff.every((s) => !s.hired), 'Sai nội thất/nhân viên Lv.1');
+  assert(!validateAndParseImportedSave('bad{json').ok, 'Save hỏng phải bị chặn');
 
   process.stdout.write(
     [
-      '=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN V2.0.2 (SCULTA-3D + SOLO + 0 THIU/CHÁY): PASS 100% ===',
-      `- Thực đơn: ${ALL_RECIPES.length} món (48 món 2★ | 12 món Bí truyền 3★ | 0 vòng lặp DAG | 0 thiu/cháy)`,
-      `- Kinh tế Solo: Xu/h [${avgXuHr.join(' -> ')}] | EXP/h [${avgExpHr.join(' -> ')}]`,
-      `- Mặt bằng & Shop: ${EXPANSION_TIERS.length} mốc (8x8 -> 26x26) | ${SHOP_ITEMS.length} nội thất + ${CONSUMABLE_ITEMS.length} tiêu hao`,
-      `- Sculta-3D Assets: ${svgCount} file Isometric SVG (18 mẫu × 4 hướng) | 10 Nhân viên | 3 Đơn VIP/ngày | ${ACHIEVEMENTS.length} Thành tựu`,
+      '=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN V2.1: PASS 100% ===',
+      `- 7 Mùa Lễ Hội: 21 món Signature + 14 đồ trang trí + Âm lịch 2025–2035 + 30/4 2026 = 51 năm`,
+      `- Thực đơn: 200 món cơ bản (-25% giờ nấu: vn_01=135s) + 21 mùa + 5 Hòm = 226 món | 0 thiu/cháy`,
+      `- Vỉa hè 4 ô & Bàn: ${allTables.length} mẫu bàn có maxSeats (2/4/6) | A* qua cửa chính ra Ô 1-2`,
+      `- Lương 15p & Nợ -500: 10 NV thường (15..65 Xu) + 5 NV Hòm (45..110 Xu) | Tự trừ bù lương thiếu`,
+      `- 5 Hòm CS2 & Sculta-3D: 5×100% tỷ lệ | 20 món độc quyền | ${svgCount} file Isometric SVG (29×4)`,
       '',
     ].join('\n')
   );

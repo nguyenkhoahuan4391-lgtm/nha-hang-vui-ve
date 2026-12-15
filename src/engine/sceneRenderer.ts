@@ -6,6 +6,7 @@ import { renderSceneAgent } from './characterRenderer';
 import { renderRestaurantEnvironment } from './environmentRenderer';
 import { renderFloatingTexts } from './furnitureOverlays';
 import { renderBuildGhost, renderPlacedFurniture } from './furnitureRenderer';
+import { renderOutdoorGachaBooth } from './gachaBoothRenderer';
 import { renderFloorHazard } from './hazardRenderer';
 import {
   getFurnitureDepthKey,
@@ -15,9 +16,11 @@ import {
   tileCenterToWorld,
 } from './isoMath';
 import type { RestaurantSimulation } from './sceneSimulation';
+import { drawSeasonalAmbientOverlayAndParticles } from './seasonalAtmosphereRenderer';
+import { getEffectiveVisualSeason, getSeasonDef } from './seasonEngine';
 
 // ============================================================================
-// TỔNG HỢP RENDER TOÀN CẢNH 2.5D V2.0.2 (SOLO EDITION, DỊCH GHẾ SÁT BÀN & Z-ORDER)
+// TỔNG HỢP RENDER TOÀN CẢNH 2.5D V2.1 (7 MÙA, VỈA HÈ 4 Ô & GIAN HÀNG QUAY HÒM)
 // ============================================================================
 
 interface DrawableEntity {
@@ -93,15 +96,20 @@ export function renderFullRestaurantScene(
   st: GameStoreState,
   sim: RestaurantSimulation,
   timeSec: number,
-  nowMs: number
+  nowMs: number,
+  hoveredGachaBooth = false
 ): void {
+  const seasonId = getEffectiveVisualSeason(st.previewSeasonId);
+  const seasonDef = getSeasonDef(seasonId);
+  const isGoldenHour = st.goldenHourUntil > nowMs;
+
   ctx.save();
   ctx.scale(dpr, dpr);
 
   const bg = ctx.createLinearGradient(0, 0, 0, viewH);
-  bg.addColorStop(0, '#DFF2BE');
-  bg.addColorStop(0.45, '#AED97E');
-  bg.addColorStop(1, '#88BC5B');
+  bg.addColorStop(0, seasonDef?.skyTop ?? '#DFF2BE');
+  bg.addColorStop(0.45, seasonDef?.skyMid ?? '#AED97E');
+  bg.addColorStop(1, seasonDef?.skyBottom ?? '#88BC5B');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, viewW, viewH);
 
@@ -119,8 +127,13 @@ export function renderFullRestaurantScene(
     cam,
     viewW,
     viewH,
-    st.restaurantName
+    st.restaurantName,
+    seasonId,
+    timeSec
   );
+
+  // Gian hàng Quay Hòm CS2 ngoài trời ở khu đất bên trái góc mặt tiền quán
+  renderOutdoorGachaBooth(ctx, st.gridSize, timeSec, hoveredGachaBooth);
 
   const hover = st.hoveredTile;
   const chairTucks = buildChairTableTuckMap(st.furniture);
@@ -146,7 +159,7 @@ export function renderFullRestaurantScene(
     if (!meta) continue;
     const { spanX, spanY } = getRotatedSpan(meta.width, meta.depth, placed.rotation);
     const origin = gridToWorld(placed.gx, placed.gy);
-    if (!isWorldPointInViewport(origin.wx, origin.wy, 120, 155, 100, cam.x, cam.y, cam.zoom, viewW, viewH)) {
+    if (!isWorldPointInViewport(origin.wx, origin.wy, 130, 165, 110, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;
     }
 
@@ -203,7 +216,7 @@ export function renderFullRestaurantScene(
     const sitBias = agent.seatedChairUid ? 0.04 : 0.02;
     drawables.push({
       depth: agent.gx + aOffGx + 0.5 + (agent.gy + aOffGy + 0.5) + sitBias,
-      draw: (c) => renderSceneAgent(c, agent, timeSec, aOffGx, aOffGy),
+      draw: (c) => renderSceneAgent(c, agent, timeSec, aOffGx, aOffGy, seasonId),
     });
   }
 
@@ -232,5 +245,8 @@ export function renderFullRestaurantScene(
   }
 
   ctx.restore();
+
+  // Lớp ánh sáng mùa lễ hội + hiệu ứng tuyết/hoa/đèn & hào quang Giờ Vàng phủ trong trẻo
+  drawSeasonalAmbientOverlayAndParticles(ctx, viewW, viewH, seasonId, timeSec, isGoldenHour);
   ctx.restore();
 }

@@ -1,4 +1,7 @@
+import { getSeasonDef, isSeasonalRecipeCookable } from '../../engine/seasonEngine';
 import type { CuisineId, RecipeDef, RecipeMastery } from '../../types/game';
+import { GACHA_EXCLUSIVE_RECIPES } from '../gachaExclusives';
+import { SEASONAL_RECIPES } from '../seasonalRecipes';
 import { CHINESE_RECIPES } from './chinese';
 import { DESSERTS_RECIPES } from './desserts';
 import { DRINKS_AND_LEGENDARY_RECIPES } from './drinks_legendary';
@@ -9,11 +12,13 @@ import { VIETNAMESE_RECIPES } from './vietnamese';
 import { WESTERN_RECIPES } from './western';
 
 // ============================================================================
-// TỔNG HỢP KHO DỮ LIỆU ĐỦ 200 MÓN ĂN TỪ 8 NỀN ẨM THỰC ĐỘC LẬP
+// TỔNG HỢP 200 MÓN CƠ BẢN (GIẢM 25% THỜI GIAN NẤU) + 21 MÓN 7 MÙA + 5 MÓN HÒM BÁU
 // ============================================================================
 
-export const CUISINE_TABS: readonly { id: CuisineId | 'all'; label: string; shortLabel: string }[] = [
-  { id: 'all', label: 'Tất cả (200)', shortLabel: 'Tất cả' },
+export const CUISINE_TABS: readonly { id: CuisineId | 'all' | 'seasonal' | 'gacha'; label: string; shortLabel: string }[] = [
+  { id: 'all', label: 'Tất cả món', shortLabel: 'Tất cả' },
+  { id: 'seasonal', label: 'Lễ hội theo mùa (21)', shortLabel: 'Mùa lễ hội' },
+  { id: 'gacha', label: 'Độc quyền Hòm (5)', shortLabel: 'Hòm báu' },
   { id: 'vietnamese', label: 'Việt Nam (34)', shortLabel: 'Việt Nam' },
   { id: 'chinese', label: 'Trung Hoa (26)', shortLabel: 'Trung Hoa' },
   { id: 'japanese', label: 'Nhật Bản (24)', shortLabel: 'Nhật Bản' },
@@ -24,6 +29,7 @@ export const CUISINE_TABS: readonly { id: CuisineId | 'all'; label: string; shor
   { id: 'drinks_legendary', label: 'Đồ uống & Bí truyền (22)', shortLabel: 'Bí truyền' },
 ] as const;
 
+// 200 món ăn cơ bản (dùng cho bảng thành tựu, VIP & validation chuẩn gốc)
 export const ALL_RECIPES: readonly RecipeDef[] = [
   ...VIETNAMESE_RECIPES,
   ...CHINESE_RECIPES,
@@ -35,8 +41,15 @@ export const ALL_RECIPES: readonly RecipeDef[] = [
   ...DRINKS_AND_LEGENDARY_RECIPES,
 ];
 
+// Toàn bộ món trong game (200 cơ bản + 21 Signature 7 mùa + 5 Độc quyền Hòm báu = 226 món)
+export const ALL_EXTENDED_RECIPES: readonly RecipeDef[] = [
+  ...ALL_RECIPES,
+  ...SEASONAL_RECIPES,
+  ...GACHA_EXCLUSIVE_RECIPES,
+];
+
 export const RECIPE_MAP: ReadonlyMap<string, RecipeDef> = new Map(
-  ALL_RECIPES.map((r) => [r.id, r])
+  ALL_EXTENDED_RECIPES.map((r) => [r.id, r])
 );
 
 export interface RecipeUnlockCheck {
@@ -47,8 +60,33 @@ export interface RecipeUnlockCheck {
 export function checkRecipeUnlocked(
   recipe: RecipeDef,
   playerLevel: number,
-  masteryMap: Record<string, RecipeMastery>
+  masteryMap: Record<string, RecipeMastery>,
+  ownedGachaRecipeIds: readonly string[] = [],
+  nowDate: Date = new Date()
 ): RecipeUnlockCheck {
+  // 1. Món Signature theo mùa: CHỈ nấu được khi đúng mùa lễ hội thật đang diễn ra (Preview-only bị khóa cứng!)
+  if (recipe.seasonId) {
+    if (!isSeasonalRecipeCookable(recipe.seasonId, nowDate)) {
+      const sDef = getSeasonDef(recipe.seasonId);
+      return {
+        unlocked: false,
+        reason: `Chỉ mở trong mùa ${sDef?.shortName ?? 'Lễ hội'} (${sDef?.dateRangeLabel ?? ''})`,
+      };
+    }
+    return { unlocked: true, reason: null };
+  }
+
+  // 2. Món Độc quyền Hòm báu: chỉ mở khi quay trúng Hòm tương ứng
+  if (recipe.gachaRarity) {
+    if (!ownedGachaRecipeIds.includes(recipe.id)) {
+      return {
+        unlocked: false,
+        reason: 'Độc quyền Quay Hòm Kho Báu',
+      };
+    }
+    return { unlocked: true, reason: null };
+  }
+
   if (playerLevel < recipe.unlockLevel) {
     return {
       unlocked: false,

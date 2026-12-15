@@ -11,6 +11,7 @@ import {
 import React, { useEffect, useState } from 'react';
 import { CATALOG_MAP } from '../constants/starterData';
 import { RECIPE_MAP } from '../data/recipes';
+import { countChairsAdjacentToTable, getTableMaxSeats } from '../engine/diningHelpers';
 import { gameActions, useGameStore } from '../store/useGameStore';
 import type { OrderedDishItem, TableDiningSnapshot } from '../types/game';
 import { DishArtwork } from './DishArtwork';
@@ -88,6 +89,8 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
   // -------------------- 1. THẺ THÔNG TIN BÀN ĂN --------------------
   if (meta.category === 'table') {
     const dirtyCount = placed.dirtyPlates ?? 0;
+    const maxSeats = getTableMaxSeats(meta);
+    const chairsPlaced = countChairsAdjacentToTable(furniture, placed);
     const dishes = tableSnap?.dishes.length ? tableSnap.dishes : (placed.activeDishes ?? []);
     const grouped = groupOrderedDishes(dishes);
     const status =
@@ -133,6 +136,20 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
+          <span className="px-2 py-0.5 rounded-lg bg-[#E0F2FE] text-[#0369A1] border border-[#0284C7]/40">
+            Tối đa {maxSeats} khách
+          </span>
+          <span className="px-2 py-0.5 rounded-lg bg-[#FDECC8] text-[#5C3A21] border border-[#5C3A21]/30">
+            Ghế đã kê: {chairsPlaced} / {maxSeats}
+          </span>
+          {meta.passiveTitle && (
+            <span className="px-2 py-0.5 rounded-lg bg-[#FAF5FF] text-[#7E22CE] border border-[#9333EA]/40">
+              ✦ {meta.passiveTitle}
+            </span>
+          )}
         </div>
 
         {status === 'eating' && grouped.length > 0 && (

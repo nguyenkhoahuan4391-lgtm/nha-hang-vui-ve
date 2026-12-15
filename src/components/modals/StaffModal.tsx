@@ -1,84 +1,121 @@
-import { BatteryCharging, Coffee, Coins, Lock, UserCheck, Users } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  BatteryCharging,
+  Clock,
+  Coffee,
+  Coins,
+  Lock,
+  Sparkles,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import React, { useState } from 'react';
+import { MAX_HIRED_STAFF, SALARY_CYCLE_SEC } from '../../constants/balance';
+import { GACHA_RARITY_META } from '../../data/gachaBoxes';
+import {
+  canAffordPositivePurchase,
+  computeTotalPayrollPerCycle,
+} from '../../store/financeAndPayroll';
 import { gameActions, useGameStore } from '../../store/useGameStore';
-import type { ChibiAppearance, StaffRole } from '../../types/game';
+import type { StaffRole } from '../../types/game';
 import { LandscapeModal } from './LandscapeModal';
+import { OwnerProfilePane } from './OwnerProfilePane';
 
 // ============================================================================
-// QUẢN LÝ CHỦ QUÁN & 10 NHÂN VIÊN (2 CỘT NGANG): ĐỔI 3 VAI TRÒ & HỒI THỂ LỰC
+// QUẢN LÝ NHÂN VIÊN V2.1: LƯƠNG 15 PHÚT, ĐẾM NGƯỢC QUỸ LƯƠNG, DỰ BỊ & SKILL GACHA
 // ============================================================================
 
 const ROLE_LABELS: Record<StaffRole, string> = {
-  chef: 'Đầu bếp (+4% tốc nấu)',
+  chef: 'Đầu bếp (Tự bưng món +4% tốc nấu)',
   waiter: 'Phục vụ (Bưng món)',
   janitor: 'Lao công (Dọn nhanh)',
 };
 
-const OUTFIT_COLORS = ['#DC2626', '#EA580C', '#0284C7', '#16A34A', '#9333EA', '#EC4899'];
-const HAIR_STYLES: ChibiAppearance['hairStyle'][] = ['short', 'ponytail', 'bun', 'bob', 'spiky'];
+function formatCountdownMMSS(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
 
 export const StaffModal: React.FC = () => {
   const activeModal = useGameStore((s) => s.activeModal);
   const level = useGameStore((s) => s.level);
   const coins = useGameStore((s) => s.coins);
-  const restaurantName = useGameStore((s) => s.restaurantName);
-  const owner = useGameStore((s) => s.owner);
   const staff = useGameStore((s) => s.staff);
+  const furniture = useGameStore((s) => s.furniture);
   const consumables = useGameStore((s) => s.consumables);
+  const payrollElapsedSec = useGameStore((s) => s.payrollElapsedSec);
+  const unpaidSalaryDebt = useGameStore((s) => s.unpaidSalaryDebt);
 
-  const [tab, setTab] = useState<'active' | 'hire' | 'owner'>('active');
-  const [ownerNameInput, setOwnerNameInput] = useState(owner.name);
-  const [restNameInput, setRestNameInput] = useState(restaurantName);
-  const [draftAppearance, setDraftAppearance] = useState<ChibiAppearance>(owner.appearance);
+  const [tab, setTab] = useState<'active' | 'reserve' | 'hire' | 'owner'>('active');
 
   if (activeModal !== 'staff') return null;
 
-  const hiredList = staff.filter((s) => s.hired);
+  const activeList = staff.filter((s) => s.hired && !s.isReserve);
+  const reserveList = staff.filter((s) => s.hired && s.isReserve);
+  const shopCandidates = staff.filter((s) => !s.gachaRarity);
+  const payroll = computeTotalPayrollPerCycle(staff, furniture);
+  const nextPayrollSec = Math.max(0, SALARY_CYCLE_SEC - payrollElapsedSec);
 
   const sidebar = (
     <>
       <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#7C5134] px-1">
         Nhân sự quán
       </div>
-      <button
-        type="button"
-        onClick={() => setTab('active')}
-        className={`min-h-9 px-2.5 py-1.5 rounded-xl text-left text-xs font-bold border cursor-pointer ${
-          tab === 'active'
-            ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
-            : 'bg-white/80 text-[#4A2E1B] border-[#5C3A21]/30'
-        }`}
-      >
-        Đội ngũ đang làm ({hiredList.length}/10)
-      </button>
-      <button
-        type="button"
-        onClick={() => setTab('hire')}
-        className={`min-h-9 px-2.5 py-1.5 rounded-xl text-left text-xs font-bold border cursor-pointer ${
-          tab === 'hire'
-            ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
-            : 'bg-white/80 text-[#4A2E1B] border-[#5C3A21]/30'
-        }`}
-      >
-        Tuyển bạn bè ({staff.length})
-      </button>
-      <button
-        type="button"
-        onClick={() => setTab('owner')}
-        className={`min-h-9 px-2.5 py-1.5 rounded-xl text-left text-xs font-bold border cursor-pointer ${
-          tab === 'owner'
-            ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
-            : 'bg-white/80 text-[#4A2E1B] border-[#5C3A21]/30'
-        }`}
-      >
-        Chủ quán & Biển hiệu
-      </button>
+      {(
+        [
+          ['active', `Đang làm (${activeList.length}/${MAX_HIRED_STAFF})`],
+          ['reserve', `Dự bị (${reserveList.length})`],
+          ['hire', `Tuyển nhân viên (${shopCandidates.length})`],
+          ['owner', 'Chủ quán & Biển hiệu'],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => setTab(id)}
+          className={`min-h-8 px-2.5 py-1.5 rounded-xl text-left text-xs font-bold border cursor-pointer ${
+            tab === id
+              ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
+              : 'bg-white/80 text-[#4A2E1B] border-[#5C3A21]/30'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
 
-      <div className="mt-auto pt-2 border-t border-[#5C3A21]/20">
+      {/* Quỹ lương định kỳ 15 phút (chỉ tính lúc mở game, không trừ khi tắt tab) */}
+      <div className="rounded-xl bg-[#FEF3C7] border border-[#D97706] p-2 space-y-0.5 text-[10px] font-bold text-[#4A2E1B]">
+        <div className="flex items-center justify-between">
+          <span>Quỹ lương / 15p:</span>
+          <span className="font-black text-[#B45309]">
+            {payroll.finalTotal.toLocaleString('vi-VN')} Xu
+          </span>
+        </div>
+        {payroll.discountRatio > 0 && (
+          <div className="text-[9px] text-[#15803D]">
+            Giảm -{Math.round(payroll.discountRatio * 100)}% từ Bàn Hoàng Gia 24K
+          </div>
+        )}
+        <div className="flex items-center justify-between text-[#7C5134]">
+          <span className="flex items-center gap-0.5">
+            <Clock className="w-3 h-3" /> Kỳ lương kế:
+          </span>
+          <span className="font-black">{formatCountdownMMSS(nextPayrollSec)}</span>
+        </div>
+        {unpaidSalaryDebt > 0 && (
+          <div className="text-[10px] font-black text-[#DC2626]">
+            Nợ lương chờ bù: {unpaidSalaryDebt.toLocaleString('vi-VN')} Xu
+          </div>
+        )}
+      </div>
+
+      <div className="mt-auto pt-1 border-t border-[#5C3A21]/20">
         <button
           type="button"
           onClick={() => gameActions.feedStaffConsumable('all', 'feast_meal')}
-          className="w-full min-h-10 px-2.5 py-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white border-2 border-[#4A2E1B] text-xs font-extrabold cursor-pointer"
+          className="w-full min-h-9 px-2.5 py-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white border-2 border-[#4A2E1B] text-xs font-extrabold cursor-pointer"
         >
           Suất ăn đại bổ 100% [×{consumables.feast_meal ?? 0}]
         </button>
@@ -88,170 +125,162 @@ export const StaffModal: React.FC = () => {
 
   return (
     <LandscapeModal
-      title="Quản Lý Nhân Viên & Thể Lực"
+      title="Quản Lý Nhân Viên, Quỹ Lương 15 Phút & Thể Lực"
       icon={<Users className="w-5 h-5" />}
       onClose={() => gameActions.setActiveModal('none')}
       sidebar={sidebar}
     >
       {tab === 'owner' ? (
-        <div className="max-w-md space-y-3">
-          <div>
-            <label className="block text-xs font-extrabold text-[#4A2E1B] mb-1">
-              Tên bảng hiệu nhà hàng
-            </label>
-            <input
-              id="restaurant-name-input"
-              name="restaurantName"
-              type="text"
-              value={restNameInput}
-              onChange={(e) => setRestNameInput(e.target.value)}
-              maxLength={28}
-              className="w-full h-10 px-3 rounded-xl bg-white border-2 border-[#5C3A21] text-xs font-bold"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-extrabold text-[#4A2E1B] mb-1">
-              Tên Chủ quán Chibi
-            </label>
-            <input
-              id="owner-name-input"
-              name="ownerName"
-              type="text"
-              value={ownerNameInput}
-              onChange={(e) => setOwnerNameInput(e.target.value)}
-              maxLength={22}
-              className="w-full h-10 px-3 rounded-xl bg-white border-2 border-[#5C3A21] text-xs font-bold"
-            />
-          </div>
-          <div>
-            <span className="block text-xs font-extrabold text-[#4A2E1B] mb-1">Kiểu tóc Chibi</span>
-            <div className="flex flex-wrap gap-2">
-              {HAIR_STYLES.map((hs) => (
-                <button
-                  key={hs}
-                  type="button"
-                  onClick={() => setDraftAppearance({ ...draftAppearance, hairStyle: hs })}
-                  className={`min-h-9 px-3 rounded-xl border text-xs font-bold cursor-pointer ${
-                    draftAppearance.hairStyle === hs
-                      ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
-                      : 'bg-[#FDECC8] text-[#4A2E1B] border-[#5C3A21]/40'
-                  }`}
-                >
-                  {hs}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <span className="block text-xs font-extrabold text-[#4A2E1B] mb-1">Màu trang phục</span>
-            <div className="flex items-center gap-2.5">
-              {OUTFIT_COLORS.map((col) => (
-                <button
-                  key={col}
-                  type="button"
-                  aria-label={`Chọn màu áo ${col}`}
-                  onClick={() => setDraftAppearance({ ...draftAppearance, outfitColor: col })}
-                  style={{ backgroundColor: col }}
-                  className={`w-9 h-9 rounded-xl border-2 cursor-pointer ${
-                    draftAppearance.outfitColor === col ? 'border-[#4A2E1B] scale-110' : 'border-white'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              gameActions.updateOwnerProfile(ownerNameInput, restNameInput, draftAppearance)
-            }
-            className="min-h-10 px-5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white border-2 border-[#4A2E1B] text-xs font-extrabold cursor-pointer"
-          >
-            Lưu diện mạo Chủ quán
-          </button>
-        </div>
+        <OwnerProfilePane />
       ) : tab === 'active' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          {hiredList.map((member) => {
-            const pct = Math.round(member.stamina);
-            const barCol = pct <= 20 ? 'bg-[#DC2626]' : pct <= 50 ? 'bg-[#F59E0B]' : 'bg-[#16A34A]';
+        activeList.length === 0 ? (
+          <div className="py-10 text-center text-xs font-bold text-[#7C5134]">
+            Chưa có nhân viên nào trên sàn. Hãy tuyển nhân viên hoặc hoán đổi từ Danh sách dự bị!
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {activeList.map((member) => {
+              const pct = Math.round(member.stamina);
+              const barCol = pct <= 20 ? 'bg-[#DC2626]' : pct <= 50 ? 'bg-[#F59E0B]' : 'bg-[#16A34A]';
+              const rm = member.gachaRarity ? GACHA_RARITY_META[member.gachaRarity] : null;
 
-            return (
-              <div
-                key={member.id}
-                className="rounded-2xl p-3 border-2 border-[#5C3A21]/35 bg-white flex flex-col gap-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-8 h-8 rounded-xl border-2 border-[#4A2E1B] shrink-0"
-                      style={{ backgroundColor: member.appearance.outfitColor }}
-                    />
-                    <div>
-                      <div className="font-extrabold text-xs sm:text-sm text-[#4A2E1B]">
-                        {member.name}
-                      </div>
-                      <div className="text-[10px] font-bold text-[#7C5134]">
-                        {ROLE_LABELS[member.role]}
+              return (
+                <div
+                  key={member.id}
+                  style={rm ? { borderColor: rm.border, backgroundColor: rm.bg } : undefined}
+                  className="rounded-2xl p-2.5 border-2 border-[#5C3A21]/35 bg-white flex flex-col gap-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-8 h-8 rounded-xl border-2 border-[#4A2E1B] shrink-0"
+                        style={{ backgroundColor: member.appearance.outfitColor }}
+                      />
+                      <div className="min-w-0">
+                        <div className="font-extrabold text-xs sm:text-sm text-[#4A2E1B] truncate">
+                          {member.name}
+                        </div>
+                        <div className="text-[10px] font-bold text-[#7C5134] flex flex-wrap items-center gap-1.5">
+                          <span>{ROLE_LABELS[member.role]}</span>
+                          <span className="px-1.5 rounded bg-[#FEF3C7] text-[#B45309]">
+                            Lương: {member.salaryPerCycle} Xu / 15p
+                          </span>
+                        </div>
                       </div>
                     </div>
+                    <span className="text-xs font-extrabold text-[#4A2E1B] shrink-0">
+                      {member.isResting ? 'Nghỉ (1.5x)' : pct === 0 ? '💤 Ngủ' : `${pct}%`}
+                    </span>
                   </div>
-                  <span className="text-xs font-extrabold text-[#4A2E1B]">
-                    {member.isResting ? 'Đang nghỉ (1.5x)' : pct === 0 ? '💤 Ngủ gục' : `${pct}%`}
-                  </span>
-                </div>
 
-                <div className="w-full h-2.5 bg-[#E7E5E4] rounded-full overflow-hidden border border-[#5C3A21]/40">
-                  <div className={`h-full ${barCol}`} style={{ width: `${pct}%` }} />
-                </div>
+                  {member.exclusiveSkillName && (
+                    <div className="rounded-xl bg-white/80 border border-[#5C3A21]/20 px-2 py-1 text-[10px] font-bold text-[#7E22CE]">
+                      <Sparkles className="w-3 h-3 inline mr-1" />
+                      {member.exclusiveSkillName}: {member.exclusiveSkillDesc}
+                    </div>
+                  )}
 
-                {/* Chuyển đổi linh hoạt 3 vai trò */}
-                <div className="flex items-center gap-1.5">
-                  {(['chef', 'waiter', 'janitor'] as const).map((r) => (
+                  <div className="w-full h-2 bg-[#E7E5E4] rounded-full overflow-hidden border border-[#5C3A21]/40">
+                    <div className={`h-full ${barCol}`} style={{ width: `${pct}%` }} />
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    {(['chef', 'waiter', 'janitor'] as const).map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => gameActions.setStaffRole(member.id, r)}
+                        className={`flex-1 min-h-7.5 rounded-xl border text-[11px] font-extrabold cursor-pointer ${
+                          member.role === r
+                            ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
+                            : 'bg-[#FDECC8] text-[#4A2E1B] border-[#5C3A21]/40'
+                        }`}
+                      >
+                        {r === 'chef' ? 'Đầu bếp' : r === 'waiter' ? 'Phục vụ' : 'Lao công'}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
                     <button
-                      key={r}
                       type="button"
-                      onClick={() => gameActions.setStaffRole(member.id, r)}
-                      className={`flex-1 min-h-8 rounded-xl border text-[11px] font-extrabold cursor-pointer ${
-                        member.role === r
-                          ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
-                          : 'bg-[#FDECC8] text-[#4A2E1B] border-[#5C3A21]/40'
+                      onClick={() => gameActions.toggleStaffRest(member.id)}
+                      className={`flex-1 min-h-8 px-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                        member.isResting
+                          ? 'bg-[#DCFCE7] text-[#15803D] border-[#16A34A]'
+                          : 'bg-[#FEF3C7] text-[#9A3412] border-[#5C3A21]/50'
                       }`}
                     >
-                      {r === 'chef' ? 'Đầu bếp' : r === 'waiter' ? 'Phục vụ' : 'Lao công'}
+                      <Coffee className="w-3 h-3" />
+                      {member.isResting ? 'Gọi làm' : 'Cho nghỉ'}
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => gameActions.feedStaffConsumable(member.id, 'energy_drink')}
+                      className="flex-1 min-h-8 px-2 rounded-xl bg-[#E0F2FE] hover:bg-[#BAE6FD] border border-[#0284C7] text-[11px] font-bold text-[#0369A1] flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <BatteryCharging className="w-3 h-3" /> +45% [×{consumables.energy_drink ?? 0}]
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => gameActions.moveActiveStaffToReserve(member.id)}
+                      title="Cất về danh sách dự bị"
+                      className="min-h-8 px-2 rounded-xl bg-[#F5F5F4] hover:bg-[#E7E5E4] border border-[#5C3A21]/40 text-[11px] font-bold text-[#5C3A21] cursor-pointer"
+                    >
+                      Dự bị
+                    </button>
+                  </div>
                 </div>
-
-                <div className="flex items-center gap-2 pt-1">
+              );
+            })}
+          </div>
+        )
+      ) : tab === 'reserve' ? (
+        reserveList.length === 0 ? (
+          <div className="py-10 text-center text-xs font-bold text-[#7C5134]">
+            Danh sách dự bị đang trống. Nhân viên quay trúng Hòm khi sàn đủ 10/10 sẽ tự cất tại đây để bạn hoán đổi bất cứ lúc nào!
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {reserveList.map((member) => {
+              const rm = member.gachaRarity ? GACHA_RARITY_META[member.gachaRarity] : null;
+              return (
+                <div
+                  key={member.id}
+                  style={rm ? { borderColor: rm.border, backgroundColor: rm.bg } : undefined}
+                  className="rounded-2xl p-3 border-2 border-[#5C3A21]/35 bg-white flex flex-col justify-between gap-2"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-sm text-[#4A2E1B]">{member.name}</span>
+                      <span className="px-2 py-0.5 rounded-lg bg-[#FEF3C7] text-[11px] font-extrabold text-[#B45309]">
+                        Lương: {member.salaryPerCycle} Xu / 15p
+                      </span>
+                    </div>
+                    {member.exclusiveSkillName && (
+                      <div className="text-[11px] font-bold text-[#7E22CE] mt-1">
+                        ✦ {member.exclusiveSkillName}: {member.exclusiveSkillDesc}
+                      </div>
+                    )}
+                  </div>
                   <button
                     type="button"
-                    onClick={() => gameActions.toggleStaffRest(member.id)}
-                    className={`flex-1 min-h-9 px-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
-                      member.isResting
-                        ? 'bg-[#DCFCE7] text-[#15803D] border-[#16A34A]'
-                        : 'bg-[#FEF3C7] text-[#9A3412] border-[#5C3A21]/50'
-                    }`}
+                    onClick={() => gameActions.swapReserveStaff(member.id)}
+                    className="min-h-9 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white border border-[#4A2E1B] text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    <Coffee className="w-3.5 h-3.5" />
-                    {member.isResting ? 'Gọi làm lại' : 'Cho nghỉ'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => gameActions.feedStaffConsumable(member.id, 'energy_drink')}
-                    className="flex-1 min-h-9 px-2.5 rounded-xl bg-[#E0F2FE] hover:bg-[#BAE6FD] border border-[#0284C7] text-xs font-bold text-[#0369A1] flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <BatteryCharging className="w-3.5 h-3.5" /> +45% [×{consumables.energy_drink ?? 0}]
+                    <ArrowLeftRight className="w-3.5 h-3.5" />
+                    {activeList.length < MAX_HIRED_STAFF ? 'Đưa ra sàn làm việc' : 'Hoán đổi lên sàn (10/10)'}
                   </button>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          {staff.map((m) => {
+          {shopCandidates.map((m) => {
             const locked = level < m.unlockLevel;
-            const canAfford = coins >= m.hireCostCoins;
+            const canAfford = canAffordPositivePurchase(coins, m.hireCostCoins);
 
             return (
               <div
@@ -259,15 +288,22 @@ export const StaffModal: React.FC = () => {
                 className="rounded-2xl p-3 border-2 border-[#5C3A21]/35 bg-white flex flex-col justify-between gap-2"
               >
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-1">
                     <span className="font-extrabold text-sm text-[#4A2E1B]">{m.name}</span>
-                    {m.hired && (
+                    {m.hired ? (
                       <span className="text-xs font-bold text-[#15803D] flex items-center gap-1">
                         <UserCheck className="w-4 h-4" /> Đã tuyển
+                      </span>
+                    ) : (
+                      <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[10px] font-extrabold text-[#B45309]">
+                        Lương: {m.salaryPerCycle} Xu / 15p
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-[#7C5134] mt-1">{m.bio}</p>
+                  <div className="text-[10px] font-bold text-[#15803D] mt-1">
+                    Tốc độ: ×{(m.speedMultiplier ?? 1).toFixed(2)} • Bền sức: +{Math.round((1 / (m.staminaDrainFactor ?? 1) - 1) * 100)}%
+                  </div>
                 </div>
 
                 {!m.hired && (

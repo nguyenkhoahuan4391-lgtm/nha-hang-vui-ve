@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SCULTA_GACHA_MODELS } from './scultaGachaModels.mjs';
 import { SCULTA_FURNITURE_MODELS } from './scultaModels.mjs';
 
 // ============================================================================
@@ -266,7 +267,8 @@ async function main() {
   let totalFiles = 0;
   let totalBytes = 0;
 
-  for (const model of SCULTA_FURNITURE_MODELS) {
+  const allModels = [...SCULTA_FURNITURE_MODELS, ...SCULTA_GACHA_MODELS];
+  for (const model of allModels) {
     const sess = engine.createSession();
     const obs = sess.eval(model.code, { strict: true });
     if (!obs.ok) {

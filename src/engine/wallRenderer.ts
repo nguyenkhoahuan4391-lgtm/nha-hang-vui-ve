@@ -1,6 +1,7 @@
-import type { FurnitureCatalogItem, GridSize } from '../types/game';
+import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, shadeHex, strokeHandDrawn } from './artPalette';
 import { gridToWorld, WALL_HEIGHT } from './isoMath';
+import { drawSeasonalWallDecor } from './seasonalAtmosphereRenderer';
 import { drawExtrudedSignboard3D, drawRecessedWindow3D } from './wallFixturesRenderer';
 
 // ============================================================================
@@ -13,7 +14,9 @@ export function drawVolumetricBackWalls(
   ctx: CanvasRenderingContext2D,
   gridSize: GridSize,
   wallItem: FurnitureCatalogItem,
-  restaurantName = 'VUI VẺ QUÁN'
+  restaurantName = 'VUI VẺ QUÁN',
+  seasonId: SeasonId | null = null,
+  timeSec = 0
 ): void {
   const wt = WALL_THICK_TILES;
   const H = WALL_HEIGHT;
@@ -123,6 +126,8 @@ export function drawVolumetricBackWalls(
   drawCornerPillar3D(ctx, -wt, -wt, wt, H + 5, wallItem);
   drawCornerPillar3D(ctx, -wt, gridSize - wt, wt, H + 4, wallItem);
   drawCornerPillar3D(ctx, gridSize - wt, -wt, wt, H + 4, wallItem);
+
+  drawSeasonalWallDecor(ctx, gridSize, seasonId, timeSec);
 
   ctx.restore();
 }

@@ -2,6 +2,7 @@ import { ACHIEVEMENTS, getAchievementMetricValue } from '../data/achievements';
 import { generateDailyVipOrders, getTodayDayKey } from '../data/vipOrders';
 import { soundEngine } from '../engine/audio';
 import { applyExpAndLevelUp } from '../engine/cookingEngine';
+import { applyCoinIncomeWithDebtRepayment } from './financeAndPayroll';
 import { computeLuxuryScore } from './storeHelpers';
 import type { GameStoreState } from './useGameStore';
 
@@ -63,12 +64,14 @@ export function createVipAndAchievementActions(
       );
 
       if (nowCompleted) {
+        const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, order.rewardCoins);
         const lvRes = applyExpAndLevelUp(s.level, s.exp, order.rewardExp);
         soundEngine.playSfx('fanfare');
         setState({
           furniture: nextFurniture,
           vipOrders: nextOrders,
-          coins: s.coins + order.rewardCoins,
+          coins: repaid.coins,
+          unpaidSalaryDebt: repaid.unpaidSalaryDebt,
           level: lvRes.level,
           exp: lvRes.exp,
           zingStars: s.zingStars + order.rewardStars,
@@ -83,7 +86,9 @@ export function createVipAndAchievementActions(
           },
         });
         showToast(
-          `Hoàn tất ${order.title}! Nhận +${order.rewardCoins.toLocaleString('vi-VN')} Xu & +${order.rewardStars} Zing Sao!`
+          repaid.repaidDebt > 0
+            ? `Đã tự động trả bù ${repaid.repaidDebt.toLocaleString('vi-VN')} Xu lương nhân viên còn thiếu`
+            : `Hoàn tất ${order.title}! Nhận +${order.rewardCoins.toLocaleString('vi-VN')} Xu & +${order.rewardStars} Zing Sao!`
         );
       } else {
         soundEngine.playSfx('coin_gain');
@@ -127,10 +132,12 @@ export function createVipAndAchievementActions(
       });
       if (cur < def.target) return;
 
+      const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, def.rewardCoins);
       const lvRes = applyExpAndLevelUp(s.level, s.exp, def.rewardExp);
       soundEngine.playSfx('fanfare');
       setState({
-        coins: s.coins + def.rewardCoins,
+        coins: repaid.coins,
+        unpaidSalaryDebt: repaid.unpaidSalaryDebt,
         level: lvRes.level,
         exp: lvRes.exp,
         zingStars: s.zingStars + def.rewardStars,
@@ -138,7 +145,9 @@ export function createVipAndAchievementActions(
         stats: { ...s.stats, totalCoinsEarned: s.stats.totalCoinsEarned + def.rewardCoins },
       });
       showToast(
-        `Nhận thành tựu "${def.title}": +${def.rewardCoins.toLocaleString('vi-VN')} Xu & +${def.rewardStars} Sao!`
+        repaid.repaidDebt > 0
+          ? `Đã tự động trả bù ${repaid.repaidDebt.toLocaleString('vi-VN')} Xu lương nhân viên còn thiếu`
+          : `Nhận thành tựu "${def.title}": +${def.rewardCoins.toLocaleString('vi-VN')} Xu & +${def.rewardStars} Sao!`
       );
     },
 
@@ -172,10 +181,12 @@ export function createVipAndAchievementActions(
         ids.push(r.id);
       }
 
+      const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, totalCoins);
       const lvRes = applyExpAndLevelUp(s.level, s.exp, totalExp);
       soundEngine.playSfx('fanfare');
       setState({
-        coins: s.coins + totalCoins,
+        coins: repaid.coins,
+        unpaidSalaryDebt: repaid.unpaidSalaryDebt,
         level: lvRes.level,
         exp: lvRes.exp,
         zingStars: s.zingStars + totalStars,
@@ -183,7 +194,9 @@ export function createVipAndAchievementActions(
         stats: { ...s.stats, totalCoinsEarned: s.stats.totalCoinsEarned + totalCoins },
       });
       showToast(
-        `Đã nhận gộp ${ready.length} Thành tựu (+${totalCoins.toLocaleString('vi-VN')} Xu, +${totalStars} Sao)!`
+        repaid.repaidDebt > 0
+          ? `Đã tự động trả bù ${repaid.repaidDebt.toLocaleString('vi-VN')} Xu lương nhân viên còn thiếu`
+          : `Đã nhận gộp ${ready.length} Thành tựu (+${totalCoins.toLocaleString('vi-VN')} Xu, +${totalStars} Sao)!`
       );
     },
   };

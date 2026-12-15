@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  Calendar,
   Download,
   Home,
   Music,
@@ -75,6 +76,14 @@ export const SettingsModal: React.FC = () => {
           {label}
         </button>
       ))}
+      <button
+        type="button"
+        onClick={() => gameActions.setActiveModal('season_catalog')}
+        className="mt-auto min-h-9 px-2.5 py-1.5 rounded-xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#4A2E1B] border-2 border-[#D97706] text-left text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+      >
+        <Calendar className="w-3.5 h-3.5 text-[#EA580C] shrink-0" />
+        Catalog 7 Mùa Lễ Hội
+      </button>
     </>
   );
 

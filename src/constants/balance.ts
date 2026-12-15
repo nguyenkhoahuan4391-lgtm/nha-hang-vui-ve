@@ -22,6 +22,12 @@ export const MAX_PLAYER_LEVEL = 100;
 export const MAX_HIRED_STAFF = 10;
 export const MAX_COOK_TIME_SEC = 24 * 3600; // Trần tối đa 24 giờ
 export const SELL_REFUND_RATIO = 0.5;
+export const SALARY_CYCLE_SEC = 15 * 60; // Chu kỳ trả lương 15 phút thời gian mở game thực tế
+export const MAX_DEBT_COINS = -500; // Hạn mức nợ tối đa -500 Xu (chỉ cho lương & nguyên liệu nấu)
+export const GOLDEN_FOUNTAIN_CYCLE_SEC = 180; // 3 phút mở game kích hoạt Giờ Vàng
+export const GOLDEN_FOUNTAIN_DURATION_SEC = 30; // 30 giây Giờ Vàng
+export const SIDEWALK_OUTDOOR_ROWS = 2; // Ô 1 & Ô 2 sát tường mặt tiền cho phép đặt đồ
+export const SIDEWALK_TOTAL_ROWS = 4; // Tổng độ sâu vỉa hè 4 ô
 
 // Đường cong EXP Solo nhẹ hơn ~20% (15 cấp đầu lên nhanh gọn)
 export function getExpRequiredForLevel(level: number): number {

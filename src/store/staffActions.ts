@@ -1,7 +1,8 @@
-import { RUSH_TICKET_DURATION_MS } from '../constants/balance';
+import { MAX_HIRED_STAFF, RUSH_TICKET_DURATION_MS } from '../constants/balance';
 import { CONSUMABLE_ITEMS } from '../data/shopItems';
 import { soundEngine } from '../engine/audio';
 import type { ChibiAppearance, ConsumableId, StaffRole } from '../types/game';
+import { canAffordPositivePurchase } from './financeAndPayroll';
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
@@ -39,8 +40,12 @@ export function createStaffAndConsumableActions(
       }
 
       const cost = meta.priceCoins ?? 200;
-      if (s.coins < cost) {
-        showToast(`Chưa đủ ${cost.toLocaleString('vi-VN')} Xu!`);
+      if (!canAffordPositivePurchase(s.coins, cost)) {
+        showToast(
+          s.coins < 0
+            ? 'Không thể mua vật phẩm khi số dư Xu đang âm!'
+            : `Chưa đủ ${cost.toLocaleString('vi-VN')} Xu!`
+        );
         return;
       }
       setState({
@@ -66,17 +71,29 @@ export function createStaffAndConsumableActions(
         showToast(`Cần đạt Cấp ${target.unlockLevel} để tuyển ${target.name}!`);
         return;
       }
-      if (s.coins < target.hireCostCoins) {
-        showToast(`Cần ${target.hireCostCoins.toLocaleString('vi-VN')} Xu để tuyển ${target.name}!`);
+      if (!canAffordPositivePurchase(s.coins, target.hireCostCoins)) {
+        showToast(
+          s.coins < 0
+            ? 'Không thể tuyển nhân viên mới khi số dư Xu đang âm!'
+            : `Cần ${target.hireCostCoins.toLocaleString('vi-VN')} Xu để tuyển ${target.name}!`
+        );
         return;
       }
+      const activeOnFloor = s.staff.filter((m) => m.hired && !m.isReserve).length;
+      const sendToReserve = activeOnFloor >= MAX_HIRED_STAFF;
       setState({
         coins: s.coins - target.hireCostCoins,
         staff: s.staff.map((m) =>
-          m.id === staffId ? { ...m, hired: true, stamina: 100, isResting: false } : m
+          m.id === staffId
+            ? { ...m, hired: true, stamina: 100, isResting: false, isReserve: sendToReserve }
+            : m
         ),
       });
-      showToast(`Chào mừng ${target.name} gia nhập đội ngũ nhà hàng!`);
+      showToast(
+        sendToReserve
+          ? `Đã tuyển ${target.name} vào Danh sách dự bị (sàn đủ 10/10 NV)!`
+          : `Chào mừng ${target.name} gia nhập đội ngũ (Lương ${target.salaryPerCycle} Xu/15p)!`
+      );
     },
 
     setStaffRole(staffId: string, role: StaffRole): void {

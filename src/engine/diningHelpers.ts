@@ -2,6 +2,7 @@ import { CUSTOMER_EAT_DURATION_SEC } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import type {
   Direction,
+  FurnitureCatalogItem,
   PlacedFurniture,
   SceneAgent,
   TableDiningSnapshot,
@@ -10,8 +11,14 @@ import type {
 import { getRotatedSpan } from './isoMath';
 
 // ============================================================================
-// HÀM TIỆN ÍCH BÀN ĂN V2.0.2: TÌM BÀN KỀ GHẾ, HƯỚNG MẶT KHÁCH & INSPECT 1-4 MÓN
+// HÀM TIỆN ÍCH BÀN ĂN V2.1: SỨC CHỨA MAX SEATS, ĐẾM GHẾ KÊ, HƯỚNG MẶT & COMBO 1-4
 // ============================================================================
+
+export function getTableMaxSeats(meta: FurnitureCatalogItem | undefined): number {
+  if (!meta) return 4;
+  if (typeof meta.maxSeats === 'number') return meta.maxSeats;
+  return meta.width > 1 || meta.depth > 1 ? 6 : 4;
+}
 
 export function findAdjacentTable(
   furniture: readonly PlacedFurniture[],
@@ -31,6 +38,52 @@ export function findAdjacentTable(
     }
     return false;
   });
+}
+
+export function countChairsAdjacentToTable(
+  furniture: readonly PlacedFurniture[],
+  table: PlacedFurniture
+): number {
+  const meta = CATALOG_MAP.get(table.itemId);
+  if (!meta || meta.category !== 'table') return 0;
+  const { spanX, spanY } = getRotatedSpan(meta.width, meta.depth, table.rotation);
+  let count = 0;
+  for (const f of furniture) {
+    if (CATALOG_MAP.get(f.itemId)?.category !== 'chair') continue;
+    let touches = false;
+    for (let dx = 0; dx < spanX && !touches; dx++) {
+      for (let dy = 0; dy < spanY && !touches; dy++) {
+        if (Math.abs(table.gx + dx - f.gx) + Math.abs(table.gy + dy - f.gy) === 1) {
+          touches = true;
+        }
+      }
+    }
+    if (touches) count++;
+  }
+  return count;
+}
+
+export function countActiveDinersAtTable(
+  agents: readonly SceneAgent[],
+  furniture: readonly PlacedFurniture[],
+  tableUid: string
+): number {
+  let count = 0;
+  for (const a of agents) {
+    if (a.kind !== 'customer' || a.state === 'leaving') continue;
+    if (a.diningTableUid === tableUid) {
+      count++;
+      continue;
+    }
+    if (a.seatedChairUid) {
+      const chair = furniture.find((f) => f.uid === a.seatedChairUid);
+      if (chair) {
+        const adj = findAdjacentTable(furniture, chair.gx, chair.gy);
+        if (adj?.uid === tableUid) count++;
+      }
+    }
+  }
+  return count;
 }
 
 export function computeChairFacingTowardTable(
@@ -54,8 +107,18 @@ export function computeChairFacingTowardTable(
   return dy >= 0 ? 1 : 3;
 }
 
-export function rollCustomerWantedDishCount(tutorialStep: TutorialStep): number {
+// Random đều 1–4 món (tăng +25% tỷ lệ gọi combo 3–4 món khi có Cổng Vòm Đèn Lồng Phố Cổ)
+export function rollCustomerWantedDishCount(
+  tutorialStep: TutorialStep,
+  hasComboBoostPassive = false,
+  isNobleCustomer = false
+): number {
   if (tutorialStep === 3) return 1;
+  if (isNobleCustomer) return 4;
+  if (hasComboBoostPassive) {
+    // Mặc định 3-4 món = 50% -> tăng +25% thành 75% gọi combo 3-4 món
+    return Math.random() < 0.75 ? (Math.random() < 0.5 ? 3 : 4) : Math.random() < 0.5 ? 1 : 2;
+  }
   return 1 + Math.floor(Math.random() * 4);
 }
 

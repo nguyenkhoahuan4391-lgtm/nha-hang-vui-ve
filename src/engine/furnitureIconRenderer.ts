@@ -27,7 +27,12 @@ export function getFurnitureIconSprite(item: FurnitureCatalogItem): HTMLCanvasEl
         const isTall =
           item.visualVariant === 'lantern_stand' ||
           item.visualVariant === 'blossom_tree' ||
-          item.visualVariant === 'wc_booth';
+          item.visualVariant === 'wc_booth' ||
+          item.visualVariant === 'gacha_arch_lantern' ||
+          item.visualVariant === 'gacha_trellis_bougainvillea' ||
+          item.visualVariant === 'gacha_table_parasol' ||
+          item.visualVariant === 'gacha_fountain_lion' ||
+          item.visualVariant === 'gacha_booth';
         // Cắt đúng vùng chứa vật thể từ sprite Sculta 392x392 (tâm chân 1x1 ~ 196, 300)
         if (isBanquet) {
           ctx.drawImage(scultaSprite, 74, 210, 290, 178, 4, 24, 120, 82);

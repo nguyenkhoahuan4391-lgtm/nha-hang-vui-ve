@@ -1,9 +1,15 @@
-import { EXPANSION_TIERS, SELL_REFUND_RATIO } from '../constants/balance';
+import { SELL_REFUND_RATIO } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import { soundEngine } from '../engine/audio';
-import { getRotatedSpan, rotateDirectionCW } from '../engine/isoMath';
-import type { FurnitureCatalogItem, GridSize, PlacedFurniture } from '../types/game';
-import { canPlaceFurnitureAt, computeLuxuryScore, findInitialPlacementTile } from './placementHelpers';
+import { rotateDirectionCW } from '../engine/isoMath';
+import { getSeasonDef, isSeasonalDecorBuyable } from '../engine/seasonEngine';
+import type { PlacedFurniture } from '../types/game';
+import { createExpansionAndSurfaceActions } from './expansionAndSurfaceActions';
+import {
+  applyCoinIncomeWithDebtRepayment,
+  canAffordPositivePurchase,
+} from './financeAndPayroll';
+import { canPlaceFurnitureAt, findInitialPlacementTile } from './placementHelpers';
 import { createSimTickActions } from './simTickActions';
 import type { GameStoreState } from './useGameStore';
 
@@ -24,10 +30,12 @@ export function createBuildAndSimActions(
   pushFloatingText: (gx: number, gy: number, text: string, color: string) => void,
   notifyListenersOnly: (next: GameStoreState) => void
 ) {
-  const simTick = createSimTickActions(getState, setState, pushFloatingText);
+  const simTick = createSimTickActions(getState, setState, showToast, pushFloatingText);
+  const expAndSurf = createExpansionAndSurfaceActions(getState, setState, showToast);
 
   return {
     ...simTick,
+    ...expAndSurf,
 
     toggleBuildMode(force?: boolean): void {
       const s = getState();
@@ -45,10 +53,19 @@ export function createBuildAndSimActions(
       const s = getState();
       const meta = CATALOG_MAP.get(itemId);
       if (!meta) return;
+      if (meta.gachaRarity) return showToast('Vật phẩm Độc quyền chỉ nhận từ Khu Quay Hòm!');
+      if (!isSeasonalDecorBuyable(meta.seasonId)) {
+        const sDef = getSeasonDef(meta.seasonId ?? null);
+        return showToast(`Đồ mùa ${sDef?.shortName ?? 'lễ hội'} chỉ bán khi mùa đang diễn ra!`);
+      }
       if (s.level < meta.unlockLevel) return showToast(`Mở khóa ở Cấp ${meta.unlockLevel}!`);
       if (meta.category === 'floor' || meta.category === 'wall') return this.applySurface(meta);
-      if (s.coins < meta.priceCoins) {
-        return showToast(`Chưa đủ ${meta.priceCoins.toLocaleString('vi-VN')} Xu!`);
+      if (!canAffordPositivePurchase(s.coins, meta.priceCoins)) {
+        return showToast(
+          s.coins < 0
+            ? 'Không thể mua đồ Cửa hàng khi số dư Xu đang âm!'
+            : `Chưa đủ ${meta.priceCoins.toLocaleString('vi-VN')} Xu!`
+        );
       }
 
       const spot = findInitialPlacementTile(s.gridSize, s.furniture, meta, 0);
@@ -75,10 +92,19 @@ export function createBuildAndSimActions(
       const s = getState();
       const meta = CATALOG_MAP.get(itemId);
       if (!meta) return;
+      if (meta.gachaRarity) return showToast('Vật phẩm Độc quyền chỉ nhận từ Khu Quay Hòm!');
+      if (!isSeasonalDecorBuyable(meta.seasonId)) {
+        const sDef = getSeasonDef(meta.seasonId ?? null);
+        return showToast(`Đồ mùa ${sDef?.shortName ?? 'lễ hội'} chỉ bán khi mùa đang diễn ra!`);
+      }
       if (s.level < meta.unlockLevel) return showToast(`Mở khóa ở Cấp ${meta.unlockLevel}!`);
       if (meta.category === 'floor' || meta.category === 'wall') return this.applySurface(meta);
-      if (s.coins < meta.priceCoins) {
-        return showToast(`Chưa đủ ${meta.priceCoins.toLocaleString('vi-VN')} Xu!`);
+      if (!canAffordPositivePurchase(s.coins, meta.priceCoins)) {
+        return showToast(
+          s.coins < 0
+            ? 'Không thể mua đồ Cửa hàng khi số dư Xu đang âm!'
+            : `Chưa đủ ${meta.priceCoins.toLocaleString('vi-VN')} Xu!`
+        );
       }
       setState({
         coins: s.coins - meta.priceCoins,
@@ -215,8 +241,8 @@ export function createBuildAndSimActions(
       });
 
       if (draft.mode === 'place_catalog') {
-        if (s.coins < meta.priceCoins) {
-          return showToast(`Chưa đủ ${meta.priceCoins.toLocaleString('vi-VN')} Xu!`);
+        if (!canAffordPositivePurchase(s.coins, meta.priceCoins)) {
+          return showToast(`Chưa đủ ${meta.priceCoins.toLocaleString('vi-VN')} Xu dương!`);
         }
         const finishTut4 = s.tutorialStep === 4;
         setState({
@@ -276,60 +302,21 @@ export function createBuildAndSimActions(
       if (!target) return;
       const meta = CATALOG_MAP.get(target.itemId);
       const refund = Math.floor((meta?.priceCoins ?? 0) * SELL_REFUND_RATIO);
+      const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, refund);
       setState({
-        coins: s.coins + refund,
+        coins: repaid.coins,
+        unpaidSalaryDebt: repaid.unpaidSalaryDebt,
         furniture: s.furniture.filter((f) => f.uid !== target.uid),
         selectedPlacedUid: null,
         layoutVersion: s.layoutVersion + 1,
       });
-      showToast(`Đã bán ${meta?.name ?? 'nội thất'} (+${refund.toLocaleString('vi-VN')} Xu)`);
-    },
-
-    applySurface(meta: FurnitureCatalogItem): void {
-      const s = getState();
-      const owned = s.ownedSurfaces.includes(meta.id);
-      if (!owned && s.coins < meta.priceCoins) {
-        return showToast(`Cần ${meta.priceCoins.toLocaleString('vi-VN')} Xu để mua ${meta.name}!`);
+      if (repaid.repaidDebt > 0) {
+        showToast(
+          `Đã tự động trả bù ${repaid.repaidDebt.toLocaleString('vi-VN')} Xu lương nhân viên còn thiếu`
+        );
+      } else {
+        showToast(`Đã bán ${meta?.name ?? 'nội thất'} (+${refund.toLocaleString('vi-VN')} Xu)`);
       }
-      setState({
-        coins: owned ? s.coins : s.coins - meta.priceCoins,
-        ownedSurfaces: owned ? s.ownedSurfaces : [...s.ownedSurfaces, meta.id],
-        floorId: meta.category === 'floor' ? meta.id : s.floorId,
-        wallId: meta.category === 'wall' ? meta.id : s.wallId,
-      });
-      showToast(`Đã ốp ${meta.name}!`);
-    },
-
-    expandToTier(targetSize: GridSize, sandboxFree = false): void {
-      const s = getState();
-      const tierInfo = EXPANSION_TIERS.find((t) => t.size === targetSize);
-      if (!tierInfo) return;
-
-      if (!sandboxFree) {
-        const lux = computeLuxuryScore(s);
-        if (s.level < tierInfo.requiredLevel) return showToast(`Cần Cấp ${tierInfo.requiredLevel}!`);
-        if (lux < tierInfo.requiredLuxury) return showToast(`Cần Độ sang trọng ${tierInfo.requiredLuxury}!`);
-        if (s.coins < tierInfo.priceCoins) {
-          return showToast(`Chưa đủ ${tierInfo.priceCoins.toLocaleString('vi-VN')} Xu!`);
-        }
-      }
-      if (targetSize < s.gridSize) {
-        const hasOut = s.furniture.some((f) => {
-          const m = CATALOG_MAP.get(f.itemId);
-          if (!m) return false;
-          const sp = getRotatedSpan(m.width, m.depth, f.rotation);
-          return f.gx + sp.spanX > targetSize || f.gy + sp.spanY > targetSize;
-        });
-        if (hasOut) return showToast('Hãy cất đồ ở rìa ngoài trước khi thu nhỏ mặt bằng!');
-      }
-
-      setState({
-        coins: sandboxFree ? s.coins : s.coins - tierInfo.priceCoins,
-        gridSize: targetSize,
-        layoutVersion: s.layoutVersion + 1,
-        activeModal: 'none',
-      });
-      showToast(`Mặt bằng quán hiện tại: ${targetSize}×${targetSize} (${tierInfo.name})!`);
     },
 
     cancelDraft(): void {

@@ -1,14 +1,16 @@
 import { useSyncExternalStore } from 'react';
 import { AUTO_SAVE_INTERVAL_MS, getExpRequiredForLevel } from '../constants/balance';
 import { soundEngine } from '../engine/audio';
+import { getEffectiveVisualSeason, getSeasonDef } from '../engine/seasonEngine';
 import type {
   AppScreen, AudioSettings, BuildDraft, ChibiAppearance, ConsumableId,
   FloatingText, FloorHazard, GridPos, GridSize,
   OfflineReport, OwnerProfile, PlacedFurniture,
-  PlayerStats, RecipeMastery, StaffMember, TutorialStep, VipOrder,
+  PlayerStats, RecipeMastery, SeasonId, StaffMember, TutorialStep, VipOrder,
 } from '../types/game';
 import { createBuildAndSimActions } from './buildAndSimActions';
 import { createCookingAndStaffActions } from './cookingAndStaffActions';
+import { createGachaActions } from './gachaActions';
 import { exportSavePayloadToJson, validateAndParseImportedSave } from './saveExportImport';
 import {
   applyPersistedPayloadToState, canPlaceFurnitureAt, computeLuxuryScore,
@@ -33,7 +35,9 @@ export type ActiveModalId =
   | 'vip'
   | 'achievements'
   | 'settings'
-  | 'offline_summary';
+  | 'offline_summary'
+  | 'season_catalog'
+  | 'gacha';
 
 export interface GameStoreState {
   appScreen: AppScreen;
@@ -53,6 +57,7 @@ export interface GameStoreState {
   inventory: Record<string, number>;
   consumables: Record<ConsumableId, number>;
   ownedSurfaces: string[];
+  ownedGachaRecipes: string[];
   recipeMastery: Record<string, RecipeMastery>;
   owner: OwnerProfile;
   staff: StaffMember[];
@@ -64,6 +69,12 @@ export interface GameStoreState {
   stats: PlayerStats;
   audio: AudioSettings;
   rushBoostUntil: number;
+  payrollElapsedSec: number;
+  unpaidSalaryDebt: number;
+  customersServedCount: number;
+  goldenFountainElapsedSec: number;
+  goldenHourUntil: number;
+  previewSeasonId: SeasonId | null;
   lastSavedAt: number;
   offlineReport: OfflineReport | null;
   layoutVersion: number;
@@ -105,6 +116,7 @@ function showToast(msg: string): void {
 
 const cookingStaffActions = createCookingAndStaffActions(() => state, setState, showToast);
 const vipAchActions = createVipAndAchievementActions(() => state, setState, showToast);
+const gachaActions = createGachaActions(() => state, setState, showToast);
 const buildSimActions = createBuildAndSimActions(
   () => state,
   setState,
@@ -119,30 +131,36 @@ const buildSimActions = createBuildAndSimActions(
 export const gameActions = {
   ...cookingStaffActions,
   ...vipAchActions,
+  ...gachaActions,
   ...buildSimActions,
   showToast,
+
+  setPreviewSeason(seasonId: SeasonId | null): void {
+    const visualSeason = getEffectiveVisualSeason(seasonId);
+    soundEngine.setSeasonTheme(visualSeason);
+    setState({ previewSeasonId: seasonId, activeModal: seasonId ? 'none' : state.activeModal }, true);
+    if (seasonId) {
+      const def = getSeasonDef(seasonId);
+      showToast(`Đang xem trước mùa ${def?.name ?? ''} (Chỉ xem không khí, không mở món/shop trái mùa)`);
+    } else {
+      showToast('Đã thoát chế độ Xem trước — trở về mùa hiện tại!');
+    }
+  },
 
   openCreateRestaurantModal(): void {
     soundEngine.unlock();
     setState({ isCreateModalOpen: true }, true);
   },
-
   closeCreateRestaurantModal(): void {
     setState({ isCreateModalOpen: false }, true);
   },
-
-  startNewRestaurant(
-    restaurantNameInput: string,
-    ownerNameInput: string,
-    appearance: ChibiAppearance
-  ): void {
-    const restName = restaurantNameInput.trim() || 'Bếp Nhỏ Phố Cổ';
-    const ownerName = ownerNameInput.trim() || 'Chủ Quán Trẻ';
+  startNewRestaurant(restInput: string, ownerInput: string, appearance: ChibiAppearance): void {
+    const restName = restInput.trim() || 'Bếp Nhỏ Phố Cổ';
+    const ownerName = ownerInput.trim() || 'Chủ Quán Trẻ';
     const fresh = createFreshGameState(Date.now());
     const prevAudio = state.audio;
     soundEngine.unlock();
     soundEngine.syncSettings(prevAudio);
-
     state = {
       ...fresh,
       audio: prevAudio,
@@ -151,45 +169,21 @@ export const gameActions = {
       isPlayerInitialized: true,
       tutorialStep: 1,
       restaurantName: restName,
-      owner: {
-        name: ownerName,
-        appearance,
-      },
+      owner: { name: ownerName, appearance },
     };
     persistGameState(state);
     notifyAll();
     soundEngine.playSfx('fanfare');
     showToast(`Khai trương "${restName}" hồng phát! Bắt đầu từ Cấp 1 nhé!`);
   },
-
   continueSavedRestaurant(): void {
-    if (!state.isPlayerInitialized) {
-      setState({ isCreateModalOpen: true }, true);
-      return;
-    }
+    if (!state.isPlayerInitialized) return setState({ isCreateModalOpen: true }, true);
     soundEngine.unlock();
-    setState(
-      {
-        appScreen: 'playing',
-        isCreateModalOpen: false,
-        activeModal: state.offlineReport ? 'offline_summary' : 'none',
-      },
-      true
-    );
+    setState({ appScreen: 'playing', isCreateModalOpen: false, activeModal: state.offlineReport ? 'offline_summary' : 'none' }, true);
   },
-
   returnToTitleScreen(): void {
     persistGameState(state);
-    setState(
-      {
-        appScreen: 'title',
-        activeModal: 'none',
-        buildMode: false,
-        inspectedFurnitureUid: null,
-        selectedStoveUid: null,
-      },
-      true
-    );
+    setState({ appScreen: 'title', activeModal: 'none', buildMode: false, inspectedFurnitureUid: null, selectedStoveUid: null }, true);
   },
 
   skipTutorial(): void {

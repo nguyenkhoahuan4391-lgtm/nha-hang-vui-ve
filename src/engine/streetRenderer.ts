@@ -1,4 +1,4 @@
-import type { FurnitureCatalogItem, GridSize } from '../types/game';
+import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, getCachedSprite, shadeHex, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
 import {
@@ -9,13 +9,14 @@ import {
   TILE_H,
   TILE_W,
 } from './isoMath';
+import { drawSeasonalOuterSidewalkDecor } from './seasonalAtmosphereRenderer';
 import { drawDoorPillar, drawSidewalkLampWithPedestal } from './wallFixturesRenderer';
 
 // ============================================================================
-// BỜ TƯỜNG THẤP MẶT TIỀN KHOÉT HỞ CỬA CHÍNH, VỈA HÈ & GỜ BÓ VỈA 3D
+// BỜ TƯỜNG THẤP MẶT TIỀN, VỈA HÈ 4 Ô (Ô 1-2 ĐẶT ĐỒ NGOÀI TRỜI, Ô 3-4 PHỐ MÙA)
 // ============================================================================
 
-type StreetRowKind = 'sidewalk' | 'road_top' | 'road_bottom' | 'curb_lawn';
+type StreetRowKind = 'patio' | 'sidewalk' | 'road_top' | 'road_bottom' | 'curb_lawn';
 
 function getStreetTileSprite(kind: StreetRowKind, isEven: boolean): HTMLCanvasElement {
   const key = `street_v201:${kind}:${isEven ? '0' : '1'}`;
@@ -40,6 +41,11 @@ function getStreetTileSprite(kind: StreetRowKind, isEven: boolean): HTMLCanvasEl
         ctx.lineTo(cx + 9, topY + TILE_H - 4);
         strokeHandDrawn(ctx, 2.4, '#FDE68A');
       }
+    } else if (kind === 'patio') {
+      ctx.fillStyle = isEven ? '#F9EED8' : '#F0DFBF';
+      ctx.fill();
+      strokeHandDrawn(ctx, 1.25, 'rgba(124, 81, 52, 0.36)');
+      drawGlossHighlight(ctx, cx - 7, topY + HALF_H - 3, 6, 2.2, -0.4, 0.28);
     } else if (kind === 'sidewalk') {
       ctx.fillStyle = isEven ? '#F5E6CB' : '#EAD5B3';
       ctx.fill();
@@ -60,14 +66,19 @@ export function drawFrontStreetAndPerimeter(
   wallItem: FurnitureCatalogItem,
   cam: CameraState,
   viewW: number,
-  viewH: number
+  viewH: number,
+  buildMode = false,
+  seasonId: SeasonId | null = null
 ): void {
+  // Vỉa hè mở rộng đủ 4 ô: Ô 1-2 sát quán (patio đặt đồ), Ô 3-4 sát lòng đường (đi dạo & lễ hội)
   const rows: { gy: number; kind: StreetRowKind }[] = [
-    { gy: gridSize, kind: 'sidewalk' },
-    { gy: gridSize + 1, kind: 'sidewalk' },
-    { gy: gridSize + 2, kind: 'road_top' },
-    { gy: gridSize + 3, kind: 'road_bottom' },
-    { gy: gridSize + 4, kind: 'curb_lawn' },
+    { gy: gridSize, kind: 'patio' },
+    { gy: gridSize + 1, kind: 'patio' },
+    { gy: gridSize + 2, kind: 'sidewalk' },
+    { gy: gridSize + 3, kind: 'sidewalk' },
+    { gy: gridSize + 4, kind: 'road_top' },
+    { gy: gridSize + 5, kind: 'road_bottom' },
+    { gy: gridSize + 6, kind: 'curb_lawn' },
   ];
 
   const minGx = -18;
@@ -84,20 +95,40 @@ export function drawFrontStreetAndPerimeter(
       ) {
         continue;
       }
-      const sprite = getStreetTileSprite(row.kind, (gx + row.gy) % 2 === 0);
+      const isPlayerPatioTile =
+        row.kind === 'patio' && gx >= 0 && gx < gridSize;
+      const tileKind = isPlayerPatioTile ? 'patio' : row.kind === 'patio' ? 'sidewalk' : row.kind;
+      const sprite = getStreetTileSprite(tileKind, (gx + row.gy) % 2 === 0);
       ctx.drawImage(sprite, top.wx - HALF_W - 4, top.wy + 6);
+
+      if (buildMode && isPlayerPatioTile) {
+        const isDoorBlocked = gx === doorGx;
+        ctx.beginPath();
+        ctx.moveTo(top.wx, top.wy + 6);
+        ctx.lineTo(top.wx + HALF_W, top.wy + HALF_H + 6);
+        ctx.lineTo(top.wx, top.wy + TILE_H + 6);
+        ctx.lineTo(top.wx - HALF_W, top.wy + HALF_H + 6);
+        ctx.closePath();
+        ctx.fillStyle = isDoorBlocked
+          ? 'rgba(220, 38, 38, 0.24)'
+          : 'rgba(22, 163, 74, 0.14)';
+        ctx.fill();
+        strokeHandDrawn(ctx, 1.2, isDoorBlocked ? 'rgba(220, 38, 38, 0.7)' : 'rgba(21, 128, 61, 0.55)');
+      }
     }
   }
 
   drawSidewalkCurbs3D(ctx, gridSize, minGx, maxGx);
   drawLowPerimeterWallsWithDoorCutout(ctx, gridSize, doorGx, wallItem);
 
-  for (const lampGx of [-2, doorGx - 2.5, doorGx + 3.5, gridSize + 2.5]) {
-    const lp = gridToWorld(lampGx, gridSize + 1.55);
+  // Đẩy đèn đường ra rìa Ô 4 sát lòng đường & trang trí lễ hội dọc Ô 3-4
+  for (const lampGx of [-2.4, doorGx - 2.6, doorGx + 3.5, gridSize + 2.5]) {
+    const lp = gridToWorld(lampGx, gridSize + 3.45);
     if (isWorldPointInViewport(lp.wx, lp.wy, 55, 75, 35, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       drawSidewalkLampWithPedestal(ctx, lp.wx, lp.wy + 10);
     }
   }
+  drawSeasonalOuterSidewalkDecor(ctx, gridSize, doorGx, seasonId, cam, viewW, viewH);
 }
 
 function drawSidewalkCurbs3D(
@@ -107,8 +138,8 @@ function drawSidewalkCurbs3D(
   maxGx: number
 ): void {
   ctx.save();
-  const cStart = gridToWorld(minGx, gridSize + 2);
-  const cEnd = gridToWorld(maxGx + 1, gridSize + 2);
+  const cStart = gridToWorld(minGx, gridSize + 4);
+  const cEnd = gridToWorld(maxGx + 1, gridSize + 4);
   ctx.fillStyle = '#C6AE87';
   ctx.beginPath();
   ctx.moveTo(cStart.wx, cStart.wy + 4);

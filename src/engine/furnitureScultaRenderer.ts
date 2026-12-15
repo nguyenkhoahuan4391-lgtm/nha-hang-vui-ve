@@ -27,6 +27,17 @@ const SCULTA_SUPPORTED_VARIANTS: ReadonlySet<FurnitureVisualVariant> = new Set<F
   'menu_board',
   'blossom_tree',
   'wc_booth',
+  'gacha_arch_lantern',
+  'gacha_table_mosaic',
+  'gacha_trellis_bougainvillea',
+  'gacha_table_parasol',
+  'gacha_koi_rockery',
+  'gacha_stove_dragon',
+  'gacha_counter_coral',
+  'gacha_table_crystal',
+  'gacha_fountain_lion',
+  'gacha_table_imperial',
+  'gacha_booth',
 ]);
 
 const rawSvgCache = new Map<string, string>();
@@ -159,6 +170,7 @@ if (typeof window !== 'undefined') {
     'bamboo_counter',
     'square_table',
     'wood_chair',
+    'gacha_booth',
   ];
   for (const v of starterVariants) {
     void fetchRawScultaSvg(v, 0);

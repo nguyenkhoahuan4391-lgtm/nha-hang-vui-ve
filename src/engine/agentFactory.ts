@@ -68,16 +68,23 @@ export function syncStaffSceneAgents(
   gridSize: GridSize,
   navGrid: NavigationGrid | null,
   owner: OwnerProfile,
-  staffRoster: readonly StaffMember[]
+  staffRoster: readonly StaffMember[],
+  isGoldenHour = false
 ): SceneAgent[] {
   const nonStaff = existingAgents.filter((a) => a.kind === 'customer' || a.kind === 'pedestrian');
   const prevMap = new Map(existingAgents.map((a) => [a.id, a]));
+  const goldenMult = isGoldenHour ? 1.2 : 1.0;
 
   // 1. Chủ quán (luôn hiện diện điều hành & tự tay bưng món khi chưa thuê phục vụ)
   const prevOwner = prevMap.get('staff_owner');
   const ownerSpot = findNearestOpenTile(navGrid, Math.min(gridSize - 2, 3), 2);
   const ownerAgent: SceneAgent = prevOwner
-    ? { ...prevOwner, name: owner.name, appearance: owner.appearance }
+    ? {
+        ...prevOwner,
+        name: owner.name,
+        appearance: owner.appearance,
+        speed: STAFF_WALK_SPEED_TILES_PER_SEC * goldenMult,
+      }
     : {
         id: 'staff_owner',
         name: owner.name,
@@ -89,7 +96,7 @@ export function syncStaffSceneAgents(
         facing: 0,
         path: [],
         pathIndex: 0,
-        speed: STAFF_WALK_SPEED_TILES_PER_SEC,
+        speed: STAFF_WALK_SPEED_TILES_PER_SEC * goldenMult,
         state: 'idle',
         waitTimer: 0.3,
         bubble: null,
@@ -99,8 +106,8 @@ export function syncStaffSceneAgents(
         stamina: 100,
       };
 
-  // 2. Danh sách nhân viên đã tuyển và không trong chế độ nghỉ trong phòng
-  const activeStaff = staffRoster.filter((s) => s.hired && !s.isResting);
+  // 2. Danh sách nhân viên đã tuyển, KHÔNG dự bị và không trong chế độ nghỉ
+  const activeStaff = staffRoster.filter((s) => s.hired && !s.isReserve && !s.isResting);
   const staffAgents: SceneAgent[] = activeStaff.map((member, idx) => {
     const agentId = `staff_${member.id}`;
     const prev = prevMap.get(agentId);
@@ -110,7 +117,9 @@ export function syncStaffSceneAgents(
         : member.stamina < STAFF_LOW_STAMINA_THRESHOLD
           ? STAFF_LOW_STAMINA_SPEED_FACTOR
           : 1;
-    const targetSpeed = STAFF_WALK_SPEED_TILES_PER_SEC * speedFactor;
+    const salaryEfficiencySpeed = member.speedMultiplier ?? 1;
+    const targetSpeed =
+      STAFF_WALK_SPEED_TILES_PER_SEC * speedFactor * salaryEfficiencySpeed * goldenMult;
 
     if (prev) {
       const isSleeping = member.stamina <= 0;
@@ -122,6 +131,8 @@ export function syncStaffSceneAgents(
         speed: targetSpeed,
         stamina: member.stamina,
         appearance: member.appearance,
+        exclusiveSkillId: member.exclusiveSkillId,
+        gachaRarity: member.gachaRarity,
         bubble: isSleeping ? 'sleep' : prev.bubble === 'sleep' ? null : prev.bubble,
         state: isSleeping ? 'idle' : prev.state,
       };
@@ -150,6 +161,8 @@ export function syncStaffSceneAgents(
       bubble: member.stamina <= 0 ? 'sleep' : null,
       bubbleTimer: 0,
       appearance: member.appearance,
+      exclusiveSkillId: member.exclusiveSkillId,
+      gachaRarity: member.gachaRarity,
       animPhase: idx * 0.25,
       stamina: member.stamina,
     };
@@ -163,7 +176,8 @@ export function createPedestrianAgent(seq: number, gridSize: GridSize): SceneAge
   const palette = CUSTOMER_PALETTES[seq % CUSTOMER_PALETTES.length];
   const startGx = leftToRight ? -2 : gridSize + 1.5;
   const endGx = leftToRight ? gridSize + 1.5 : -2;
-  const laneGy = gridSize + (leftToRight ? 0.35 : 0.95);
+  // Khách bộ hành đi dạo ở Ô 3 & Ô 4 sát lòng đường, nhường trọn Ô 1-2 cho bàn ghế ngoài trời
+  const laneGy = gridSize + (leftToRight ? 2.35 : 3.05);
   return {
     id: `ped_${seq}`,
     name: 'Khách Dạo Phố',
@@ -186,13 +200,26 @@ export function createPedestrianAgent(seq: number, gridSize: GridSize): SceneAge
   };
 }
 
-export function createCustomerAgent(seq: number, gridSize: GridSize): SceneAgent {
+export function createCustomerAgent(
+  seq: number,
+  gridSize: GridSize,
+  isNobleCustomer = false
+): SceneAgent {
   const doorGx = getDoorGx(gridSize);
-  const palette = CUSTOMER_PALETTES[seq % CUSTOMER_PALETTES.length];
+  const palette: ChibiAppearance = isNobleCustomer
+    ? {
+        skinColor: '#FFE5CC',
+        hairStyle: 'short',
+        hairColor: '#1E3A8A',
+        outfitColor: '#0369A1',
+        accentColor: '#FACC15',
+      }
+    : CUSTOMER_PALETTES[seq % CUSTOMER_PALETTES.length];
   return {
     id: `cust_${seq}`,
-    name: 'Thực Khách',
+    name: isNobleCustomer ? 'Quý Tộc Đại Dương' : 'Thực Khách',
     kind: 'customer',
+    isNobleCustomer,
     gx: doorGx,
     gy: gridSize - 1,
     targetGx: doorGx,
@@ -200,11 +227,11 @@ export function createCustomerAgent(seq: number, gridSize: GridSize): SceneAgent
     facing: 3,
     path: [],
     pathIndex: 0,
-    speed: CUSTOMER_WALK_SPEED_TILES_PER_SEC,
+    speed: CUSTOMER_WALK_SPEED_TILES_PER_SEC * (isNobleCustomer ? 1.15 : 1),
     state: 'idle',
     waitTimer: 0.1,
-    bubble: null,
-    bubbleTimer: 0,
+    bubble: isNobleCustomer ? 'heart' : null,
+    bubbleTimer: isNobleCustomer ? 2.2 : 0,
     appearance: palette,
     animPhase: 0,
     stamina: 100,

@@ -1,6 +1,8 @@
 import {
+  Calendar,
   Coins,
   Compass,
+  EyeOff,
   Heart,
   Maximize,
   Minimize,
@@ -14,6 +16,14 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { MAX_DEBT_COINS } from '../constants/balance';
+import {
+  getActiveRealSeason,
+  getEffectiveVisualSeason,
+  getReunificationAnniversaryYears,
+  getSeasonBannerTitle,
+  getSeasonDef,
+} from '../engine/seasonEngine';
 import {
   computeLuxuryScore,
   gameActions,
@@ -26,7 +36,7 @@ import {
 } from '../utils/fullscreen';
 
 // ============================================================================
-// THANH HUD TRÊN CÙNG V2.0.1 (ĐỒNG BỘ 4 THIẾT BỊ + SAFE AREA + FULLSCREEN ĐA NỀN TẢNG)
+// THANH HUD V2.1: BANNER 7 MÙA LỄ HỘI, PREVIEW-ONLY BAR, GIỜ VÀNG & CẢNH BÁO NỢ -500
 // ============================================================================
 
 interface TopHudProps {
@@ -46,11 +56,14 @@ export const TopHud: React.FC<TopHudProps> = ({
   const level = useGameStore((s) => s.level);
   const exp = useGameStore((s) => s.exp);
   const coins = useGameStore((s) => s.coins);
+  const unpaidSalaryDebt = useGameStore((s) => s.unpaidSalaryDebt);
   const zingStars = useGameStore((s) => s.zingStars);
   const popularity = useGameStore((s) => s.popularity);
   const gridSize = useGameStore((s) => s.gridSize);
   const audio = useGameStore((s) => s.audio);
   const rushBoostUntil = useGameStore((s) => s.rushBoostUntil);
+  const goldenHourUntil = useGameStore((s) => s.goldenHourUntil);
+  const previewSeasonId = useGameStore((s) => s.previewSeasonId);
   const luxury = useGameStore(computeLuxuryScore);
   const [isFullscreen, setIsFullscreen] = useState(() => isCurrentlyFullscreen());
 
@@ -74,107 +87,198 @@ export const TopHud: React.FC<TopHudProps> = ({
     }
   };
 
+  const now = Date.now();
   const nextExp = getNextLevelExp(level);
   const expPct = Math.min(100, Math.round((exp / nextExp) * 100));
   const soundOn = audio.bgmEnabled || audio.sfxEnabled;
-  const rushRemSec = rushBoostUntil > Date.now() ? Math.ceil((rushBoostUntil - Date.now()) / 1000) : 0;
+  const rushRemSec = rushBoostUntil > now ? Math.ceil((rushBoostUntil - now) / 1000) : 0;
+  const goldenRemSec = goldenHourUntil > now ? Math.ceil((goldenHourUntil - now) / 1000) : 0;
+
+  const realSeason = getActiveRealSeason();
+  const visualSeason = getEffectiveVisualSeason(previewSeasonId);
+  const seasonDef = getSeasonDef(visualSeason);
+  const previewDef = getSeasonDef(previewSeasonId);
+  const isInDebt = coins < 0;
+
+  const seasonPillText = seasonDef
+    ? seasonDef.id === 'reunification'
+      ? `${seasonDef.emoji} 30/4 (${getReunificationAnniversaryYears()} năm)`
+      : `${seasonDef.emoji} ${seasonDef.shortName}`
+    : 'Lễ hội';
 
   return (
-    <header className="pointer-events-none fixed top-0 inset-x-0 z-20 safe-top flex items-center justify-between gap-1.5">
-      <div className="hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-9 flex items-center gap-2 bg-[#FFF8EC]/96 border-2 border-[#5C3A21] rounded-xl md:rounded-2xl px-2.5 shadow-[0_3px_0_#5C3A21] shrink-0">
-        <div className="px-1.5 py-0.5 rounded-lg bg-gradient-to-br from-[#FB923C] to-[#DC2626] border border-[#4A2E1B] text-white font-extrabold text-xs shrink-0">
-          Lv.{level}
-        </div>
-        <div className="min-w-[88px] sm:min-w-[130px] lg:min-w-[155px]">
-          <div className="flex items-center justify-between gap-1 leading-none">
-            <span className="font-bold text-[11px] sm:text-xs text-[#4A2E1B] truncate max-w-[92px] sm:max-w-[135px] lg:max-w-[175px]">
-              {restaurantName}
-            </span>
-            <span className="text-[10px] font-bold px-1 rounded bg-[#FDECC8] text-[#5C3A21] whitespace-nowrap">
-              {gridSize}×{gridSize}
-            </span>
+    <>
+      <header className="pointer-events-none fixed top-0 inset-x-0 z-20 safe-top flex items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div className="hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-9 flex items-center gap-2 bg-[#FFF8EC]/96 border-2 border-[#5C3A21] rounded-xl md:rounded-2xl px-2.5 shadow-[0_3px_0_#5C3A21] shrink-0">
+            <div className="px-1.5 py-0.5 rounded-lg bg-gradient-to-br from-[#FB923C] to-[#DC2626] border border-[#4A2E1B] text-white font-extrabold text-xs shrink-0">
+              Lv.{level}
+            </div>
+            <div className="min-w-[82px] sm:min-w-[120px] lg:min-w-[145px]">
+              <div className="flex items-center justify-between gap-1 leading-none">
+                <span className="font-bold text-[11px] sm:text-xs text-[#4A2E1B] truncate max-w-[86px] sm:max-w-[125px] lg:max-w-[165px]">
+                  {restaurantName}
+                </span>
+                <span className="text-[10px] font-bold px-1 rounded bg-[#FDECC8] text-[#5C3A21] whitespace-nowrap">
+                  {gridSize}×{gridSize}
+                </span>
+              </div>
+              <div className="mt-1 w-full h-1.5 md:h-2 [@media(max-height:460px)]:h-1.5 bg-[#E7D4B5] rounded-full overflow-hidden border border-[#5C3A21]/50">
+                <div
+                  className="h-full bg-gradient-to-r from-[#F59E0B] to-[#EA580C] transition-all duration-300"
+                  style={{ width: `${expPct}%` }}
+                />
+              </div>
+            </div>
           </div>
-          <div className="mt-1 w-full h-1.5 md:h-2 [@media(max-height:460px)]:h-1.5 bg-[#E7D4B5] rounded-full overflow-hidden border border-[#5C3A21]/50">
-            <div
-              className="h-full bg-gradient-to-r from-[#F59E0B] to-[#EA580C] transition-all duration-300"
-              style={{ width: `${expPct}%` }}
+
+          {/* Nút Catalog 7 Mùa Lễ Hội gọn ngay trên HUD */}
+          <button
+            type="button"
+            data-testid="hud-season-btn"
+            onClick={() => gameActions.setActiveModal('season_catalog')}
+            title={
+              realSeason
+                ? `Sự kiện đang diễn ra: ${getSeasonBannerTitle(realSeason)}`
+                : 'Xem Catalog 7 Mùa Lễ Hội'
+            }
+            className={`hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-9 px-2.5 rounded-xl border-2 border-[#5C3A21] shadow-[0_3px_0_#5C3A21] flex items-center gap-1 text-[11px] sm:text-xs font-extrabold cursor-pointer shrink-0 ${
+              seasonDef
+                ? `bg-gradient-to-r ${seasonDef.bannerBg} text-white`
+                : 'bg-[#FFF8EC]/96 text-[#4A2E1B]'
+            }`}
+          >
+            {!seasonDef && <Calendar className="w-3.5 h-3.5 text-[#EA580C]" />}
+            <span className="whitespace-nowrap">{seasonPillText}</span>
+          </button>
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto">
+          {goldenRemSec > 0 && (
+            <CompactPill
+              icon={<Sparkles className="w-3.5 h-3.5 text-[#CA8A04] fill-[#FACC15]" />}
+              value={`Giờ Vàng ${goldenRemSec}s`}
+              bg="bg-[#FEF08A]"
             />
+          )}
+          {rushRemSec > 0 && (
+            <CompactPill
+              icon={<Zap className="w-3.5 h-3.5 text-[#EA580C] fill-[#FACC15]" />}
+              value={`x2 (${rushRemSec}s)`}
+              bg="bg-[#FEF9C3]"
+            />
+          )}
+          <div
+            data-testid="hud-coins-pill"
+            title={
+              isInDebt || unpaidSalaryDebt > 0
+                ? `Hạn mức nợ tối đa ${MAX_DEBT_COINS} Xu (chỉ cho lương & nấu món).${
+                    unpaidSalaryDebt > 0
+                      ? ` Đang chờ trả bù lương: ${unpaidSalaryDebt.toLocaleString('vi-VN')} Xu.`
+                      : ''
+                  }`
+                : 'Số dư Xu nhà hàng'
+            }
+            className={`hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-9 border-2 rounded-xl px-2 sm:px-2.5 shadow-[0_3px_0_#5C3A21] flex items-center gap-1 shrink-0 ${
+              isInDebt
+                ? 'bg-[#FFE4E6] border-[#DC2626]'
+                : 'bg-[#FFFBEB] border-[#5C3A21]'
+            }`}
+          >
+            <Coins className={`w-3.5 h-3.5 ${isInDebt ? 'text-[#DC2626]' : 'text-[#D97706]'}`} />
+            <span
+              className={`text-xs sm:text-sm [@media(max-height:460px)]:text-xs font-extrabold whitespace-nowrap ${
+                isInDebt ? 'text-[#B91C1C]' : 'text-[#4A2E1B]'
+              }`}
+            >
+              {coins.toLocaleString('vi-VN')}
+            </span>
+            {unpaidSalaryDebt > 0 && (
+              <span className="px-1 py-0.2 rounded bg-[#DC2626] text-white text-[9px] font-black whitespace-nowrap">
+                Nợ lương {unpaidSalaryDebt}
+              </span>
+            )}
+          </div>
+          <CompactPill
+            icon={<Star className="w-3.5 h-3.5 text-[#EAB308] fill-[#FACC15]" />}
+            value={String(zingStars)}
+            bg="bg-[#FEFCE8]"
+          />
+          <CompactPill
+            icon={<Heart className="w-3.5 h-3.5 text-[#E11D48] fill-[#F43F5E]" />}
+            value={`${popularity}`}
+            bg="bg-[#FFF1F2]"
+          />
+          <CompactPill
+            icon={<Sparkles className="w-3.5 h-3.5 text-[#9333EA]" />}
+            value={String(luxury)}
+            bg="bg-[#FAF5FF]"
+          />
+
+          <div className="hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-9 flex items-center gap-0.5 bg-[#FFF8EC]/96 border-2 border-[#5C3A21] rounded-xl px-1 shadow-[0_3px_0_#5C3A21] shrink-0">
+            <HudIconBtn onClick={onZoomOut} label="Thu nhỏ bản đồ" title="Thu nhỏ">
+              <ZoomOut className="w-3.5 h-3.5" />
+            </HudIconBtn>
+            <HudIconBtn onClick={onResetView} label="Căn giữa nhà hàng" title="Căn giữa quán">
+              <Compass className="w-3.5 h-3.5" />
+            </HudIconBtn>
+            <HudIconBtn onClick={onZoomIn} label="Phóng to bản đồ" title="Phóng to">
+              <ZoomIn className="w-3.5 h-3.5" />
+            </HudIconBtn>
+            <HudIconBtn
+              onClick={() => gameActions.toggleQuickMute()}
+              label="Bật tắt âm thanh"
+              title={soundOn ? 'Tắt âm thanh' : 'Bật âm thanh'}
+            >
+              {soundOn ? (
+                <Volume2 className="w-3.5 h-3.5 text-[#16A34A]" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-[#DC2626]" />
+              )}
+            </HudIconBtn>
+            <HudIconBtn
+              onClick={() => gameActions.setActiveModal('settings')}
+              label="Mở cài đặt"
+              title="Cài đặt & Lưu trữ"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </HudIconBtn>
+            <HudIconBtn
+              onClick={handleFullscreenClick}
+              label="Bật tắt toàn màn hình"
+              title="Toàn màn hình"
+              dataAttr="hud-fullscreen"
+            >
+              {isFullscreen ? (
+                <Minimize className="w-3.5 h-3.5 text-[#16A34A]" />
+              ) : (
+                <Maximize className="w-3.5 h-3.5 text-[#EA580C]" />
+              )}
+            </HudIconBtn>
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto">
-        {rushRemSec > 0 && (
-          <CompactPill
-            icon={<Zap className="w-3.5 h-3.5 text-[#EA580C] fill-[#FACC15]" />}
-            value={`x2 (${rushRemSec}s)`}
-            bg="bg-[#FEF9C3]"
-          />
-        )}
-        <CompactPill
-          icon={<Coins className="w-3.5 h-3.5 text-[#D97706]" />}
-          value={coins.toLocaleString('vi-VN')}
-          bg="bg-[#FFFBEB]"
-        />
-        <CompactPill
-          icon={<Star className="w-3.5 h-3.5 text-[#EAB308] fill-[#FACC15]" />}
-          value={String(zingStars)}
-          bg="bg-[#FEFCE8]"
-        />
-        <CompactPill
-          icon={<Heart className="w-3.5 h-3.5 text-[#E11D48] fill-[#F43F5E]" />}
-          value={`${popularity}`}
-          bg="bg-[#FFF1F2]"
-        />
-        <CompactPill
-          icon={<Sparkles className="w-3.5 h-3.5 text-[#9333EA]" />}
-          value={String(luxury)}
-          bg="bg-[#FAF5FF]"
-        />
-
-        <div className="hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-9 flex items-center gap-0.5 bg-[#FFF8EC]/96 border-2 border-[#5C3A21] rounded-xl px-1 shadow-[0_3px_0_#5C3A21] shrink-0">
-          <HudIconBtn onClick={onZoomOut} label="Thu nhỏ bản đồ" title="Thu nhỏ">
-            <ZoomOut className="w-3.5 h-3.5" />
-          </HudIconBtn>
-          <HudIconBtn onClick={onResetView} label="Căn giữa nhà hàng" title="Căn giữa quán">
-            <Compass className="w-3.5 h-3.5" />
-          </HudIconBtn>
-          <HudIconBtn onClick={onZoomIn} label="Phóng to bản đồ" title="Phóng to">
-            <ZoomIn className="w-3.5 h-3.5" />
-          </HudIconBtn>
-          <HudIconBtn
-            onClick={() => gameActions.toggleQuickMute()}
-            label="Bật tắt âm thanh"
-            title={soundOn ? 'Tắt âm thanh' : 'Bật âm thanh'}
+      {/* Thanh nổi Preview-only rõ ràng khi đang bật chế độ Xem trước mùa lễ hội */}
+      {previewDef && (
+        <div
+          data-testid="season-preview-banner"
+          className="pointer-events-auto fixed top-11 md:top-13 left-1/2 -translate-x-1/2 z-25 bg-[#4A2E1B]/95 text-[#FFF8EC] border-2 border-[#FACC15] rounded-2xl px-3 py-1 shadow-lg flex items-center gap-2 max-w-[92vw]"
+        >
+          <span className="text-[11px] sm:text-xs font-extrabold truncate">
+            👁 Đang ở chế độ Xem trước: {getSeasonBannerTitle(previewDef.id)}
+          </span>
+          <button
+            type="button"
+            data-testid="exit-season-preview-btn"
+            onClick={() => gameActions.setPreviewSeason(null)}
+            className="min-h-7 px-2.5 rounded-xl bg-[#FACC15] hover:bg-[#EAB308] text-[#4A2E1B] text-[11px] font-black flex items-center gap-1 cursor-pointer shrink-0"
           >
-            {soundOn ? (
-              <Volume2 className="w-3.5 h-3.5 text-[#16A34A]" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5 text-[#DC2626]" />
-            )}
-          </HudIconBtn>
-          <HudIconBtn
-            onClick={() => gameActions.setActiveModal('settings')}
-            label="Mở cài đặt"
-            title="Cài đặt & Lưu trữ"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </HudIconBtn>
-          <HudIconBtn
-            onClick={handleFullscreenClick}
-            label="Bật tắt toàn màn hình"
-            title="Toàn màn hình"
-            dataAttr="hud-fullscreen"
-          >
-            {isFullscreen ? (
-              <Minimize className="w-3.5 h-3.5 text-[#16A34A]" />
-            ) : (
-              <Maximize className="w-3.5 h-3.5 text-[#EA580C]" />
-            )}
-          </HudIconBtn>
+            <EyeOff className="w-3 h-3" /> Thoát xem trước
+          </button>
         </div>
-      </div>
-    </header>
+      )}
+    </>
   );
 };
 

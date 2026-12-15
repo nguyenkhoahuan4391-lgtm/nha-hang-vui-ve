@@ -1,9 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { SIDEWALK_OUTDOOR_ROWS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import {
   type CameraState, clampCameraToGrid, createCameraForGrid,
   screenToWorld, worldToScreen, zoomCameraAtScreenPoint,
 } from '../engine/camera';
+import { isWorldPointOnGachaBooth } from '../engine/gachaBoothRenderer';
 import { findHazardAtTile } from '../engine/hazardRenderer';
 import { tileCenterToWorld, worldToGridTile } from '../engine/isoMath';
 import { findFurnitureAtTile, renderFullRestaurantScene } from '../engine/sceneRenderer';
@@ -21,10 +23,15 @@ interface GameCanvasProps {
 }
 
 const SIM_CALLBACKS: SimulationCallbacks = {
-  onConsumeCustomerOrder: (wanted) => gameActions.consumeRandomCustomerOrder(wanted),
+  onConsumeCustomerOrder: (wanted, preferExpensive) =>
+    gameActions.consumeRandomCustomerOrder(wanted, preferExpensive),
   onSetTableActiveDishes: (uid, dishes) => gameActions.setTableActiveDishes(uid, dishes),
-  onCustomerPaid: (uid, dishes, gx, gy) => gameActions.recordCustomerPayment(uid, dishes, gx, gy),
-  onCleanTablePlates: (uid, gx, gy) => gameActions.cleanTablePlates(uid, gx, gy),
+  onCustomerPaid: (uid, dishes, gx, gy, isNoble, otherEating) =>
+    gameActions.recordCustomerPayment(uid, dishes, gx, gy, isNoble, otherEating),
+  onCleanTablePlates: (uid, gx, gy, staffId) =>
+    gameActions.cleanTablePlates(uid, gx, gy, staffId),
+  onChefAutoServeStove: (stoveUid, staffId) =>
+    gameActions.serveStoveToCounter(stoveUid, staffId),
   onCleanFloorHazard: (hid) => gameActions.cleanOwnFloorHazard(hid, true),
   onPopularityDelta: (d) => gameActions.adjustPopularity(d),
 };
@@ -35,6 +42,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
   const stateSnapshot = useGameStore((s) => s);
   const latestStateRef = useRef(stateSnapshot);
   latestStateRef.current = stateSnapshot;
+
+  const [hoveredGachaBooth, setHoveredGachaBooth] = useState(false);
+  const hoveredGachaRef = useRef(false);
+  hoveredGachaRef.current = hoveredGachaBooth;
 
   const camRef = useRef<CameraState>(createCameraForGrid(stateSnapshot.gridSize, window.innerHeight < 500));
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -110,8 +121,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
           const st = latestStateRef.current;
           const sim = simRef.current;
           const nowWall = Date.now();
+          const isGoldenHour = st.goldenHourUntil > nowWall;
           if (st.appScreen === 'playing' && st.isPlayerInitialized) {
-            sim.syncState(st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff);
+            sim.syncState(st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff, isGoldenHour);
             sim.update(
               dt,
               st.gridSize,
@@ -120,10 +132,13 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
               st.popularity,
               st.tutorialStep,
               st.rushBoostUntil > nowWall,
+              isGoldenHour,
               SIM_CALLBACKS
             );
           }
-          renderFullRestaurantScene(ctx, dpr, viewW, viewH, camRef.current, st, sim, now / 1000, nowWall);
+          renderFullRestaurantScene(
+            ctx, dpr, viewW, viewH, camRef.current, st, sim, now / 1000, nowWall, hoveredGachaRef.current
+          );
         }
       }
       rafId = window.requestAnimationFrame(frame);
@@ -142,7 +157,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic hoặc thiết bị không hỗ trợ pointer capture
+    }
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointersRef.current.size === 1) {
       dragStartRef.current = { x: e.clientX, y: e.clientY, moved: false };
@@ -189,11 +208,18 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     if (e.pointerType === 'mouse' && !dragStartRef.current.moved) {
       const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camRef.current, rect.width, rect.height);
       const tile = worldToGridTile(world.wx, world.wy);
-      gameActions.setHoveredTile(tile.gx >= 0 && tile.gx < curSize && tile.gy >= 0 && tile.gy < curSize ? tile : null);
+      const maxPlaceGy = curSize + SIDEWALK_OUTDOOR_ROWS - 1;
+      const inPlaceZone = tile.gx >= 0 && tile.gx < curSize && tile.gy >= 0 && tile.gy <= maxPlaceGy;
+      gameActions.setHoveredTile(inPlaceZone ? tile : null);
+      const onBooth =
+        latestStateRef.current.draft.mode === 'none' &&
+        !latestStateRef.current.buildMode &&
+        isWorldPointOnGachaBooth(world.wx, world.wy, curSize);
+      if (onBooth !== hoveredGachaRef.current) setHoveredGachaBooth(onBooth);
       if (latestStateRef.current.draft.mode !== 'none') {
         gameActions.updateDraftHover(
           Math.min(curSize - 1, Math.max(0, tile.gx)),
-          Math.min(curSize - 1, Math.max(0, tile.gy)),
+          Math.min(maxPlaceGy, Math.max(0, tile.gy)),
           false
         );
       }
@@ -211,8 +237,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     const curSize = st.gridSize;
     const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camRef.current, rect.width, rect.height);
     const tile = worldToGridTile(world.wx, world.wy);
+    const maxPlaceGy = curSize + SIDEWALK_OUTDOOR_ROWS - 1;
     const clampedGx = Math.min(curSize - 1, Math.max(0, tile.gx));
-    const clampedGy = Math.min(curSize - 1, Math.max(0, tile.gy));
+    const clampedGy = Math.min(maxPlaceGy, Math.max(0, tile.gy));
 
     if (st.draft.mode !== 'none') {
       if (e.pointerType === 'touch') {
@@ -224,6 +251,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
       } else {
         gameActions.commitDraftAt(tile.gx, tile.gy);
       }
+      return;
+    }
+
+    if (!st.buildMode && isWorldPointOnGachaBooth(world.wx, world.wy, curSize)) {
+      gameActions.setActiveModal('gacha');
       return;
     }
 
@@ -268,15 +300,16 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
 
   const hover = stateSnapshot.hoveredTile;
   const hasInteractiveHover = Boolean(
-    hover &&
-      (findHazardAtTile(stateSnapshot.floorHazards, hover.gx, hover.gy) ||
-        (() => {
-          const f = findFurnitureAtTile(stateSnapshot.furniture, hover.gx, hover.gy);
-          const cat = f ? CATALOG_MAP.get(f.itemId)?.category : undefined;
-          return stateSnapshot.buildMode
-            ? Boolean(f)
-            : cat === 'stove' || cat === 'counter' || cat === 'table' || cat === 'chair';
-        })())
+    hoveredGachaBooth ||
+      (hover &&
+        (findHazardAtTile(stateSnapshot.floorHazards, hover.gx, hover.gy) ||
+          (() => {
+            const f = findFurnitureAtTile(stateSnapshot.furniture, hover.gx, hover.gy);
+            const cat = f ? CATALOG_MAP.get(f.itemId)?.category : undefined;
+            return stateSnapshot.buildMode
+              ? Boolean(f)
+              : cat === 'stove' || cat === 'counter' || cat === 'table' || cat === 'chair';
+          })()))
   );
 
   return (

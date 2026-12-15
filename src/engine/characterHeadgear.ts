@@ -1,0 +1,145 @@
+import type { SceneAgent, SeasonId } from '../types/game';
+import { ART_PALETTE, strokeHandDrawn } from './artPalette';
+
+// ============================================================================
+// MŨ & PHỤ KIỆN ĐẦU THEO VAI TRÒ, 7 MÙA LỄ HỘI (CHỦ QUÁN KHÁC HẲN NV) & GACHA
+// ============================================================================
+
+export function drawAgentHeadgear(
+  ctx: CanvasRenderingContext2D,
+  hx: number,
+  hy: number,
+  agent: SceneAgent,
+  dirSign: number,
+  seasonId: SeasonId | null
+): void {
+  const isStaff = agent.kind === 'chef' || agent.kind === 'waiter' || agent.kind === 'janitor';
+
+  if (agent.isNobleCustomer) {
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.moveTo(hx - 9, hy - 12);
+    ctx.lineTo(hx - 6, hy - 21);
+    ctx.lineTo(hx, hy - 16);
+    ctx.lineTo(hx + 6, hy - 21);
+    ctx.lineTo(hx + 9, hy - 12);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
+    return;
+  }
+
+  if (agent.exclusiveSkillId === 'imperial_gold_plate') {
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.moveTo(hx - 10, hy - 13);
+    ctx.lineTo(hx - 6, hy - 24);
+    ctx.lineTo(hx, hy - 17);
+    ctx.lineTo(hx + 6, hy - 24);
+    ctx.lineTo(hx + 10, hy - 13);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+    return;
+  }
+
+  if (agent.exclusiveSkillId === 'wave_noble_summon') {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(hx - 11, hy - 20, 22, 8, 3);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.6, '#1D4ED8');
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(hx - 11, hy - 14, 22, 3);
+    return;
+  }
+
+  if (agent.exclusiveSkillId === 'radius_clean_tip') {
+    ctx.fillStyle = '#FDE68A';
+    ctx.beginPath();
+    ctx.moveTo(hx - 15, hy - 11);
+    ctx.lineTo(hx, hy - 24);
+    ctx.lineTo(hx + 15, hy - 11);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.6, '#9333EA');
+    return;
+  }
+
+  if (agent.kind === 'owner') {
+    // Chủ quán LUÔN có mũ thủ lĩnh viền kim tuyến + huy hiệu vương miện khác hẳn nhân viên
+    const capCol =
+      seasonId === 'christmas'
+        ? '#B91C1C'
+        : seasonId === 'halloween'
+          ? '#4C1D95'
+          : seasonId === 'tet'
+            ? '#D97706'
+            : '#E11D48';
+    ctx.fillStyle = capCol;
+    ctx.beginPath();
+    ctx.ellipse(hx, hy - 14.5, 12.2, 5.8, -0.08 * dirSign, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.7, '#FACC15');
+
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.moveTo(hx - 5, hy - 18);
+    ctx.lineTo(hx, hy - 24.5);
+    ctx.lineTo(hx + 5, hy - 18);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineDark);
+    return;
+  }
+
+  if (isStaff && seasonId === 'christmas' && !agent.gachaRarity) {
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.moveTo(hx - 11, hy - 12);
+    ctx.lineTo(hx + 3, hy - 25);
+    ctx.lineTo(hx + 11, hy - 12);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(hx + 4, hy - 25, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  if (isStaff && seasonId === 'halloween' && !agent.gachaRarity) {
+    ctx.fillStyle = '#581C87';
+    ctx.beginPath();
+    ctx.moveTo(hx - 13, hy - 12);
+    ctx.lineTo(hx, hy - 27);
+    ctx.lineTo(hx + 13, hy - 12);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.5, '#FB923C');
+    return;
+  }
+
+  if (agent.kind === 'chef') {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(hx - 5.5, hy - 19, 6.8, 0, Math.PI * 2);
+    ctx.arc(hx + 5.5, hy - 19, 6.8, 0, Math.PI * 2);
+    ctx.arc(hx, hy - 22.5, 8, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
+
+    ctx.fillStyle = agent.exclusiveSkillId === 'double_plate_fire' ? '#DC2626' : '#FEF3C7';
+    ctx.beginPath();
+    ctx.roundRect(hx - 10.5, hy - 15.5, 21, 5.5, 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+  } else if (agent.kind === 'janitor') {
+    ctx.fillStyle = '#F59E0B';
+    ctx.beginPath();
+    ctx.roundRect(hx - 12.5, hy - 13, 25, 5, 2.5);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.5, ART_PALETTE.outlineDark);
+  }
+}

@@ -1,4 +1,5 @@
-import { CATALOG_MAP } from '../constants/starterData';
+import { SIDEWALK_OUTDOOR_ROWS } from '../constants/balance';
+import { CATALOG_MAP, getDoorGx } from '../constants/starterData';
 import { getRotatedSpan } from '../engine/isoMath';
 import type {
   Direction,
@@ -11,7 +12,7 @@ import type {
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
-// HÀM KIỂM TRA VỊ TRÍ ĐẶT NỘI THẤT, ĐIỂM SANG TRỌNG & GIẢI CỨU SAVE BẾP CŨ
+// KIỂM TRA VỊ TRÍ ĐẶT NỘI THẤT V2.1 (TRONG QUÁN + 2 Ô VỈA HÈ SÁT QUÁN + KHÓA CỬA)
 // ============================================================================
 
 export function sanitizeFurnitureState(furniture: readonly PlacedFurniture[]): PlacedFurniture[] {
@@ -57,6 +58,14 @@ export function computeLuxuryScore(s: GameStoreState): number {
   return score;
 }
 
+export function isOutdoorAllowedCategory(category: FurnitureCatalogItem['category']): boolean {
+  return category === 'decor' || category === 'table' || category === 'chair';
+}
+
+export function isTileInPlaceableBounds(gridSize: GridSize, gx: number, gy: number): boolean {
+  return gx >= 0 && gx < gridSize && gy >= 0 && gy < gridSize + SIDEWALK_OUTDOOR_ROWS;
+}
+
 export function canPlaceFurnitureAt(
   gridSize: GridSize,
   furniture: readonly PlacedFurniture[],
@@ -67,7 +76,25 @@ export function canPlaceFurnitureAt(
   ignoreUid: string | null = null
 ): boolean {
   const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, rotation);
-  if (gx < 0 || gy < 0 || gx + spanX > gridSize || gy + spanY > gridSize) return false;
+  const maxGy = gridSize + SIDEWALK_OUTDOOR_ROWS;
+  if (gx < 0 || gy < 0 || gx + spanX > gridSize || gy + spanY > maxGy) return false;
+
+  const touchesIndoor = gy < gridSize;
+  const touchesOutdoor = gy + spanY > gridSize;
+
+  // Cấm đặt vật phẩm nằm vắt ngang qua tường mặt tiền giữa sàn quán và vỉa hè
+  if (touchesIndoor && touchesOutdoor) return false;
+
+  if (touchesOutdoor) {
+    // Chỉ cho đặt Đồ trang trí, Bàn ăn & Ghế ngồi ngoài 2 ô vỉa hè sát quán (Ô 1 & Ô 2)
+    if (!isOutdoorAllowedCategory(catalog.category)) return false;
+    // Khóa trống 2 ô ngay trước cửa ra vào chính để không bao giờ bít lối khách & nhân viên
+    const doorGx = getDoorGx(gridSize);
+    for (let dx = 0; dx < spanX; dx++) {
+      if (gx + dx === doorGx) return false;
+    }
+  }
+
   for (const other of furniture) {
     if (other.uid === ignoreUid) continue;
     const otherMeta = CATALOG_MAP.get(other.itemId);
@@ -96,7 +123,7 @@ export function findInitialPlacementTile(
   if (canPlaceFurnitureAt(gridSize, furniture, meta, cx, cy, rotation)) {
     return { gx: cx, gy: cy };
   }
-  for (let r = 1; r < gridSize; r++) {
+  for (let r = 1; r < gridSize + SIDEWALK_OUTDOOR_ROWS; r++) {
     for (let dx = -r; dx <= r; dx++) {
       for (let dy = -r; dy <= r; dy++) {
         const tx = cx + dx;

@@ -3,6 +3,7 @@ import { createInitialStaffRoster, DEFAULT_OWNER_PROFILE } from '../data/staffCa
 import { generateDailyVipOrders, getTodayDayKey } from '../data/vipOrders';
 import { soundEngine } from '../engine/audio';
 import { simulateOfflineProgress } from '../engine/cookingEngine';
+import { getActiveRealSeason } from '../engine/seasonEngine';
 import type {
   AudioSettings,
   ConsumableId,
@@ -16,6 +17,7 @@ import type {
   TutorialStep,
   VipOrder,
 } from '../types/game';
+import { migrateStaffRosterWithSalaries } from './financeAndPayroll';
 import {
   canPlaceFurnitureAt,
   computeLuxuryScore,
@@ -27,7 +29,7 @@ import type { GameStoreState } from './useGameStore';
 export { canPlaceFurnitureAt, computeLuxuryScore, sanitizeFurnitureState };
 
 // ============================================================================
-// LƯU TRỮ LOCALSTORAGE V4 (SOLO V2.0.2 — TỰ ĐỘNG CỨU BẾP THIU/CHÁY SAVE CŨ)
+// LƯU TRỮ LOCALSTORAGE V4 (TƯƠNG THÍCH NGƯỢC V2.0.2 -> V2.1: LƯƠNG, NỢ, GACHA)
 // ============================================================================
 
 export const SAVE_KEY = 'nha_hang_vui_ve_hd_save_v4';
@@ -54,6 +56,7 @@ export interface PersistedSavePayload {
   inventory: Record<string, number>;
   consumables: Record<ConsumableId, number>;
   ownedSurfaces: string[];
+  ownedGachaRecipes?: string[];
   recipeMastery: Record<string, RecipeMastery>;
   owner: OwnerProfile;
   staff: StaffMember[];
@@ -65,6 +68,10 @@ export interface PersistedSavePayload {
   stats: PlayerStats;
   audio: AudioSettings;
   rushBoostUntil: number;
+  payrollElapsedSec?: number;
+  unpaidSalaryDebt?: number;
+  customersServedCount?: number;
+  goldenFountainElapsedSec?: number;
   lastSavedAt: number;
 }
 
@@ -78,6 +85,7 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     orientationHintEnabled: true,
   };
   soundEngine.syncSettings(defaultAudio);
+  soundEngine.setSeasonTheme(getActiveRealSeason(new Date(nowMs)));
 
   return {
     appScreen: 'title',
@@ -97,6 +105,7 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     inventory: {},
     consumables: { spice_speed: 0, rush_ticket: 0, energy_drink: 0, feast_meal: 0 },
     ownedSurfaces: ['floor_vn_terracotta', 'wall_vn_cream'],
+    ownedGachaRecipes: [],
     recipeMastery: {},
     owner: DEFAULT_OWNER_PROFILE,
     staff: createInitialStaffRoster(),
@@ -114,6 +123,12 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     },
     audio: defaultAudio,
     rushBoostUntil: 0,
+    payrollElapsedSec: 0,
+    unpaidSalaryDebt: 0,
+    customersServedCount: 0,
+    goldenFountainElapsedSec: 0,
+    goldenHourUntil: 0,
+    previewSeasonId: null,
     lastSavedAt: nowMs,
     offlineReport: null,
     layoutVersion: 1,
@@ -148,14 +163,16 @@ export function applyPersistedPayloadToState(
   }
 
   const rescuedFurniture = sanitizeFurnitureState(parsed.furniture);
-  const savedStaff =
+  const rawStaff =
     Array.isArray(parsed.staff) && parsed.staff.length > 0 ? parsed.staff : base.staff;
+  const savedStaff = migrateStaffRosterWithSalaries(rawStaff);
   const savedAt = typeof parsed.lastSavedAt === 'number' ? parsed.lastSavedAt : nowMs;
   const savedPop = parsed.popularity ?? base.popularity;
   const savedLv = parsed.level ?? base.level;
   const savedExp = parsed.exp ?? base.exp;
   const savedCoins = parsed.coins ?? base.coins;
 
+  // Offline Catch-up: TUYỆT ĐỐI KHÔNG trừ lương định kỳ khi tắt game
   const sim = runOfflineSim
     ? simulateOfflineProgress(
         rescuedFurniture, savedStaff, savedPop, savedLv, savedExp, savedCoins, savedAt, nowMs
@@ -175,8 +192,8 @@ export function applyPersistedPayloadToState(
     parsed.vipDayKey === today && Array.isArray(parsed.vipOrders) && parsed.vipOrders.length > 0;
   const audio: AudioSettings = { ...base.audio, ...(parsed.audio ?? {}) };
   soundEngine.syncSettings(audio);
+  soundEngine.setSeasonTheme(getActiveRealSeason(new Date(nowMs)));
 
-  // Quy đổi thẻ anti_spoil cũ sang Vé Gọi Khách Đông x2 để người chơi không mất vật phẩm
   const rawCons = (parsed.consumables ?? {}) as Partial<Record<ConsumableId | 'anti_spoil', number>>;
   const migratedConsumables: Record<ConsumableId, number> = {
     spice_speed: rawCons.spice_speed ?? 0,
@@ -223,6 +240,7 @@ export function applyPersistedPayloadToState(
     inventory: parsed.inventory ?? base.inventory,
     consumables: migratedConsumables,
     ownedSurfaces: parsed.ownedSurfaces ?? base.ownedSurfaces,
+    ownedGachaRecipes: Array.isArray(parsed.ownedGachaRecipes) ? parsed.ownedGachaRecipes : [],
     recipeMastery: mastery,
     owner: parsed.owner ?? base.owner,
     staff: sim.staff,
@@ -240,6 +258,13 @@ export function applyPersistedPayloadToState(
     },
     audio,
     rushBoostUntil: typeof parsed.rushBoostUntil === 'number' ? parsed.rushBoostUntil : 0,
+    payrollElapsedSec: typeof parsed.payrollElapsedSec === 'number' ? Math.max(0, parsed.payrollElapsedSec) : 0,
+    unpaidSalaryDebt: typeof parsed.unpaidSalaryDebt === 'number' ? Math.max(0, parsed.unpaidSalaryDebt) : 0,
+    customersServedCount: typeof parsed.customersServedCount === 'number' ? Math.max(0, parsed.customersServedCount) : 0,
+    goldenFountainElapsedSec:
+      typeof parsed.goldenFountainElapsedSec === 'number' ? Math.max(0, parsed.goldenFountainElapsedSec) : 0,
+    goldenHourUntil: 0,
+    previewSeasonId: null,
     lastSavedAt: nowMs,
     offlineReport: sim.report,
     activeModal: 'none',
@@ -284,6 +309,7 @@ export function extractPersistedPayload(state: GameStoreState): PersistedSavePay
     inventory: state.inventory,
     consumables: state.consumables,
     ownedSurfaces: state.ownedSurfaces,
+    ownedGachaRecipes: state.ownedGachaRecipes,
     recipeMastery: state.recipeMastery,
     owner: state.owner,
     staff: state.staff,
@@ -295,6 +321,10 @@ export function extractPersistedPayload(state: GameStoreState): PersistedSavePay
     stats: state.stats,
     audio: state.audio,
     rushBoostUntil: state.rushBoostUntil,
+    payrollElapsedSec: state.payrollElapsedSec,
+    unpaidSalaryDebt: state.unpaidSalaryDebt,
+    customersServedCount: state.customersServedCount,
+    goldenFountainElapsedSec: state.goldenFountainElapsedSec,
     lastSavedAt: Date.now(),
   };
 }

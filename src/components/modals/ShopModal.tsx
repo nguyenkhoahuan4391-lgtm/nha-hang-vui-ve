@@ -1,6 +1,10 @@
-import { Coins, Lock, PackagePlus, Sparkles, Star, Store } from 'lucide-react';
+import { Coins, Lock, PackagePlus, Sparkles, Star, Store, Users } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { SEASONAL_DECOR_ITEMS } from '../../data/seasonalEvents';
 import { CONSUMABLE_ITEMS, SHOP_ITEMS, THEME_TABS } from '../../data/shopItems';
+import { getTableMaxSeats } from '../../engine/diningHelpers';
+import { isSeasonalDecorBuyable } from '../../engine/seasonEngine';
+import { canAffordPositivePurchase } from '../../store/financeAndPayroll';
 import { gameActions, useGameStore } from '../../store/useGameStore';
 import type { FurnitureCategory, ThemeId } from '../../types/game';
 import { FurnitureArtwork } from '../FurnitureArtwork';
@@ -37,35 +41,27 @@ export const ShopModal: React.FC = () => {
   const [themeFilter, setThemeFilter] = useState<ThemeId | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<ShopStatusFilter>('all');
 
-  // Đếm tổng số lượng từng vật phẩm người chơi đang sở hữu (Đang đặt trong quán + Trong kho)
   const ownedCountMap = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const placed of furniture) {
-      counts.set(placed.itemId, (counts.get(placed.itemId) ?? 0) + 1);
-    }
+    for (const placed of furniture) counts.set(placed.itemId, (counts.get(placed.itemId) ?? 0) + 1);
     for (const [itemId, invQty] of Object.entries(inventory)) {
       if (invQty > 0) counts.set(itemId, (counts.get(itemId) ?? 0) + invQty);
     }
-    for (const surfId of ownedSurfaces) {
-      counts.set(surfId, Math.max(1, counts.get(surfId) ?? 0));
-    }
+    for (const surfId of ownedSurfaces) counts.set(surfId, Math.max(1, counts.get(surfId) ?? 0));
     counts.set(floorId, Math.max(1, counts.get(floorId) ?? 0));
     counts.set(wallId, Math.max(1, counts.get(wallId) ?? 0));
     return counts;
   }, [furniture, inventory, ownedSurfaces, floorId, wallId]);
 
   const baseCategoryList = useMemo(() => {
-    const matchCategory = (cat: FurnitureCategory): boolean => {
-      if (catFilter === 'cook_counter') return cat === 'stove' || cat === 'counter';
-      if (catFilter === 'table_chair') return cat === 'table' || cat === 'chair';
-      if (catFilter === 'decor_wc') return cat === 'decor' || cat === 'wc';
-      if (catFilter === 'surface') return cat === 'floor' || cat === 'wall';
-      return true;
-    };
-    return SHOP_ITEMS.filter(
-      (item) =>
-        (themeFilter === 'all' || item.theme === themeFilter) && matchCategory(item.category)
-    );
+    const matchCategory = (cat: FurnitureCategory): boolean =>
+      catFilter === 'cook_counter' ? cat === 'stove' || cat === 'counter'
+        : catFilter === 'table_chair' ? cat === 'table' || cat === 'chair'
+        : catFilter === 'decor_wc' ? cat === 'decor' || cat === 'wc'
+        : catFilter === 'surface' ? cat === 'floor' || cat === 'wall'
+        : true;
+    const pool = [...SEASONAL_DECOR_ITEMS.filter((it) => isSeasonalDecorBuyable(it.seasonId)), ...SHOP_ITEMS];
+    return pool.filter((item) => (themeFilter === 'all' || item.theme === themeFilter) && matchCategory(item.category));
   }, [catFilter, themeFilter]);
 
   // Lọc theo 5 trạng thái & Sắp xếp từ trên xuống: Đã mở khóa (Lv tăng -> Xu -> Luxury) -> Chưa mở khóa (Lv tăng -> Xu)
@@ -154,53 +150,52 @@ export const ShopModal: React.FC = () => {
     >
       {catFilter === 'consumables' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          {CONSUMABLE_ITEMS.map((c) => (
-            <div
-              key={c.id}
-              className="rounded-2xl p-3 border-2 border-[#5C3A21]/40 bg-white flex flex-col justify-between gap-2"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-extrabold text-sm text-[#4A2E1B]">{c.name}</span>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-[#FEF3C7] text-[#9A3412]">
-                    Đang có: x{consumables[c.id] ?? 0}
-                  </span>
+          {CONSUMABLE_ITEMS.map((c) => {
+            const canBuyCoin = c.priceCoins ? canAffordPositivePurchase(coins, c.priceCoins) : false;
+            return (
+              <div key={c.id} className="rounded-2xl p-3 border-2 border-[#5C3A21]/40 bg-white flex flex-col justify-between gap-2">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-sm text-[#4A2E1B]">{c.name}</span>
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-[#FEF3C7] text-[#9A3412]">
+                      Đang có: x{consumables[c.id] ?? 0}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#5C3A21] mt-1">{c.description}</p>
                 </div>
-                <p className="text-xs text-[#5C3A21] mt-1">{c.description}</p>
+                <div className="flex items-center gap-2 pt-1">
+                  {c.priceCoins && (
+                    <button
+                      type="button"
+                      disabled={!canBuyCoin}
+                      onClick={() => gameActions.buyConsumable(c.id, false)}
+                      className={`flex-1 min-h-9 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1 ${
+                        canBuyCoin
+                          ? 'bg-[#16A34A] hover:bg-[#15803D] text-white border-[#4A2E1B] cursor-pointer'
+                          : 'bg-[#E7E5E4] text-[#78716C] border-[#A8A29E] cursor-not-allowed'
+                      }`}
+                    >
+                      <Coins className="w-3.5 h-3.5" /> Mua ({c.priceCoins} Xu)
+                    </button>
+                  )}
+                  {c.priceStars && (
+                    <button
+                      type="button"
+                      disabled={zingStars < c.priceStars}
+                      onClick={() => gameActions.buyConsumable(c.id, true)}
+                      className={`min-h-9 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1 ${
+                        zingStars >= c.priceStars
+                          ? 'bg-[#F59E0B] hover:bg-[#D97706] text-white border-[#4A2E1B] cursor-pointer'
+                          : 'bg-[#E7E5E4] text-[#78716C] border-[#A8A29E] cursor-not-allowed'
+                      }`}
+                    >
+                      <Star className="w-3.5 h-3.5 fill-current" /> {c.priceStars} Sao
+                    </button>
+                  )}
+                </div>
               </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                {c.priceCoins && (
-                  <button
-                    type="button"
-                    disabled={coins < c.priceCoins}
-                    onClick={() => gameActions.buyConsumable(c.id, false)}
-                    className={`flex-1 min-h-9 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1 ${
-                      coins >= c.priceCoins
-                        ? 'bg-[#16A34A] hover:bg-[#15803D] text-white border-[#4A2E1B] cursor-pointer'
-                        : 'bg-[#E7E5E4] text-[#78716C] border-[#A8A29E] cursor-not-allowed'
-                    }`}
-                  >
-                    <Coins className="w-3.5 h-3.5" /> Mua ({c.priceCoins} Xu)
-                  </button>
-                )}
-                {c.priceStars && (
-                  <button
-                    type="button"
-                    disabled={zingStars < c.priceStars}
-                    onClick={() => gameActions.buyConsumable(c.id, true)}
-                    className={`min-h-9 px-3 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1 ${
-                      zingStars >= c.priceStars
-                        ? 'bg-[#F59E0B] hover:bg-[#D97706] text-white border-[#4A2E1B] cursor-pointer'
-                        : 'bg-[#E7E5E4] text-[#78716C] border-[#A8A29E] cursor-not-allowed'
-                    }`}
-                  >
-                    <Star className="w-3.5 h-3.5 fill-current" /> {c.priceStars} Sao
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -241,7 +236,7 @@ export const ShopModal: React.FC = () => {
                 const isEquipped = item.id === floorId || item.id === wallId;
                 const isOwnedSurface = ownedSurfaces.includes(item.id) || isEquipped;
                 const ownedQty = ownedCountMap.get(item.id) ?? 0;
-                const canAfford = coins >= item.priceCoins || isOwnedSurface;
+                const canAfford = canAffordPositivePurchase(coins, item.priceCoins) || isOwnedSurface;
 
                 return (
                   <div
@@ -269,8 +264,13 @@ export const ShopModal: React.FC = () => {
 
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                           <span className="px-1.5 py-0.2 rounded bg-[#FDECC8] text-[#7C5134]">
-                            Lv.{item.unlockLevel}
+                            {item.seasonId ? 'Mùa lễ hội' : `Lv.${item.unlockLevel}`}
                           </span>
+                          {item.category === 'table' && (
+                            <span className="px-1.5 py-0.2 rounded bg-[#E0F2FE] text-[#0369A1] border border-[#0284C7]/35 flex items-center gap-0.5">
+                              <Users className="w-2.5 h-2.5" /> Tối đa {getTableMaxSeats(item)} khách
+                            </span>
+                          )}
                           {ownedQty > 0 && (
                             <span className="px-1.5 py-0.2 rounded bg-[#DCFCE7] text-[#15803D] border border-[#16A34A]/35">
                               Đang có: x{ownedQty}
