@@ -8,6 +8,7 @@ import {
   FURN_ANCHOR_Y,
 } from './furnitureCoreShapes';
 import { drawChairBody, drawDecorBody, drawWcBooth } from './furnitureDecorShapes';
+import { drawGachaLuxurySurfaceMotif } from './gachaLuxuryMotifs';
 import { getScultaFurnitureSprite, isScultaHardSurfaceVariant } from './furnitureScultaRenderer';
 import { HALF_H, HALF_W } from './isoMath';
 
@@ -21,7 +22,7 @@ export function getFurnitureIconSprite(item: FurnitureCatalogItem): HTMLCanvasEl
   if (isScultaHardSurfaceVariant(item.visualVariant)) {
     const scultaSprite = getScultaFurnitureSprite(item, 0);
     if (scultaSprite) {
-      return getCachedSprite(`furn_sculta_icon:${item.id}`, FURN_ICON_SIZE, FURN_ICON_SIZE, (ctx) => {
+      return getCachedSprite(`furn_sculta_icon_v215:${item.id}`, FURN_ICON_SIZE, FURN_ICON_SIZE, (ctx) => {
         ctx.clearRect(0, 0, FURN_ICON_SIZE, FURN_ICON_SIZE);
         const isBanquet = item.width > 1 || item.depth > 1;
         const isTall =
@@ -33,7 +34,6 @@ export function getFurnitureIconSprite(item: FurnitureCatalogItem): HTMLCanvasEl
           item.visualVariant === 'gacha_table_parasol' ||
           item.visualVariant === 'gacha_fountain_lion' ||
           item.visualVariant === 'gacha_booth';
-        // Cắt đúng vùng chứa vật thể từ sprite Sculta 392x392 (tâm chân 1x1 ~ 196, 300)
         if (isBanquet) {
           ctx.drawImage(scultaSprite, 74, 210, 290, 178, 4, 24, 120, 82);
         } else if (isTall) {
@@ -42,6 +42,14 @@ export function getFurnitureIconSprite(item: FurnitureCatalogItem): HTMLCanvasEl
           ctx.drawImage(scultaSprite, 134, 198, 124, 146, 14, 10, 100, 112);
         } else {
           ctx.drawImage(scultaSprite, 108, 182, 176, 168, 8, 8, 112, 112);
+        }
+        // Đồng bộ họa tiết Luxury mảnh tinh tế vào icon Kho đồ / Quay hòm / Inspect
+        if (item.gachaRarity) {
+          ctx.save();
+          ctx.translate(FURN_ICON_SIZE * 0.5, isTall ? 104 : isBanquet ? 86 : 92);
+          ctx.scale(isBanquet ? 1.15 : 1.25, isBanquet ? 1.15 : 1.25);
+          drawGachaLuxurySurfaceMotif(ctx, item, 0, 0, item.width, item.depth, 0.5, false);
+          ctx.restore();
         }
       });
     }

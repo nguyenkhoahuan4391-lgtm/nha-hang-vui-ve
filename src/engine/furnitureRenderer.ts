@@ -10,7 +10,7 @@ import {
 import { drawChairBody, drawDecorBody, drawWcBooth } from './furnitureDecorShapes';
 import { renderFurnitureGameplayOverlay } from './furnitureOverlays';
 import { getScultaFurnitureSprite } from './furnitureScultaRenderer';
-import { drawGachaFurnitureAuraVfx } from './gachaBoothRenderer';
+import { drawGachaLuxurySurfaceMotif } from './gachaLuxuryMotifs';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 
 // ============================================================================
@@ -25,6 +25,7 @@ export interface FurnitureRenderOptions {
   isSelected?: boolean;
   isHovered?: boolean;
   isTutorialTarget?: boolean;
+  isGoldenHour?: boolean;
   offsetGx?: number;
   offsetGy?: number;
   effectiveRotation?: Direction;
@@ -113,7 +114,16 @@ export function renderPlacedFurniture(
   }
 
   if (catalog.gachaRarity) {
-    drawGachaFurnitureAuraVfx(ctx, catalog, footCx, footCy, timeSec);
+    drawGachaLuxurySurfaceMotif(
+      ctx,
+      catalog,
+      footCx,
+      footCy,
+      spanX,
+      spanY,
+      timeSec,
+      Boolean(opts.isGoldenHour)
+    );
   }
 
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
@@ -283,19 +293,11 @@ function drawLanternGlow(
 }
 
 export function drawFootprintOutline(
-  ctx: CanvasRenderingContext2D,
-  gx: number,
-  gy: number,
-  spanX: number,
-  spanY: number,
-  strokeColor: string,
-  fillColor: string
+  ctx: CanvasRenderingContext2D, gx: number, gy: number, spanX: number, spanY: number,
+  strokeColor: string, fillColor: string
 ): void {
-  const pTop = gridToWorld(gx, gy);
-  const pRight = gridToWorld(gx + spanX, gy);
-  const pBottom = gridToWorld(gx + spanX, gy + spanY);
-  const pLeft = gridToWorld(gx, gy + spanY);
-
+  const pTop = gridToWorld(gx, gy), pRight = gridToWorld(gx + spanX, gy);
+  const pBottom = gridToWorld(gx + spanX, gy + spanY), pLeft = gridToWorld(gx, gy + spanY);
   ctx.save();
   ctx.fillStyle = fillColor;
   ctx.beginPath();
@@ -310,13 +312,8 @@ export function drawFootprintOutline(
 }
 
 function drawDirectionIndicator(
-  ctx: CanvasRenderingContext2D,
-  gx: number,
-  gy: number,
-  spanX: number,
-  spanY: number,
-  rot: Direction,
-  color: string
+  ctx: CanvasRenderingContext2D, gx: number, gy: number, spanX: number, spanY: number,
+  rot: Direction, color: string
 ): void {
   const center = gridToWorld(gx + spanX * 0.5, gy + spanY * 0.5);
   const dirOffsets: Record<Direction, { dx: number; dy: number }> = {
@@ -331,7 +328,6 @@ function drawDirectionIndicator(
   ctx.moveTo(center.wx, center.wy);
   ctx.lineTo(center.wx + d.dx, center.wy + d.dy);
   strokeHandDrawn(ctx, 2.6, color);
-
   ctx.fillStyle = '#FACC15';
   ctx.beginPath();
   ctx.arc(center.wx + d.dx, center.wy + d.dy, 4.2, 0, Math.PI * 2);

@@ -1,8 +1,27 @@
-import type { PlacedFurniture, StaffMember } from '../types/game';
+import {
+  calculateStarUnitPrice,
+  evaluateMasteryProgress,
+  FIRST_COOK_EXP_MULTIPLIER,
+  FIRST_COOK_ZING_STAR_REWARD,
+  FIVE_STAR_ZING_STAR_REWARD,
+} from '../constants/balance';
+import { CATALOG_MAP } from '../constants/starterData';
+import type {
+  CounterSlotState,
+  PlacedFurniture,
+  RecipeDef,
+  RecipeMastery,
+  StaffMember,
+  StoveSlotState,
+} from '../types/game';
 
 // ============================================================================
-// HỖ TRỢ SKILL BƯNG MÓN CỦA ĐẦU BẾP ĐỘC QUYỀN (SƯ PHỤ HỎA LONG & VUA BẾP)
+// HỖ TRỢ BƯNG CHIA MẺ ĐĨA DƯ (LEFTOVER) & SKILL ĐẦU BẾP ĐỘC QUYỀN V2.1.5
 // ============================================================================
+
+export function isStovePlatableStatus(status: StoveSlotState['status'] | undefined): boolean {
+  return status === 'ready' || status === 'leftover';
+}
 
 export interface ChefPlatingEffectResult {
   platedServings: number;
@@ -53,4 +72,130 @@ export function resolveChefPlatingSkillEffects(
   }
 
   return { platedServings, doubledByChef, goldenStamped, fireBoostedStoveUid };
+}
+
+export interface SplitBatchPlatingPlan {
+  isInitialServe: boolean;
+  movedNow: number;
+  leftover: number;
+  doubledByChef: boolean;
+  goldenStamped: boolean;
+  fireBoostedStoveUid: string | null;
+  gainedExp: number;
+  gainedStars: number;
+  isFirstCook: boolean;
+  hitFiveStarFirstTime: boolean;
+  nextMastery: RecipeMastery;
+  nextStoveState: StoveSlotState;
+  nextCounterState: CounterSlotState;
+}
+
+export function computeSplitBatchPlatingPlan(
+  stove: PlacedFurniture,
+  targetCounter: PlacedFurniture,
+  recipe: RecipeDef,
+  furniture: readonly PlacedFurniture[],
+  staff: readonly StaffMember[],
+  recipeMastery: Readonly<Record<string, RecipeMastery>>,
+  byStaffId?: string
+): SplitBatchPlatingPlan | null {
+  const st = stove.stoveState;
+  if (!st || !isStovePlatableStatus(st.status) || st.servingsReady <= 0) return null;
+
+  const counterMeta = CATALOG_MAP.get(targetCounter.itemId);
+  const maxCap = counterMeta?.counterCapacity ?? 30;
+  const currentCount =
+    targetCounter.counterState?.recipeId === recipe.id
+      ? targetCounter.counterState.servingsRemaining
+      : 0;
+  const freeSpace = Math.max(0, maxCap - currentCount);
+  if (freeSpace <= 0) return null;
+
+  const isInitialServe = st.status === 'ready';
+  const prevMastery = recipeMastery[recipe.id];
+  const prevCooks = prevMastery?.cooksCompleted ?? 0;
+
+  let totalAvailable = st.servingsReady;
+  let doubledByChef = false;
+  let goldenStamped = Boolean(st.goldenStamped);
+  let fireBoostedStoveUid: string | null = null;
+  let isFirstCook = false;
+  let hitFiveStarFirstTime = false;
+  let gainedExp = 0;
+  let gainedStars = 0;
+  let nextMastery: RecipeMastery = prevMastery ?? { cooksCompleted: 0, starLevel: 1, hasCrown: false };
+
+  if (isInitialServe) {
+    const skill = resolveChefPlatingSkillEffects(st.servingsReady, stove, furniture, staff, byStaffId);
+    totalAvailable = skill.platedServings;
+    doubledByChef = skill.doubledByChef;
+    goldenStamped = skill.goldenStamped;
+    fireBoostedStoveUid = skill.fireBoostedStoveUid;
+
+    isFirstCook = prevCooks === 0;
+    const masteryDelta = recipe.exclusivePassive === 'pho_hot_stone' ? 1.5 : 1;
+    nextMastery = evaluateMasteryProgress(recipe.cookTimeSec, prevCooks + masteryDelta);
+    hitFiveStarFirstTime = (prevMastery?.starLevel ?? 1) < 5 && nextMastery.starLevel === 5;
+    gainedExp = isFirstCook ? recipe.expReward * FIRST_COOK_EXP_MULTIPLIER : recipe.expReward;
+    gainedStars =
+      (isFirstCook ? FIRST_COOK_ZING_STAR_REWARD : 0) +
+      (hitFiveStarFirstTime ? FIVE_STAR_ZING_STAR_REWARD : 0);
+  }
+
+  const movedNow = Math.min(freeSpace, totalAvailable);
+  const leftover = totalAvailable - movedNow;
+
+  const baseUnitPrice = calculateStarUnitPrice(recipe.basePricePerPlate, nextMastery.starLevel);
+  const unitPrice =
+    counterMeta?.passiveId === 'coral_counter_20'
+      ? Math.round(baseUnitPrice * 1.2)
+      : baseUnitPrice;
+  const keepCounterGolden =
+    goldenStamped ||
+    (targetCounter.counterState?.recipeId === recipe.id &&
+      Boolean(targetCounter.counterState.goldenStamped));
+
+  const nextStoveState: StoveSlotState =
+    leftover > 0
+      ? {
+          recipeId: recipe.id,
+          startedAt: null,
+          finishAt: null,
+          servingsReady: leftover,
+          status: 'leftover',
+          goldenStamped,
+        }
+      : {
+          recipeId: null,
+          startedAt: null,
+          finishAt: null,
+          servingsReady: 0,
+          status: 'idle',
+          goldenStamped: false,
+        };
+
+  const nextCounterState: CounterSlotState = {
+    recipeId: recipe.id,
+    servingsRemaining: currentCount + movedNow,
+    maxServings: maxCap,
+    starLevel: nextMastery.starLevel,
+    unitPrice,
+    goldenStamped: keepCounterGolden,
+  };
+
+  return {
+    isInitialServe,
+    movedNow,
+    leftover,
+    doubledByChef,
+    goldenStamped,
+    fireBoostedStoveUid,
+    gainedExp,
+    gainedStars,
+    isFirstCook,
+    hitFiveStarFirstTime,
+    nextMastery,
+    nextStoveState,
+    nextCounterState,
+  };
 }

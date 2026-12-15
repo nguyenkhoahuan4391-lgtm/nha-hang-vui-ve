@@ -1,11 +1,7 @@
-import type {
-  ChibiAppearance,
-  ConsumableId,
-  OrderedDishItem,
-} from './game';
+import type { OrderedDishItem } from './game';
 
 // ============================================================================
-// KIỂU DỮ LIỆU V2.0.2: MÀN HÌNH CHÀO, TUTORIAL, TIỆC VIP, 60 THÀNH TỰU & INSPECT
+// KIỂU DỮ LIỆU V2.1.5: MÀN HÌNH CHÀO, TUTORIAL, 60 THÀNH TỰU & INSPECT ĐỒ SÀN
 // ============================================================================
 
 export type AppScreen = 'title' | 'playing';
@@ -33,35 +29,13 @@ export interface TableDiningSnapshot {
   progressRatio: number;
 }
 
-export type VipOrderTier = 'casual' | 'premium' | 'royal';
-
-export interface VipOrderRequirement {
-  recipeId: string;
-  platesRequired: number;
-  platesDelivered: number;
-}
-
-export interface VipOrder {
-  id: string;
-  tier: VipOrderTier;
-  clientName: string;
-  title: string;
-  appearance: ChibiAppearance;
-  requirements: VipOrderRequirement[];
-  rewardCoins: number;
-  rewardExp: number;
-  rewardStars: number;
-  rewardConsumable: ConsumableId;
-  completed: boolean;
-}
-
 export type AchievementCategory =
   | 'chef'
   | 'encyclopedia'
   | 'tycoon'
   | 'manager'
   | 'interior'
-  | 'vip';
+  | 'prestige';
 
 export type AchievementMetric =
   | 'total_batches_cooked'
@@ -77,7 +51,7 @@ export type AchievementMetric =
   | 'placed_decor_count'
   | 'stove_counter_count'
   | 'tables_cleaned'
-  | 'vip_completed';
+  | 'dining_tables_count';
 
 export interface AchievementDef {
   id: string;
@@ -96,7 +70,6 @@ export interface PlayerStats {
   totalPlatesSold: number;
   totalCoinsEarned: number;
   totalTablesCleaned: number;
-  vipCompleted: number;
 }
 
 export interface AudioSettings {

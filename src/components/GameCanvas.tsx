@@ -10,7 +10,6 @@ import { findHazardAtTile } from '../engine/hazardRenderer';
 import { tileCenterToWorld, worldToGridTile } from '../engine/isoMath';
 import { findFurnitureAtTile, renderFullRestaurantScene } from '../engine/sceneRenderer';
 import { RestaurantSimulation, type SimulationCallbacks } from '../engine/sceneSimulation';
-import { findAdjacentTable } from '../engine/simTaskRouter';
 import { gameActions, useGameStore } from '../store/useGameStore';
 import type { CameraBridgeHandle } from './TutorialOverlay';
 
@@ -273,29 +272,16 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         gameActions.handleStoveTap(hit.uid);
         return;
       }
-      if (cat === 'counter') {
-        gameActions.setInspectedFurniture(st.inspectedFurnitureUid === hit.uid ? null : hit.uid);
+      if (cat === 'table' && st.tutorialStep === 3 && (hit.dirtyPlates ?? 0) > 0) {
+        gameActions.cleanTablePlates(hit.uid, hit.gx, hit.gy);
         return;
       }
-      if (cat === 'table') {
-        if (st.tutorialStep === 3 && (hit.dirtyPlates ?? 0) > 0) {
-          gameActions.cleanTablePlates(hit.uid, hit.gx, hit.gy);
-          return;
-        }
-        gameActions.setInspectedFurniture(st.inspectedFurnitureUid === hit.uid ? null : hit.uid);
-        return;
-      }
-      if (cat === 'chair') {
-        const adj = findAdjacentTable(st.furniture, hit.gx, hit.gy, curSize);
-        if (adj) {
-          gameActions.setInspectedFurniture(st.inspectedFurnitureUid === adj.uid ? null : adj.uid);
-          return;
-        }
-      }
+      // Mọi vật phẩm trên sàn (Quầy, Bàn, Ghế, Đồ trang trí, WC) đều mở bảng Inspect đầy đủ chỉ số & Skill
+      gameActions.setInspectedFurniture(st.inspectedFurnitureUid === hit.uid ? null : hit.uid);
+      return;
     }
 
     if (st.inspectedFurnitureUid) gameActions.setInspectedFurniture(null);
-    if (st.selectedStoveUid) gameActions.handleStoveTap(st.selectedStoveUid);
   };
 
   const hover = stateSnapshot.hoveredTile;
@@ -303,13 +289,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     hoveredGachaBooth ||
       (hover &&
         (findHazardAtTile(stateSnapshot.floorHazards, hover.gx, hover.gy) ||
-          (() => {
-            const f = findFurnitureAtTile(stateSnapshot.furniture, hover.gx, hover.gy);
-            const cat = f ? CATALOG_MAP.get(f.itemId)?.category : undefined;
-            return stateSnapshot.buildMode
-              ? Boolean(f)
-              : cat === 'stove' || cat === 'counter' || cat === 'table' || cat === 'chair';
-          })()))
+          Boolean(findFurnitureAtTile(stateSnapshot.furniture, hover.gx, hover.gy))))
   );
 
   return (

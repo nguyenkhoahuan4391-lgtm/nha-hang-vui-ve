@@ -29,7 +29,7 @@ export const CUISINE_TABS: readonly { id: CuisineId | 'all' | 'seasonal' | 'gach
   { id: 'drinks_legendary', label: 'Đồ uống & Bí truyền (22)', shortLabel: 'Bí truyền' },
 ] as const;
 
-// 200 món ăn cơ bản (dùng cho bảng thành tựu, VIP & validation chuẩn gốc)
+// 200 món ăn cơ bản (dùng cho bảng thành tựu & validation chuẩn gốc)
 export const ALL_RECIPES: readonly RecipeDef[] = [
   ...VIETNAMESE_RECIPES,
   ...CHINESE_RECIPES,
@@ -125,7 +125,7 @@ export function collectActiveStoveAndCounterDishes(
 
   for (const f of furniture) {
     const st = f.stoveState;
-    if (st?.recipeId && (st.status === 'cooking' || st.status === 'ready')) {
+    if (st?.recipeId && (st.status === 'cooking' || st.status === 'ready' || st.status === 'leftover')) {
       onStoveIds.add(st.recipeId);
       activeDishIds.add(st.recipeId);
     }

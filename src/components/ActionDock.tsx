@@ -3,7 +3,6 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Crown,
   Hammer,
   Maximize2,
   Package,
@@ -15,13 +14,12 @@ import { ACHIEVEMENTS, getAchievementMetricValue } from '../data/achievements';
 import { computeLuxuryScore, gameActions, useGameStore } from '../store/useGameStore';
 
 // ============================================================================
-// THANH DOCK 8 CHỨC NĂNG V2.0.2 (ĐỔI TÊN "SẮP XẾP QUÁN", GỠ BẠN BÈ & NHẬT KÝ)
+// THANH DOCK 7 CHỨC NĂNG V2.1.5 (GỠ TIỆC VIP, CĂN GỌN ĐẸP TRÊN 4 THIẾT BỊ)
 // ============================================================================
 
 export const ActionDock: React.FC = () => {
   const buildMode = useGameStore((s) => s.buildMode);
   const activeModal = useGameStore((s) => s.activeModal);
-  const vipOrders = useGameStore((s) => s.vipOrders);
   const furniture = useGameStore((s) => s.furniture);
   const claimed = useGameStore((s) => s.claimedAchievements);
   const level = useGameStore((s) => s.level);
@@ -56,17 +54,6 @@ export const ActionDock: React.FC = () => {
       ro?.disconnect();
     };
   }, [collapsed]);
-
-  const stockedIds = new Set(
-    furniture
-      .filter((f) => f.counterState?.recipeId && f.counterState.servingsRemaining > 0)
-      .map((f) => f.counterState!.recipeId!)
-  );
-  const vipReady = vipOrders.some(
-    (o) =>
-      !o.completed &&
-      o.requirements.some((r) => r.platesDelivered < r.platesRequired && stockedIds.has(r.recipeId))
-  );
 
   const metricCtx = { level, gridSize, popularity, luxuryScore, furniture, staff, recipeMastery, stats };
   const achReady = ACHIEVEMENTS.some(
@@ -122,13 +109,6 @@ export const ActionDock: React.FC = () => {
             onClick={() => gameActions.toggleBuildMode()}
           />
           <DockButton
-            icon={<Crown className="w-4 h-4" />}
-            label="Tiệc VIP"
-            active={activeModal === 'vip'}
-            notify={vipReady}
-            onClick={() => gameActions.setActiveModal('vip')}
-          />
-          <DockButton
             icon={<Award className="w-4 h-4" />}
             label="Thành tựu"
             active={activeModal === 'achievements'}
@@ -154,7 +134,7 @@ export const ActionDock: React.FC = () => {
           className="pointer-events-auto relative min-w-10 min-h-10 md:min-w-11 md:min-h-11 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white border-2 border-[#4A2E1B] shadow-[0_4px_0_#4A2E1B] flex items-center justify-center cursor-pointer shrink-0"
         >
           {collapsed ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
-          {collapsed && (vipReady || achReady) && (
+          {collapsed && achReady && (
             <span className="w-3 h-3 rounded-full bg-[#E11D48] border-2 border-white absolute -top-1 -right-1" />
           )}
         </button>

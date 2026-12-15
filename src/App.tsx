@@ -14,11 +14,9 @@ import { SeasonCatalogModal } from './components/modals/SeasonCatalogModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { ShopModal } from './components/modals/ShopModal';
 import { StaffModal } from './components/modals/StaffModal';
-import { VipPartyModal } from './components/modals/VipPartyModal';
 import { OrientationOverlay } from './components/OrientationOverlay';
 import { PlacementToolbar } from './components/PlacementToolbar';
 import { StartScreen } from './components/StartScreen';
-import { StoveQuickPopover } from './components/StoveQuickPopover';
 import { TopHud } from './components/TopHud';
 import { type CameraBridgeHandle, TutorialOverlay } from './components/TutorialOverlay';
 import { useGameStore } from './store/useGameStore';
@@ -57,7 +55,6 @@ export const App: React.FC = () => {
           <GameCanvas cameraActionRef={cameraActionRef} />
 
           <TutorialOverlay cameraActionRef={cameraActionRef} />
-          <StoveQuickPopover />
           <FloorInspectPopover cameraActionRef={cameraActionRef} />
           <PlacementToolbar />
           <ActionDock />
@@ -66,7 +63,6 @@ export const App: React.FC = () => {
           <ShopModal />
           <InventoryModal />
           <StaffModal />
-          <VipPartyModal />
           <AchievementsModal />
           <ExpansionModal />
           <SettingsModal />

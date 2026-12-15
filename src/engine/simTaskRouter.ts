@@ -238,12 +238,13 @@ export function assignAgentNextTask(
         .filter((a) => a.id !== agent.id && a.platingStoveUid)
         .map((a) => a.platingStoveUid!)
     );
-    // Quét TOÀN BỘ bếp chín (gần nhất trước), tuyệt đối không dừng kẹt ở bếp đầu tiên!
+    // Quét TOÀN BỘ bếp chín & bếp còn đĩa dư chờ bưng (gần nhất trước), tuyệt đối không dừng kẹt ở bếp đầu tiên!
     const readyStoves = furniture
       .filter(
         (f) =>
           CATALOG_MAP.get(f.itemId)?.category === 'stove' &&
-          f.stoveState?.status === 'ready' &&
+          (f.stoveState?.status === 'ready' || f.stoveState?.status === 'leftover') &&
+          (f.stoveState.servingsReady ?? 0) > 0 &&
           Boolean(f.stoveState.recipeId) &&
           !claimedStoves.has(f.uid)
       )

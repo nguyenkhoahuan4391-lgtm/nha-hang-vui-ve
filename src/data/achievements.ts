@@ -22,7 +22,7 @@ export const ACHIEVEMENT_TABS: readonly { id: AchievementCategory | 'all'; label
   { id: 'tycoon', label: 'Đại Gia Nhà Hàng (10)' },
   { id: 'manager', label: 'Quản Lý Tài Ba (10)' },
   { id: 'interior', label: 'Không Gian & Vệ Sinh (10)' },
-  { id: 'vip', label: 'Chủ Tiệc VIP (10)' },
+  { id: 'prestige', label: 'Thương Hiệu Danh Gia (10)' },
 ] as const;
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
@@ -86,17 +86,17 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'ach_49', category: 'interior', title: 'Sàn Quán Sáng Bóng', description: 'Dọn sạch đĩa bẩn trên bàn ăn tổng cộng 180 lần.', metric: 'tables_cleaned', target: 180, rewardCoins: 5800, rewardExp: 1250, rewardStars: 3 },
   { id: 'ach_50', category: 'interior', title: 'Biểu Tượng Sạch Đẹp', description: 'Dọn sạch đĩa bẩn trên bàn ăn tổng cộng 600 lần.', metric: 'tables_cleaned', target: 600, rewardCoins: 16000, rewardExp: 3400, rewardStars: 4 },
 
-  // --- 6. CHỦ TIỆC VIP (10) ---
-  { id: 'ach_51', category: 'vip', title: 'Bàn Tiệc VIP Đầu Tiên', description: 'Hoàn thành giao 1 Đơn Đặt Tiệc VIP.', metric: 'vip_completed', target: 1, rewardCoins: 600, rewardExp: 150, rewardStars: 1 },
-  { id: 'ach_52', category: 'vip', title: 'Nhà Tổ Chức Sự Kiện', description: 'Hoàn thành giao 3 Đơn Đặt Tiệc VIP.', metric: 'vip_completed', target: 3, rewardCoins: 1800, rewardExp: 420, rewardStars: 2 },
-  { id: 'ach_53', category: 'vip', title: 'Đối Tác Tin Cậy', description: 'Hoàn thành giao 8 Đơn Đặt Tiệc VIP.', metric: 'vip_completed', target: 8, rewardCoins: 4500, rewardExp: 980, rewardStars: 2 },
-  { id: 'ach_54', category: 'vip', title: 'Tâm Điểm Yến Tiệc', description: 'Hoàn thành giao 15 Đơn Đặt Tiệc VIP.', metric: 'vip_completed', target: 15, rewardCoins: 9200, rewardExp: 2000, rewardStars: 3 },
-  { id: 'ach_55', category: 'vip', title: 'Sảnh Tiệc Danh Gia', description: 'Hoàn thành giao 25 Đơn Đặt Tiệc VIP.', metric: 'vip_completed', target: 25, rewardCoins: 16500, rewardExp: 3500, rewardStars: 4 },
-  { id: 'ach_56', category: 'vip', title: 'Ông Hoàng Tiệc Cưới', description: 'Hoàn thành giao 40 Đơn Đặt Tiệc VIP.', metric: 'vip_completed', target: 40, rewardCoins: 28000, rewardExp: 5800, rewardStars: 5 },
-  { id: 'ach_57', category: 'vip', title: 'Thương Hiệu Thượng Lưu', description: 'Hoàn thành giao 60 Đơn Đặt Tiệc VIP.', metric: 'vip_completed', target: 60, rewardCoins: 45000, rewardExp: 9200, rewardStars: 6 },
-  { id: 'ach_58', category: 'vip', title: 'Ngự Trù Quốc Yến', description: 'Hoàn thành giao 85 Đơn Đặt Tiệc VIP.', metric: 'vip_completed', target: 85, rewardCoins: 72000, rewardExp: 14500, rewardStars: 8 },
-  { id: 'ach_59', category: 'vip', title: 'Bậc Thầy Đại Tiệc 5 Sao', description: 'Hoàn thành giao 120 Đơn Đặt Tiệc VIP.', metric: 'vip_completed', target: 120, rewardCoins: 110000, rewardExp: 22000, rewardStars: 10 },
-  { id: 'ach_60', category: 'vip', title: 'Huyền Thoại Tiệc Hoàng Gia', description: 'Hoàn thành giao 180 Đơn Đặt Tiệc VIP!', metric: 'vip_completed', target: 180, rewardCoins: 180000, rewardExp: 36000, rewardStars: 15 },
+  // --- 6. THƯƠNG HIỆU DANH GIA (10) ---
+  { id: 'ach_51', category: 'prestige', title: 'Góc Bàn Ấm Cúng', description: 'Bài trí từ 4 Bàn ăn phục vụ thực khách trên sàn hoặc vỉa hè.', metric: 'dining_tables_count', target: 4, rewardCoins: 600, rewardExp: 150, rewardStars: 1 },
+  { id: 'ach_52', category: 'prestige', title: 'Sảnh Ăn Nhộn Nhịp', description: 'Bài trí từ 8 Bàn ăn phục vụ thực khách.', metric: 'dining_tables_count', target: 8, rewardCoins: 1800, rewardExp: 420, rewardStars: 2 },
+  { id: 'ach_53', category: 'prestige', title: 'Khu Ẩm Thực Rộng Lớn', description: 'Bài trí từ 15 Bàn ăn phục vụ thực khách.', metric: 'dining_tables_count', target: 15, rewardCoins: 4500, rewardExp: 980, rewardStars: 2 },
+  { id: 'ach_54', category: 'prestige', title: 'Điểm Đẹp Đầu Tay', description: 'Đạt tổng điểm Độ sang trọng từ 150 trở lên.', metric: 'luxury_score', target: 150, rewardCoins: 3600, rewardExp: 850, rewardStars: 2 },
+  { id: 'ach_55', category: 'prestige', title: 'Không Gian Đẳng Cấp', description: 'Đạt tổng điểm Độ sang trọng từ 1.000 trở lên.', metric: 'luxury_score', target: 1000, rewardCoins: 16500, rewardExp: 3500, rewardStars: 4 },
+  { id: 'ach_56', category: 'prestige', title: 'Kiến Trúc Hoàng Kim', description: 'Đạt tổng điểm Độ sang trọng từ 2.000 trở lên.', metric: 'luxury_score', target: 2000, rewardCoins: 32000, rewardExp: 6500, rewardStars: 5 },
+  { id: 'ach_57', category: 'prestige', title: 'Khu Phố Ẩm Thực 32×32', description: 'Mở rộng mặt bằng quán đạt mốc 32×32 ô trở lên.', metric: 'grid_size', target: 32, rewardCoins: 55000, rewardExp: 11000, rewardStars: 6 },
+  { id: 'ach_58', category: 'prestige', title: 'Đại Tửu Lầu 40×40', description: 'Mở rộng mặt bằng quán đạt mốc 40×40 ô trở lên.', metric: 'grid_size', target: 40, rewardCoins: 95000, rewardExp: 19000, rewardStars: 8 },
+  { id: 'ach_59', category: 'prestige', title: 'Kỳ Quan Ẩm Thực 46×46', description: 'Mở khóa mốc mặt bằng tối đa 46×46 ô!', metric: 'grid_size', target: 46, rewardCoins: 180000, rewardExp: 32000, rewardStars: 12 },
+  { id: 'ach_60', category: 'prestige', title: 'Đỉnh Cao Phục Vụ 30.000 Đĩa', description: 'Phục vụ thực khách thưởng thức đủ 30.000 đĩa món ngon!', metric: 'total_plates_sold', target: 30000, rewardCoins: 240000, rewardExp: 45000, rewardStars: 15 },
 ];
 
 export interface AchievementMetricContext {
@@ -133,8 +133,8 @@ export function getAchievementMetricValue(
         const cat = CATALOG_MAP.get(f.itemId)?.category;
         return cat === 'stove' || cat === 'counter';
       }).length;
-    case 'vip_completed':
-      return ctx.stats.vipCompleted;
+    case 'dining_tables_count':
+      return ctx.furniture.filter((f) => CATALOG_MAP.get(f.itemId)?.category === 'table').length;
     case 'grid_size':
       return ctx.gridSize;
     case 'luxury_score':

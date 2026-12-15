@@ -192,7 +192,7 @@ export const GachaModal: React.FC = () => {
             {inspectedRec && (
               <div className="text-[11px] font-semibold text-[#5C3A21] space-y-0.5">
                 <div>
-                  Giá bán: +{inspectedRec.basePricePerPlate} Xu/đĩa • +{inspectedRec.expReward} EXP • {inspectedRec.baseServings} đĩa/mẻ
+                  Vốn nấu: {inspectedRec.ingredientCost.toLocaleString('vi-VN')} Xu • Giá bán: +{inspectedRec.basePricePerPlate} Xu/đĩa • +{inspectedRec.expReward} EXP • {inspectedRec.baseServings} đĩa/mẻ
                 </div>
                 {inspectedRec.exclusivePassiveDesc && (
                   <div className="font-extrabold text-[#B45309]">✦ {inspectedRec.exclusivePassiveDesc}</div>
@@ -233,14 +233,14 @@ export const GachaModal: React.FC = () => {
                   onClick={() => setInspectedEntry(entry)}
                   style={{ borderColor: rm.border, backgroundColor: rm.bg }}
                   className={`rounded-xl border-2 p-1.5 flex flex-col items-center text-center gap-1 cursor-pointer transition-transform hover:scale-[1.02] ${
-                    isPicked ? 'ring-2 ring-[#4A2E1B]' : ''
-                  }`}
+                    entry.rarity !== 'common' ? 'ring-1 ring-inset ring-white/75' : ''
+                  } ${isPicked ? 'ring-2 ring-[#4A2E1B]' : ''}`}
                 >
                   <span
                     style={{ backgroundColor: rm.badgeBg }}
                     className="px-1.5 py-0.2 rounded-full text-[9px] font-black text-white"
                   >
-                    {entry.weightPct}%
+                    {entry.rarity !== 'common' ? `◆ ${entry.weightPct}%` : `${entry.weightPct}%`}
                   </span>
                   <div className="h-[42px] flex items-center justify-center">
                     {furn && <FurnitureArtwork item={furn} size={40} />}

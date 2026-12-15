@@ -129,11 +129,23 @@ export function drawRoleOutfit(
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#4A2E1B';
+    // Đường chỉ thêu ánh kim tinh tế cho Đầu bếp độc quyền (Vua Bếp / Sư Phụ Hỏa Long)
+    if (agent.gachaRarity) {
+      ctx.strokeStyle = agent.gachaRarity === 'gold' ? '#D97706' : '#FACC15';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(bx - 5.5, by - 7.5);
+      ctx.lineTo(bx - 5.5, by + 9.5);
+      ctx.moveTo(bx + 5.5, by - 7.5);
+      ctx.lineTo(bx + 5.5, by + 9.5);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = agent.gachaRarity === 'gold' ? '#D97706' : '#4A2E1B';
     for (const ky of [0, 4.5]) {
       ctx.beginPath();
-      ctx.arc(bx - 2.5, by + ky, 1.1, 0, Math.PI * 2);
-      ctx.arc(bx + 2.5, by + ky, 1.1, 0, Math.PI * 2);
+      ctx.arc(bx - 2.5, by + ky, 1.15, 0, Math.PI * 2);
+      ctx.arc(bx + 2.5, by + ky, 1.15, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (agent.kind === 'waiter') {
@@ -145,6 +157,13 @@ export function drawRoleOutfit(
     ctx.closePath();
     ctx.fill();
 
+    // Cầu vai vàng mảnh cho Hải Vương Thủy Thủ / viền lụa cho Anh Tư Phố Cổ
+    if (agent.gachaRarity) {
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(bx - 9.5, by - 8.2, 4, 2);
+      ctx.fillRect(bx + 5.5, by - 8.2, 4, 2);
+    }
+
     ctx.fillStyle = agent.exclusiveSkillId === 'dual_tray_carry' ? '#FACC15' : '#E11D48';
     ctx.beginPath();
     ctx.ellipse(bx - 2, by - 6.2, 2.2, 1.3, 0.2, 0, Math.PI * 2);
@@ -155,13 +174,13 @@ export function drawRoleOutfit(
     ctx.beginPath();
     ctx.roundRect(bx - 7, by + 2, 14, 8.5, 2.5);
     ctx.fill();
-    strokeHandDrawn(ctx, 1.2, ART_PALETTE.outlineMid);
+    strokeHandDrawn(ctx, 1.2, agent.gachaRarity ? '#D97706' : ART_PALETTE.outlineMid);
   } else if (agent.kind === 'janitor') {
     ctx.fillStyle = agent.exclusiveSkillId === 'radius_clean_tip' ? '#F3E8FF' : '#FEF3C7';
     ctx.beginPath();
     ctx.roundRect(bx - 7, by - 3, 14, 13, 3);
     ctx.fill();
-    strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineMid);
+    strokeHandDrawn(ctx, 1.3, agent.gachaRarity ? '#9333EA' : ART_PALETTE.outlineMid);
   }
 }
 

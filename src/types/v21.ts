@@ -53,7 +53,7 @@ export type ExclusiveDishPassiveId =
   | 'pho_hot_stone'
   | 'chicken_hotpot_50cost'
   | 'peking_duck_plus1'
-  | 'alaska_lobster_vip'
+  | 'alaska_lobster_feast'
   | 'abalone_gold_tip';
 
 export type ExclusiveStaffSkillId =

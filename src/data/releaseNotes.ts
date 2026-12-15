@@ -10,12 +10,13 @@ export interface ReleaseNoteEntry {
 }
 
 export const LATEST_RELEASE: ReleaseNoteEntry = {
-  version: 'v2.1.4',
+  version: 'v2.1.5',
   date: '15/12/2026',
   changes: [
-    'Sửa lỗi bàn ghế & đồ trang trí ngoài vỉa hè bị nhảy vào trong quán khi mở rộng mặt bằng.',
-    'Tự động tịnh tiến trọn bộ đồ Ô 1–2 (bàn ghế ngoài trời) và Ô 3–4 (đồ trang trí) ra ngoài theo tường mới.',
-    'Tự động thu hồi an toàn về Kho đồ mọi vật phẩm vỉa hè bị trùng vào hành lang cửa đôi 2 ô hoặc cột đèn mới.',
-    'Đồng bộ vị trí khách đang ngồi ăn ngoài trời và đường đi của nhân viên ngay lập tức sau khi mở rộng quán.',
+    'Nâng tầm họa tiết luxury tinh tế (đường viền ánh kim, ngọc trai, đá cẩm thạch, thêu nổi) cho toàn bộ 20 vật phẩm độc quyền Hòm báu.',
+    'Bấm vào mọi vật phẩm trên sàn (Bếp, Quầy, Bàn, Ghế, Đồ trang trí, WC) và xem trong Kho đồ đều hiện đầy đủ thông số, vùng đặt và Skill/Nội tại.',
+    'Tăng +35% số đĩa nấu ra & vốn nấu cho toàn bộ 226 công thức; bổ sung cơ chế chia mẻ bưng đĩa dư (Chờ bưng ×N, bếp tự tắt lửa không mất đĩa).',
+    'Gỡ bỏ hoàn toàn tính năng Tiệc VIP, chuyển Tôm Hùm Alaska thành món Đỏ độc quyền thông thường (+25% EXP) và làm mới 10 mốc Thành tựu.',
+    'Bỏ hoàn toàn lớp phủ màn hình/sàn vàng chói của Giờ Vàng, giữ trọn bộ buff và tinh giản hiệu ứng gọn nhẹ quanh Đài Sư Tử & HUD.',
   ],
 };

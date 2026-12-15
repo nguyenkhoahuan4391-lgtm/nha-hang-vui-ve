@@ -80,6 +80,9 @@ function renderStoveOverlay(
     const bounce = Math.sin(timeSec * 6.5) * 2.2;
     const blinkBright = Math.sin(timeSec * 9) > 0;
     drawGoldenBellBadge(ctx, wx, wy - 39 + bounce, 'Chín!', blinkBright);
+  } else if (st.status === 'leftover') {
+    // Mẻ dư nằm nguội trên bếp (không lửa/hơi nước): hiển thị nhãn gọn "Chờ bưng ×X"
+    drawStatusBubble(ctx, wx, wy - 37, `Chờ bưng ×${st.servingsReady}`, '#E0F2FE', '#0C4A6E', '#0284C7');
   }
   ctx.restore();
 }

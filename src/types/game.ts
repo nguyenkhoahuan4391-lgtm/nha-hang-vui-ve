@@ -124,7 +124,8 @@ export interface StoveSlotState {
   startedAt: number | null;
   finishAt: number | null;
   servingsReady: number;
-  status: 'idle' | 'cooking' | 'ready';
+  status: 'idle' | 'cooking' | 'ready' | 'leftover';
+  goldenStamped?: boolean;
 }
 
 export interface OrderedDishItem {

@@ -27,10 +27,10 @@ export function sanitizeFurnitureState(furniture: readonly PlacedFurniture[]): P
     let next = item;
     if (item.stoveState) {
       const rawStatus = item.stoveState.status as string;
-      const safeStatus: 'idle' | 'cooking' | 'ready' =
+      const safeStatus: 'idle' | 'cooking' | 'ready' | 'leftover' =
         rawStatus === 'spoiled' || rawStatus === 'burnt'
           ? 'ready'
-          : rawStatus === 'cooking' || rawStatus === 'ready'
+          : rawStatus === 'cooking' || rawStatus === 'ready' || rawStatus === 'leftover'
             ? rawStatus
             : 'idle';
       next = {
@@ -41,6 +41,7 @@ export function sanitizeFurnitureState(furniture: readonly PlacedFurniture[]): P
           finishAt: item.stoveState.finishAt,
           servingsReady: item.stoveState.servingsReady,
           status: safeStatus,
+          goldenStamped: Boolean(item.stoveState.goldenStamped),
         },
       };
     }

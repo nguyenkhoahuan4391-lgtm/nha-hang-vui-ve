@@ -1,4 +1,4 @@
-import { ArrowDown, Crown, FastForward, Gift, Hammer, Save, Sparkles } from 'lucide-react';
+import { ArrowDown, Award, FastForward, Gift, Hammer, Save, Sparkles } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { CATALOG_MAP } from '../constants/starterData';
 import { gameActions, useGameStore } from '../store/useGameStore';
@@ -142,10 +142,10 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ cameraActionRe
 
             <div className="rounded-2xl bg-white border-2 border-[#5C3A21]/30 p-2.5">
               <div className="font-extrabold text-[#B45309] flex items-center gap-1">
-                <Crown className="w-3.5 h-3.5" /> Tiệc VIP & 60 Thành Tựu
+                <Award className="w-3.5 h-3.5" /> 60 Thành Tựu & 20 Mốc Mở Rộng
               </div>
               <p className="text-[11px] text-[#5C3A21] mt-0.5">
-                Thanh menu dưới-phải: giao combo món trên Quầy cho 3 thực khách VIP nhận Zing Sao & vật phẩm quý.
+                Hoàn thành <strong>60 Thành tựu</strong> nhận Xu + Zing Sao và mở rộng mặt bằng từ <strong>8×8</strong> lên tới <strong>46×46</strong>!
               </p>
             </div>
 
@@ -257,12 +257,12 @@ function getStepInstruction(
       return 'Chảo đang xèo xèo thơm phức! Mẻ đầu tiên được Tăng tốc hướng dẫn chỉ 5 giây — chờ chuông chín nhé!';
     }
     if (activeModal === 'cookbook') {
-      return 'Bấm nút "Nấu (27)" ở món Trứng Chiên Hành Lá (Tăng tốc hướng dẫn còn 5 giây)!';
+      return 'Bấm nút "Nấu (36)" ở món Trứng Chiên Hành Lá (Tăng tốc hướng dẫn còn 5 giây)!';
     }
     return 'Chào Chủ quán mới! Hãy chạm vào Bếp đất nung có chữ "+ Nấu" trên sàn quán để nấu món đầu tiên.';
   }
   if (step === 2) {
-    return 'Món chín hiện Chuông vàng rồi! Chạm ngay vào Bếp để bưng 10 đĩa nóng hổi ra Quầy mặt kính.';
+    return 'Món chín hiện Chuông vàng rồi! Chạm ngay vào Bếp để bưng 14 đĩa nóng hổi ra Quầy mặt kính.';
   }
   if (step === 3) {
     if (hasDirtyPlateStep3) {

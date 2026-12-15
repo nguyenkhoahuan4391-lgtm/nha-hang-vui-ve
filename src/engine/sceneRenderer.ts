@@ -207,6 +207,7 @@ export function renderFullRestaurantScene(
           isSelected: isSel,
           isHovered: hitHover && isInteractive,
           isTutorialTarget: isTutTarget,
+          isGoldenHour,
           offsetGx: offGx,
           offsetGy: offGy,
           effectiveRotation: effRot,
@@ -256,7 +257,7 @@ export function renderFullRestaurantScene(
 
   ctx.restore();
 
-  // Lớp ánh sáng mùa lễ hội + hiệu ứng tuyết/hoa/đèn & hào quang Giờ Vàng phủ trong trẻo
-  drawSeasonalAmbientOverlayAndParticles(ctx, viewW, viewH, seasonId, timeSec, isGoldenHour);
+  // Lớp ánh sáng mùa lễ hội + hạt rơi (KHÔNG phủ nền vàng Giờ Vàng lên toàn màn hình)
+  drawSeasonalAmbientOverlayAndParticles(ctx, viewW, viewH, seasonId, timeSec);
   ctx.restore();
 }

@@ -37,7 +37,6 @@ import {
 import { SEASONAL_RECIPES } from '../src/data/seasonalRecipes';
 import { CONSUMABLE_ITEMS, SHOP_ITEMS } from '../src/data/shopItems';
 import { createInitialStaffRoster } from '../src/data/staffCandidates';
-import { generateDailyVipOrders } from '../src/data/vipOrders';
 import { simulateOfflineProgress, tickStovesByClock } from '../src/engine/cookingEngine';
 import { buildNavigationGrid, findPathAStar, findPathToFurnitureInteraction } from '../src/engine/pathfinding';
 import {
@@ -58,6 +57,7 @@ import {
   rescueDoorwayBlockedFurniture,
   shiftSidewalkFurnitureOnResize,
 } from '../src/store/placementHelpers';
+import { computeSplitBatchPlatingPlan } from '../src/store/platingHelpers';
 import { validateAndParseImportedSave } from '../src/store/saveExportImport';
 import { computeLuxuryScore, createFreshGameState, sanitizeFurnitureState } from '../src/store/storeHelpers';
 import type { FurnitureCategory, FurnitureVisualVariant, PlacedFurniture, ThemeId } from '../src/types/game';
@@ -99,17 +99,41 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(/^v\d+\.\d+\.\d+/.test(LATEST_RELEASE.version), `version releaseNotes sai: ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.version === 'v2.1.5', `version releaseNotes phải là v2.1.5, hiện là ${LATEST_RELEASE.version}`);
   assert(/^\d{2}\/\d{2}\/\d{4}$/.test(LATEST_RELEASE.date), `date releaseNotes sai DD/MM/YYYY: ${LATEST_RELEASE.date}`);
   assert(
-    LATEST_RELEASE.changes.length >= 3 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
+    LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
     'Danh sách changes trong releaseNotes.ts không được rỗng'
   );
 
-  // 2. 200 món cơ bản (-25% thời gian nấu), 0 trùng id/tên, DAG 0 vòng lặp
+  // 2. 200 món cơ bản (-25% thời gian nấu, +35% phần & vốn nấu), 0 trùng id/tên, DAG 0 vòng lặp
   assert(ALL_RECIPES.length === 200, `Cần đúng 200 món cơ bản, hiện có ${ALL_RECIPES.length}`);
   assert(RECIPE_MAP.get('vn_01')?.cookTimeSec === 135, 'vn_01 phải giảm 25% từ 180s -> 135s');
+  assert(
+    RECIPE_MAP.get('vn_01')?.baseServings === 14 && RECIPE_MAP.get('vn_01')?.ingredientCost === 36,
+    'vn_01 phải tăng +35% thành 14 đĩa / 36 Xu vốn'
+  );
   assert(RECIPE_MAP.get('vn_02')?.cookTimeSec === 180, 'vn_02 phải giảm 25% từ 240s -> 180s');
+  const alaska = RECIPE_MAP.get('gacha_r2_dish');
+  assert(
+    alaska?.baseServings === 30 &&
+      alaska?.ingredientCost === 378 &&
+      alaska?.exclusivePassive === 'alaska_lobster_feast',
+    'Tôm Hùm Alaska phải chuyển thành món thường (+35%: 30 đĩa, 378 Xu, alaska_lobster_feast)'
+  );
+  const allTextToCheck = [
+    ...ALL_EXTENDED_RECIPES.map((r) => `${r.name} ${r.exclusivePassiveDesc ?? ''}`),
+    ...ALL_FURNITURE_ITEMS.map((f) => `${f.name} ${f.description} ${f.passiveTitle ?? ''} ${f.passiveDescription ?? ''}`),
+    ...GACHA_EXCLUSIVE_STAFF.map((s) => `${s.name} ${s.exclusiveSkillName} ${s.exclusiveSkillDesc}`),
+    ...ACHIEVEMENTS.map((a) => `${a.title} ${a.description}`),
+  ];
+  assert(
+    allTextToCheck.every((txt) => !txt.toLowerCase().includes('tiệc vip')),
+    'Vẫn còn chữ Tiệc VIP trong dữ liệu game'
+  );
+  for (const r of ALL_EXTENDED_RECIPES) {
+    assert(r.baseServings * r.basePricePerPlate > r.ingredientCost, `Món ${r.id} bị lỗ vốn sau +35%`);
+  }
   const recipeIds = new Set<string>();
   const recipeNames = new Set<string>();
   for (const r of ALL_RECIPES) {
@@ -268,7 +292,7 @@ function runFinalValidation(): void {
   const sidewalkToIndoor = findPathAStar(nav, door8.rightGx, 10, 1, 4, false);
   assert(!outdoorPath.blocked && !sidewalkToIndoor.blocked, 'A* phải đi xuyên 2 chiều qua cửa đôi 2 ô tới cả 4 hàng vỉa hè');
 
-  // 8. 60 Thành tựu, 3 Đơn VIP, Ăn 1-4 món, 0 Thiu/Cháy & 116 Sculta-3D SVGs (29 mẫu × 4 hướng)
+  // 8. 60 Thành tựu (không còn VIP), Ăn 1-4 món, Chia mẻ đĩa dư leftover, 0 Thiu/Cháy & 116 SVG
   assert(ACHIEVEMENTS.length === 60, 'Phải có đúng 60 Thành tựu');
   const fresh = createFreshGameState();
   const metricCtx = {
@@ -280,21 +304,71 @@ function runFinalValidation(): void {
   for (const tab of ACHIEVEMENT_TABS) {
     if (tab.id !== 'all') assert(ACHIEVEMENTS.filter((a) => a.category === tab.id).length === 10, `Thiếu mốc ${tab.id}`);
   }
-  for (const testLv of [1, 15, 50, 100]) {
-    const orders = generateDailyVipOrders('2026-12-15', testLv, {}, 0);
-    assert(orders.length === 3, `VIP Lv.${testLv} phải có 3 đơn`);
-    for (const ord of orders) {
-      for (const req of ord.requirements) {
-        const rec = RECIPE_MAP.get(req.recipeId)!;
-        assert(checkRecipeUnlocked(rec, testLv, {}).unlocked, `VIP Lv.${testLv} đòi món khóa`);
-      }
-    }
-  }
   assert(computeCustomerEatDurationSec(1, false) === 9.2 && computeCustomerEatDurationSec(4, false) === 24.2, 'Sai thời gian ăn');
   const now = Date.now();
+  // Kiểm định cơ chế chia mẻ đĩa dư (leftover) khi bếp chín 95 đĩa > sức chứa quầy 30 đĩa
+  const bigStove: PlacedFurniture = {
+    uid: 'st_big', itemId: 'stove_vn_clay', gx: 1, gy: 0, rotation: 0,
+    stoveState: { recipeId: 'vn_01', startedAt: now - 10_000, finishAt: now - 1_000, servingsReady: 95, status: 'ready' },
+  };
+  const emptyCounter30: PlacedFurniture = {
+    uid: 'ct_30a', itemId: 'counter_vn_bamboo', gx: 2, gy: 0, rotation: 0,
+    counterState: { recipeId: null, servingsRemaining: 0, maxServings: 30, starLevel: 1, unitPrice: 0 },
+  };
+  const split1 = computeSplitBatchPlatingPlan(
+    bigStove,
+    emptyCounter30,
+    RECIPE_MAP.get('vn_01')!,
+    [bigStove, emptyCounter30],
+    [],
+    {}
+  );
+  assert(
+    split1 !== null &&
+      split1.movedNow === 30 &&
+      split1.leftover === 65 &&
+      split1.nextStoveState.status === 'leftover' &&
+      split1.nextStoveState.servingsReady === 65 &&
+      split1.gainedExp > 0,
+    'Chia mẻ lần 1 phải đổ đầy 30 đĩa, giữ lại 65 đĩa leftover và thưởng EXP 1 lần'
+  );
+  const split2 = computeSplitBatchPlatingPlan(
+    { ...bigStove, stoveState: split1!.nextStoveState },
+    { ...emptyCounter30, uid: 'ct_30b' },
+    RECIPE_MAP.get('vn_01')!,
+    [bigStove, emptyCounter30],
+    [],
+    { vn_01: split1!.nextMastery }
+  );
+  assert(
+    split2 !== null &&
+      split2.movedNow === 30 &&
+      split2.leftover === 35 &&
+      split2.nextStoveState.status === 'leftover' &&
+      split2.gainedExp === 0,
+    'Chia mẻ lần 2 trên leftover phải bưng thêm 30 đĩa, còn 35 và không cộng trùng EXP'
+  );
+  const split3 = computeSplitBatchPlatingPlan(
+    { ...bigStove, stoveState: split2!.nextStoveState },
+    {
+      uid: 'ct_68', itemId: 'counter_festive_spring', gx: 3, gy: 0, rotation: 0,
+      counterState: { recipeId: null, servingsRemaining: 0, maxServings: 68, starLevel: 1, unitPrice: 0 },
+    },
+    RECIPE_MAP.get('vn_01')!,
+    [bigStove, emptyCounter30],
+    [],
+    { vn_01: split2!.nextMastery }
+  );
+  assert(
+    split3 !== null &&
+      split3.movedNow === 35 &&
+      split3.leftover === 0 &&
+      split3.nextStoveState.status === 'idle',
+    'Chia mẻ lần cuối phải chuyển hết 35 đĩa và đưa bếp về idle'
+  );
   const readyStove: PlacedFurniture[] = [{
     uid: 't1', itemId: 'stove_vn_clay', gx: 1, gy: 0, rotation: 0,
-    stoveState: { recipeId: 'vn_01', startedAt: now - 10_000, finishAt: now - 1_000, servingsReady: 10, status: 'ready' },
+    stoveState: { recipeId: 'vn_01', startedAt: now - 10_000, finishAt: now - 1_000, servingsReady: 14, status: 'ready' },
   }];
   assert(tickStovesByClock(readyStove, now + 48 * 3600 * 1000).furniture[0].stoveState?.status === 'ready', 'Món chín không được thiu');
   const off7d = simulateOfflineProgress(readyStove, fresh.staff, 50, 1, 0, 1500, now, now + 7 * 24 * 3600 * 1000);
@@ -329,6 +403,10 @@ function runFinalValidation(): void {
       stoveState: { recipeId: 'vn_02', startedAt: now - 60000, finishAt: now - 1000, servingsReady: 16, status: 'ready' as const },
     },
     {
+      uid: 'f_s3', itemId: 'stove_vn_clay', gx: 2, gy: 2, rotation: 0 as const,
+      stoveState: { recipeId: 'cn_01', startedAt: now - 60000, finishAt: now - 1000, servingsReady: 12, status: 'leftover' as const },
+    },
+    {
       uid: 'f_c1', itemId: 'counter_vn_bamboo', gx: 3, gy: 1, rotation: 0 as const,
       counterState: { recipeId: 'drk_01', servingsRemaining: 5, maxServings: 30, starLevel: 1, unitPrice: 12 },
     },
@@ -343,6 +421,7 @@ function runFinalValidation(): void {
   );
   assert(!readyNewAtLv2.some((r) => r.id === 'vn_01'), 'Lọc mới phải ẩn món đang nấu (cooking)');
   assert(!readyNewAtLv2.some((r) => r.id === 'vn_02'), 'Lọc mới phải ẩn món đã chín (ready)');
+  assert(!readyNewAtLv2.some((r) => r.id === 'cn_01'), 'Lọc mới phải ẩn món đang giữ đĩa dư (leftover)');
   assert(!readyNewAtLv2.some((r) => r.id === 'drk_01'), 'Lọc mới phải ẩn món còn đĩa trên quầy line');
   assert(readyNewAtLv2.some((r) => r.id === 'vn_03'), 'Món trên quầy đã bán hết (0 đĩa) phải hiện lại');
   assert(

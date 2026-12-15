@@ -1,6 +1,5 @@
 import { createInitialFurniture } from '../constants/starterData';
 import { createInitialStaffRoster, DEFAULT_OWNER_PROFILE } from '../data/staffCandidates';
-import { generateDailyVipOrders, getTodayDayKey } from '../data/vipOrders';
 import { soundEngine } from '../engine/audio';
 import { simulateOfflineProgress } from '../engine/cookingEngine';
 import { getActiveRealSeason } from '../engine/seasonEngine';
@@ -15,7 +14,6 @@ import type {
   RecipeMastery,
   StaffMember,
   TutorialStep,
-  VipOrder,
 } from '../types/game';
 import { migrateStaffRosterWithSalaries } from './financeAndPayroll';
 import {
@@ -62,9 +60,6 @@ export interface PersistedSavePayload {
   owner: OwnerProfile;
   staff: StaffMember[];
   floorHazards: FloorHazard[];
-  vipDayKey: string;
-  vipRefreshCount: number;
-  vipOrders: VipOrder[];
   claimedAchievements: string[];
   stats: PlayerStats;
   audio: AudioSettings;
@@ -77,7 +72,6 @@ export interface PersistedSavePayload {
 }
 
 export function createFreshGameState(nowMs: number = Date.now()): GameStoreState {
-  const today = getTodayDayKey(nowMs);
   const defaultAudio: AudioSettings = {
     bgmEnabled: true,
     sfxEnabled: true,
@@ -111,16 +105,12 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     owner: DEFAULT_OWNER_PROFILE,
     staff: createInitialStaffRoster(),
     floorHazards: [],
-    vipDayKey: today,
-    vipRefreshCount: 0,
-    vipOrders: generateDailyVipOrders(today, 1, {}, 0),
     claimedAchievements: [],
     stats: {
       totalBatchesCooked: 0,
       totalPlatesSold: 0,
       totalCoinsEarned: 0,
       totalTablesCleaned: 0,
-      vipCompleted: 0,
     },
     audio: defaultAudio,
     rushBoostUntil: 0,
@@ -193,10 +183,7 @@ export function applyPersistedPayloadToState(
         report: null,
       };
 
-  const today = getTodayDayKey(nowMs);
   const mastery = parsed.recipeMastery ?? base.recipeMastery;
-  const isSameVipDay =
-    parsed.vipDayKey === today && Array.isArray(parsed.vipOrders) && parsed.vipOrders.length > 0;
   const audio: AudioSettings = { ...base.audio, ...(parsed.audio ?? {}) };
   soundEngine.syncSettings(audio);
   soundEngine.setSeasonTheme(getActiveRealSeason(new Date(nowMs)));
@@ -208,12 +195,6 @@ export function applyPersistedPayloadToState(
     energy_drink: rawCons.energy_drink ?? 0,
     feast_meal: rawCons.feast_meal ?? 0,
   };
-
-  const rawVipOrders = isSameVipDay ? parsed.vipOrders! : generateDailyVipOrders(today, sim.level, mastery, 0);
-  const safeVipOrders: VipOrder[] = rawVipOrders.map((o) => ({
-    ...o,
-    rewardConsumable: (o.rewardConsumable as string) === 'anti_spoil' ? 'rush_ticket' : o.rewardConsumable,
-  }));
 
   const rawStats = parsed.stats ?? base.stats;
   const offlineCoins = sim.report?.coinsEarned ?? 0;
@@ -252,16 +233,12 @@ export function applyPersistedPayloadToState(
     owner: parsed.owner ?? base.owner,
     staff: sim.staff,
     floorHazards: Array.isArray(parsed.floorHazards) ? parsed.floorHazards : [],
-    vipDayKey: today,
-    vipRefreshCount: isSameVipDay ? (parsed.vipRefreshCount ?? 0) : 0,
-    vipOrders: safeVipOrders,
     claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
     stats: {
       totalBatchesCooked: rawStats.totalBatchesCooked ?? 0,
       totalPlatesSold: (rawStats.totalPlatesSold ?? 0) + offlinePlates,
       totalCoinsEarned: (rawStats.totalCoinsEarned ?? 0) + offlineCoins,
       totalTablesCleaned: rawStats.totalTablesCleaned ?? 0,
-      vipCompleted: rawStats.vipCompleted ?? 0,
     },
     audio,
     rushBoostUntil: typeof parsed.rushBoostUntil === 'number' ? parsed.rushBoostUntil : 0,
@@ -321,9 +298,6 @@ export function extractPersistedPayload(state: GameStoreState): PersistedSavePay
     owner: state.owner,
     staff: state.staff,
     floorHazards: state.floorHazards,
-    vipDayKey: state.vipDayKey,
-    vipRefreshCount: state.vipRefreshCount,
-    vipOrders: state.vipOrders,
     claimedAchievements: state.claimedAchievements,
     stats: state.stats,
     audio: state.audio,

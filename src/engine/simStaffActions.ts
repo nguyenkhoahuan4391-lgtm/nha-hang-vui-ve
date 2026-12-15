@@ -164,7 +164,9 @@ export function handleStaffArrivalAtTarget(
   if (agent.kind === 'chef' && agent.platingStoveUid) {
     const stoveUid = agent.platingStoveUid;
     const stove = furniture.find((f) => f.uid === stoveUid);
-    const recipeId = stove?.stoveState?.status === 'ready' ? stove.stoveState.recipeId : null;
+    const isPlatable =
+      stove?.stoveState?.status === 'ready' || stove?.stoveState?.status === 'leftover';
+    const recipeId = isPlatable && (stove?.stoveState?.servingsReady ?? 0) > 0 ? stove!.stoveState!.recipeId : null;
 
     if (!stove || !recipeId) {
       agent.platingStoveUid = undefined;

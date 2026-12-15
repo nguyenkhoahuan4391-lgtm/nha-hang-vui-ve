@@ -140,17 +140,19 @@ export function createDiningBillingActions(
 
       let baseCoins = 0;
       let baseExp = 0;
-      let lobsterPlates = 0;
+      let hasLobsterFeast = false;
       let hasAbalone = false;
 
       for (const d of dishes) {
         const stampMult = d.goldenStamped ? 1.35 : 1;
         baseCoins += Math.round(d.unitPrice * stampMult);
         baseExp += Math.round(2 * stampMult);
-        if (d.recipeId === 'gacha_r2_dish') lobsterPlates++;
+        if (d.recipeId === 'gacha_r2_dish') hasLobsterFeast = true;
         if (d.recipeId === 'gacha_g1_dish') hasAbalone = true;
       }
       if (baseCoins <= 0) baseCoins = 12;
+
+      if (hasLobsterFeast) baseExp = Math.round(baseExp * 1.25);
 
       if (tableMeta?.passiveId === 'royal_table_payroll') baseCoins = Math.round(baseCoins * 1.3);
       if (isGoldenHour) {
@@ -184,23 +186,6 @@ export function createDiningBillingActions(
         }
       }
 
-      let nextVipOrders = s.vipOrders;
-      if (lobsterPlates > 0) {
-        let remBoost = lobsterPlates;
-        nextVipOrders = s.vipOrders.map((order) => {
-          if (order.completed || remBoost <= 0) return order;
-          return {
-            ...order,
-            requirements: order.requirements.map((req) => {
-              if (remBoost <= 0 || req.platesDelivered >= req.platesRequired) return req;
-              const add = Math.min(remBoost, req.platesRequired - req.platesDelivered);
-              remBoost -= add;
-              return { ...req, platesDelivered: req.platesDelivered + add };
-            }),
-          };
-        });
-      }
-
       soundEngine.playSfx(lvRes.leveledUp || koiBonus > 0 ? 'fanfare' : 'coin_gain');
       setState(
         {
@@ -211,7 +196,6 @@ export function createDiningBillingActions(
           popularity: Math.min(100, s.popularity + 1),
           customersServedCount: nextServedCount,
           recipeMastery: nextMastery,
-          vipOrders: nextVipOrders,
           stats: {
             ...s.stats,
             totalPlatesSold: s.stats.totalPlatesSold + plateCount,

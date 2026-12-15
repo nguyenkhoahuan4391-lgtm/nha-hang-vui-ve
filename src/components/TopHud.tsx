@@ -155,11 +155,16 @@ export const TopHud: React.FC<TopHudProps> = ({
 
         <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 min-w-0 shrink-0 overflow-x-auto max-w-full">
           {goldenRemSec > 0 && (
-            <CompactPill
-              icon={<Sparkles className="w-3.5 h-3.5 text-[#CA8A04] fill-[#FACC15]" />}
-              value={`Giờ Vàng ${goldenRemSec}s`}
-              bg="bg-[#FEF08A]"
-            />
+            <div
+              data-testid="hud-golden-hour-pill"
+              title="Lễ Hội Hoàng Kim: x2 lượng khách, +20% tốc NV, +20% Xu & +30% EXP"
+              className="hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-8.5 bg-[#FEF9C3] border-2 border-[#B45309] rounded-xl px-1.5 sm:px-2 [@media(max-height:460px)]:px-1.5 shadow-[0_3px_0_#5C3A21] flex items-center gap-1 shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#CA8A04] fill-[#FACC15]" />
+              <span className="text-xs sm:text-sm [@media(max-height:460px)]:text-xs font-extrabold text-[#92400E] whitespace-nowrap">
+                Giờ Vàng: {goldenRemSec}s
+              </span>
+            </div>
           )}
           {rushRemSec > 0 && (
             <CompactPill

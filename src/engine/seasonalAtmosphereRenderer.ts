@@ -170,14 +170,13 @@ export function drawSeasonalOuterSidewalkDecor(
   }
 }
 
-// Phủ tone màu lễ hội trong trẻo + hạt rơi đa tầng chiều sâu & hào quang Giờ Vàng
+// Phủ tone màu lễ hội trong trẻo + hạt rơi đa tầng chiều sâu (KHÔNG phủ vàng toàn màn khi Giờ Vàng)
 export function drawSeasonalAmbientOverlayAndParticles(
   ctx: CanvasRenderingContext2D,
   viewW: number,
   viewH: number,
   seasonId: SeasonId | null,
-  timeSec: number,
-  isGoldenHour: boolean
+  timeSec: number
 ): void {
   const def = getSeasonDef(seasonId);
   ctx.save();
@@ -229,12 +228,6 @@ export function drawSeasonalAmbientOverlayAndParticles(
         ctx.fill();
       }
     }
-  }
-
-  if (isGoldenHour) {
-    const pulse = 0.08 + 0.05 * Math.sin(timeSec * 4.5);
-    ctx.fillStyle = `rgba(250, 204, 21, ${pulse.toFixed(3)})`;
-    ctx.fillRect(0, 0, viewW, viewH);
   }
 
   ctx.restore();

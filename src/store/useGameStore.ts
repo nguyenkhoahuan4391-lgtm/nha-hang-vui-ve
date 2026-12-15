@@ -6,7 +6,7 @@ import type {
   AppScreen, AudioSettings, BuildDraft, ChibiAppearance, ConsumableId,
   FloatingText, FloorHazard, GridPos, GridSize,
   OfflineReport, OwnerProfile, PlacedFurniture,
-  PlayerStats, RecipeMastery, SeasonId, StaffMember, TutorialStep, VipOrder,
+  PlayerStats, RecipeMastery, SeasonId, StaffMember, TutorialStep,
 } from '../types/game';
 import { createBuildAndSimActions } from './buildAndSimActions';
 import { createCookingAndStaffActions } from './cookingAndStaffActions';
@@ -32,7 +32,6 @@ export type ActiveModalId =
   | 'inventory'
   | 'staff'
   | 'expansion'
-  | 'vip'
   | 'achievements'
   | 'settings'
   | 'offline_summary'
@@ -62,9 +61,6 @@ export interface GameStoreState {
   owner: OwnerProfile;
   staff: StaffMember[];
   floorHazards: FloorHazard[];
-  vipDayKey: string;
-  vipRefreshCount: number;
-  vipOrders: VipOrder[];
   claimedAchievements: string[];
   stats: PlayerStats;
   audio: AudioSettings;
