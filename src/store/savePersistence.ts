@@ -2,6 +2,7 @@ import type {
   AudioSettings,
   AutoCookFilterMode,
   ConsumableId,
+  CustomerReviewEntry,
   DishAwakeningBranch,
   FloorHazard,
   GridSize,
@@ -52,6 +53,7 @@ export interface PersistedSavePayload {
   staff: StaffMember[];
   floorHazards: FloorHazard[];
   claimedAchievements: string[];
+  recentReviews?: CustomerReviewEntry[];
   hardTrackers?: Partial<HardAchievementTrackers>;
   stats: PlayerStats;
   audio: AudioSettings;
@@ -92,6 +94,7 @@ export function extractPersistedPayload(state: GameStoreState): PersistedSavePay
     staff: state.staff,
     floorHazards: state.floorHazards,
     claimedAchievements: state.claimedAchievements,
+    recentReviews: state.recentReviews.slice(0, 20),
     hardTrackers: state.hardTrackers,
     stats: state.stats,
     audio: state.audio,
@@ -125,6 +128,31 @@ export function sanitizeAwakenedDishes(
     if (v === 'speed' || v === 'yield' || v === 'luxury') {
       out[k] = v;
     }
+  }
+  return out;
+}
+
+export function sanitizeRecentReviews(raw: unknown): CustomerReviewEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CustomerReviewEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Partial<CustomerReviewEntry>;
+    if (
+      typeof obj.id === 'string' &&
+      (obj.rating === 5 || obj.rating === 2) &&
+      typeof obj.comment === 'string' &&
+      typeof obj.createdAt === 'number'
+    ) {
+      out.push({
+        id: obj.id,
+        rating: obj.rating,
+        comment: obj.comment,
+        missingCuisine: typeof obj.missingCuisine === 'string' ? obj.missingCuisine : undefined,
+        createdAt: obj.createdAt,
+      });
+    }
+    if (out.length >= 20) break;
   }
   return out;
 }

@@ -1,3 +1,4 @@
+import { KITCHEN_DEPTH } from '../constants/balance';
 import type { GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, shadeHex, strokeHandDrawn } from './artPalette';
 import { gridToWorld, WALL_HEIGHT } from './isoMath';
@@ -87,10 +88,11 @@ export function drawWinterWallSnowCaps(
   ctx.save();
 
   const drawSnowRun = (isLeft: boolean) => {
+    const rightSpan = gridSize + KITCHEN_DEPTH;
     const pStartIn = gridToWorld(0, 0);
-    const pEndIn = isLeft ? gridToWorld(0, gridSize) : gridToWorld(gridSize, 0);
+    const pEndIn = isLeft ? gridToWorld(0, gridSize) : gridToWorld(rightSpan, 0);
     const pStartOut = isLeft ? gridToWorld(-wt, 0) : gridToWorld(0, -wt);
-    const pEndOut = isLeft ? gridToWorld(-wt, gridSize) : gridToWorld(gridSize, -wt);
+    const pEndOut = isLeft ? gridToWorld(-wt, gridSize) : gridToWorld(rightSpan, -wt);
 
     const g = ctx.createLinearGradient(pStartIn.wx, pStartIn.wy - H - 6, pEndIn.wx, pEndIn.wy - H + 4);
     g.addColorStop(0, '#FFFFFF');
@@ -103,7 +105,7 @@ export function drawWinterWallSnowCaps(
     ctx.lineTo(pEndOut.wx, pEndOut.wy - H - 2);
     ctx.lineTo(pEndIn.wx, pEndIn.wy - H - 1);
 
-    const scallops = Math.max(8, gridSize * 2);
+    const scallops = Math.max(8, (isLeft ? gridSize : rightSpan) * 2);
     for (let i = scallops - 1; i >= 0; i--) {
       const t = i / scallops;
       const sx = pStartIn.wx + (pEndIn.wx - pStartIn.wx) * t;

@@ -1,12 +1,13 @@
-import type { AgentMoodBubble, SceneAgent, SeasonId } from '../types/game';
+import type { SceneAgent, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, shadeHex, strokeHandDrawn } from './artPalette';
-import { drawAgentHeadgear } from './characterHeadgear';
 import {
-  drawJanitorBroom,
-  drawMoodBubble,
-  drawRoleOutfit,
-  drawWaiterTray,
-} from './characterPropsAndBubbles';
+  drawAgentEmoteOverlay,
+  drawExpressiveChibiFace,
+  type FaceExpressionKey,
+  resolveAgentExpressionKey,
+} from './characterEmotes';
+import { drawAgentHeadgear } from './characterHeadgear';
+import { drawMoodBubble, drawRoleOutfit } from './characterPropsAndBubbles';
 import {
   type CachedCanvas,
   createOffscreenOrCanvas,
@@ -17,37 +18,43 @@ import {
   getRarityAuraSprite,
 } from './fxSpriteCache';
 import { tileCenterToWorld } from './isoMath';
+import {
+  drawStaffHandheldProp,
+  drawStaffMicroHud,
+  drawSubtleStaffFootRing,
+} from './staffIdentityRenderer';
 
-// Cache thân + đầu + tóc + mũ + khuôn mặt Chibi 2x Hi-DPI -> biến 25 lệnh vector/NV thành 1 drawImage
+// ============================================================================
+// RENDER NHÂN VẬT CHIBI 2.5D V2.2.3: 8 BIỂU CẢM, EMOTE NHẸ & NHẬN DIỆN NV 3 LỚP
+// Toàn bộ sprite phần thân/đầu & vòng chân/badge cache bằng OffscreenCanvas 2x
+// ============================================================================
+
 const CHAR_SPRITE_W = 72;
 const CHAR_SPRITE_H = 88;
 const CHAR_ANCHOR_X = 36;
 const CHAR_ANCHOR_BODY_Y = 66;
 const CHAR_SPRITE_SCALE = 2;
-const MAX_CHAR_SPRITE_CACHE = 220;
+const MAX_CHAR_SPRITE_CACHE = 260;
 const charSpriteCache = new Map<string, CachedCanvas>();
-
-function getFaceMoodKey(bubble: AgentMoodBubble, isEating: boolean): string {
-  if (bubble === 'sleep') return 'slp';
-  if (isEating || bubble === 'heart') return 'hap';
-  if (bubble === 'blocked' || bubble === 'angry') return 'ang';
-  return 'nrm';
-}
 
 function getOrBakeCharacterUpperSprite(
   agent: SceneAgent,
   showRearBackOnly: boolean,
   isSideSeated: boolean,
   dirSign: number,
-  seasonId: SeasonId | null
+  seasonId: SeasonId | null,
+  expr: FaceExpressionKey
 ): CachedCanvas {
-  const moodKey = showRearBackOnly ? 'rear' : getFaceMoodKey(agent.bubble, agent.state === 'eating');
+  const moodKey = showRearBackOnly ? 'rear' : expr;
   const a = agent.appearance;
   const key = `${agent.kind}|${agent.exclusiveSkillId ?? ''}|${agent.gachaRarity ?? ''}|${agent.isNobleCustomer ? 1 : 0}|${a.skinColor}|${a.hairColor}|${a.hairStyle}|${a.outfitColor}|${showRearBackOnly ? 1 : 0}|${isSideSeated ? 1 : 0}|${dirSign}|${moodKey}|${seasonId ?? ''}`;
   const hit = charSpriteCache.get(key);
   if (hit) return hit;
 
-  const canvas = createOffscreenOrCanvas(CHAR_SPRITE_W * CHAR_SPRITE_SCALE, CHAR_SPRITE_H * CHAR_SPRITE_SCALE);
+  const canvas = createOffscreenOrCanvas(
+    CHAR_SPRITE_W * CHAR_SPRITE_SCALE,
+    CHAR_SPRITE_H * CHAR_SPRITE_SCALE
+  );
   const sCtx = canvas.getContext('2d') as CanvasRenderingContext2D | null;
   if (sCtx) {
     sCtx.scale(CHAR_SPRITE_SCALE, CHAR_SPRITE_SCALE);
@@ -66,7 +73,7 @@ function getOrBakeCharacterUpperSprite(
     drawChibiHairAndHat(sCtx, bx, hy, agent, showRearBackOnly, isSideSeated, dirSign, seasonId);
     if (!showRearBackOnly) {
       const faceOffsetX = isSideSeated ? dirSign * 3.8 : dirSign * 2.2;
-      drawChibiFace(sCtx, bx + faceOffsetX, hy + 2, agent.bubble, agent.state === 'eating');
+      drawExpressiveChibiFace(sCtx, bx + faceOffsetX, hy + 2, expr);
     }
   }
   if (charSpriteCache.size >= MAX_CHAR_SPRITE_CACHE) {
@@ -77,17 +84,15 @@ function getOrBakeCharacterUpperSprite(
   return canvas;
 }
 
-// ============================================================================
-// RENDER NHÂN VẬT CHIBI 2.5D V2.0.2: NHÃN TÊN CHỦ QUÁN & KHUÔN MẶT RÕ NÉT MỌI GÓC
-// ============================================================================
-
 export function renderSceneAgent(
   ctx: CanvasRenderingContext2D,
   agent: SceneAgent,
   timeSec: number,
   offsetGx = 0,
   offsetGy = 0,
-  seasonId: SeasonId | null = null
+  seasonId: SeasonId | null = null,
+  nowMs: number = Date.now(),
+  camZoom = 1
 ): void {
   const world = tileCenterToWorld(agent.gx + offsetGx, agent.gy + offsetGy);
   const isWalking = agent.state === 'walking' || agent.state === 'leaving';
@@ -102,12 +107,13 @@ export function renderSceneAgent(
 
   ctx.save();
 
-  // Hào quang hoàng kim dịu dưới chân Chủ quán (sprite cache -> 0 gradient/frame)
+  // Lớp 2 nhận diện NV: Vòng chân Isometric bán trong suốt dịu (chỉ Chủ quán & Nhân viên)
+  drawSubtleStaffFootRing(ctx, agent, baseX, world.wy + 4);
+
   if (agent.kind === 'owner') {
     drawRadialSprite(ctx, getRarityAuraSprite('owner'), baseX, world.wy + 4, 19, 9.5);
   }
 
-  // Vầng hào quang & hạt sáng xoay tinh tế dưới chân Nhân viên Độc quyền Hòm báu & Khách Quý Tộc
   if (agent.gachaRarity || agent.isNobleCustomer) {
     const auraKey =
       agent.gachaRarity === 'gold'
@@ -136,13 +142,11 @@ export function renderSceneAgent(
     }
   }
 
-  // Bóng đổ tiếp xúc mềm dưới chân nhân vật (sprite cache -> 0 gradient/frame)
   const shR = isSitting ? 12.5 : 15.5;
   drawRadialSprite(ctx, getCharacterShadowSprite(), baseX, world.wy + 4, shR, shR * 0.48);
 
   const facingRight = agent.facing === 0 || agent.facing === 3;
   const isRearAngle = agent.facing === 2 || agent.facing === 3;
-  // Khi khách ngồi ăn ở ghế luôn xoay 3/4 hướng mặt tự nhiên để không bao giờ bị tối/mất mặt
   const showRearBackOnly = isRearAngle && !isSitting;
   const isSideSeated = isRearAngle && isSitting;
   const dirSign = facingRight ? 1 : -1;
@@ -159,7 +163,15 @@ export function renderSceneAgent(
   const bodyY = baseY - 14 - bobY;
   const headY = bodyY - 20;
   const walkTilt = isWalking ? Math.sin(agent.animPhase * 9) * 0.045 : 0;
-  const charSprite = getOrBakeCharacterUpperSprite(agent, showRearBackOnly, isSideSeated, dirSign, seasonId);
+  const expr = resolveAgentExpressionKey(agent, nowMs);
+  const charSprite = getOrBakeCharacterUpperSprite(
+    agent,
+    showRearBackOnly,
+    isSideSeated,
+    dirSign,
+    seasonId,
+    expr
+  );
 
   if (walkTilt !== 0) {
     ctx.save();
@@ -174,28 +186,31 @@ export function renderSceneAgent(
     CHAR_SPRITE_W,
     CHAR_SPRITE_H
   );
-  if (
-    (agent.kind === 'waiter' ||
-      agent.platingPhase === 'to_counter' ||
-      Boolean(agent.carryingDishes?.length)) &&
-    !showRearBackOnly
-  ) {
-    const trayBob = isWalking ? Math.sin(agent.animPhase * 9) * 1.4 : 0;
-    drawWaiterTray(ctx, baseX + dirSign * 13, bodyY - 2 + trayBob, agent.carryingColor);
-  } else if (agent.kind === 'janitor') {
-    const sweep = agent.state === 'working' ? Math.sin(timeSec * 12) * 3.5 : 0;
-    drawJanitorBroom(ctx, baseX + dirSign * 11.5 + sweep, bodyY - 4);
-  }
+  // Lớp 1 nhận diện NV: đạo cụ cầm tay cố định theo vai trò
+  drawStaffHandheldProp(ctx, agent, baseX, bodyY, dirSign, showRearBackOnly, isWalking, timeSec);
   if (walkTilt !== 0) ctx.restore();
 
   if (agent.kind === 'owner') {
     drawCachedOwnerNameplate(ctx, baseX, headY - 29, agent.name);
   }
 
-  if (agent.bubble) {
+  // Bong bóng chờ 30s / Emote pop-up nhẹ -> nhường nhau gọn gàng
+  const drewOverlay = drawAgentEmoteOverlay(ctx, agent, baseX, headY, nowMs);
+  if (!drewOverlay && agent.bubble) {
     const bubbleY = agent.kind === 'owner' ? headY - 49 : headY - 33;
     drawMoodBubble(ctx, baseX, bubbleY, agent.bubble, timeSec);
   }
+
+  // Lớp 3 nhận diện NV: Micro role badge + thanh thể lực < 40%
+  drawStaffMicroHud(
+    ctx,
+    agent,
+    baseX,
+    world.wy + 4,
+    headY,
+    drewOverlay || Boolean(agent.bubble),
+    camZoom
+  );
 
   ctx.restore();
 }
@@ -221,11 +236,9 @@ function drawChibiHairAndHat(
 ): void {
   const hair = agent.appearance.hairColor;
   const style = agent.appearance.hairStyle;
-  // Tông tóc sáng ấm kết hợp 2 lớp vầng sáng (0 createLinearGradient mỗi frame)
   const hairGrad = getWarmHairFill(hair);
 
   if (showRearBackOnly) {
-    // Tóc nhìn từ phía sau chéo: chừa đường gáy và má bên màu da ấm + highlight bóng tóc
     ctx.fillStyle = hairGrad;
     ctx.beginPath();
     ctx.arc(hx - dirSign * 1.2, hy - 2.2, 13.6, Math.PI * 0.72, Math.PI * 2.28);
@@ -255,7 +268,6 @@ function drawChibiHairAndHat(
     ctx.closePath();
     ctx.fill();
     strokeHandDrawn(ctx, 1.8, ART_PALETTE.outlineDark);
-    // Vầng sáng ngang 2 lớp trên mái tóc Chibi tạo chiều sâu mềm mại
     drawGlossHighlight(ctx, hx - 4.2, hy - 10.2, 5.8, 2.1, -0.28, 0.48);
     drawGlossHighlight(ctx, hx + 4.5, hy - 9.2, 2.4, 1.2, 0.3, 0.34);
 
@@ -288,61 +300,4 @@ function drawChibiHairAndHat(
   }
 
   drawAgentHeadgear(ctx, hx, hy, agent, dirSign, seasonId);
-}
-
-function drawChibiFace(
-  ctx: CanvasRenderingContext2D,
-  fx: number,
-  fy: number,
-  bubble: AgentMoodBubble,
-  isHappyEating: boolean
-): void {
-  ctx.fillStyle = 'rgba(244, 114, 182, 0.56)';
-  ctx.beginPath();
-  ctx.ellipse(fx - 6.8, fy + 3.2, 3, 1.8, 0, 0, Math.PI * 2);
-  ctx.ellipse(fx + 6.8, fy + 3.2, 3, 1.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  if (bubble === 'sleep') {
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = ART_PALETTE.outlineDark;
-    ctx.beginPath();
-    ctx.arc(fx - 4.5, fy, 2.3, 0, Math.PI);
-    ctx.moveTo(fx + 2.2, fy);
-    ctx.arc(fx + 4.5, fy, 2.3, 0, Math.PI);
-    ctx.stroke();
-  } else if (isHappyEating || bubble === 'heart') {
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = ART_PALETTE.outlineDark;
-    ctx.beginPath();
-    ctx.arc(fx - 4.5, fy + 0.5, 2.4, Math.PI, 0);
-    ctx.moveTo(fx + 2.1, fy + 0.5);
-    ctx.arc(fx + 4.5, fy + 0.5, 2.4, Math.PI, 0);
-    ctx.stroke();
-  } else {
-    ctx.fillStyle = ART_PALETTE.outlineDark;
-    ctx.beginPath();
-    ctx.ellipse(fx - 4.5, fy, 2.35, 2.65, 0, 0, Math.PI * 2);
-    ctx.ellipse(fx + 4.5, fy, 2.35, 2.65, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Hai điểm sáng mắt (eye catchlights) giúp khuôn mặt Chibi long lanh, sinh động hơn hẳn
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(fx - 5.2, fy - 0.95, 1.0, 0, Math.PI * 2);
-    ctx.arc(fx + 3.8, fy - 0.95, 1.0, 0, Math.PI * 2);
-    ctx.arc(fx - 3.7, fy + 1.0, 0.5, 0, Math.PI * 2);
-    ctx.arc(fx + 5.3, fy + 1.0, 0.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.strokeStyle = ART_PALETTE.outlineDark;
-  ctx.lineWidth = 1.55;
-  ctx.beginPath();
-  if (bubble === 'blocked' || bubble === 'angry') {
-    ctx.arc(fx, fy + 6.5, 2.6, Math.PI * 1.15, Math.PI * 1.85);
-  } else {
-    ctx.arc(fx, fy + 3.5, 2.9, Math.PI * 0.12, Math.PI * 0.88);
-  }
-  ctx.stroke();
 }

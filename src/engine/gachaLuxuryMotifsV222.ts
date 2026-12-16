@@ -188,5 +188,35 @@ export function drawV222LuxurySurfaceMotif(
     return true;
   }
 
+  if (v === 'gacha_counter_venice_murano') {
+    // Khảm thủy tinh Murano lam-vàng & biểu tượng mặt nạ dạ hội Venice
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 15, cy - 12);
+    ctx.lineTo(cx, cy - 4);
+    ctx.lineTo(cx + 15, cy - 12);
+    ctx.stroke();
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 13, 4.2, 2.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawGlossHighlight(ctx, cx - 4, cy - 29, 7, 2.2, -0.35, 0.58);
+    return true;
+  }
+
+  if (v === 'gacha_decor_venice_chandelier') {
+    // Tia sáng pha lê Murano ấm dịu trên tháp đèn chùm Venice
+    const shimmer = 0.72 + 0.24 * Math.sin(timeSec * 3.1);
+    ctx.fillStyle = `rgba(254, 240, 138, ${shimmer})`;
+    for (const [dx, dy] of [[-9, -31], [9, -31], [0, -44]] as const) {
+      ctx.beginPath();
+      ctx.arc(cx + dx, cy + dy, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawGlossHighlight(ctx, cx - 2, cy - 44, 4.5, 2, -0.3, 0.7);
+    return true;
+  }
+
   return false;
 }

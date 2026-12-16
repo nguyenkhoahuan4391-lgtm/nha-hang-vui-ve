@@ -1,3 +1,4 @@
+import { KITCHEN_DEPTH } from '../constants/balance';
 import type { GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
@@ -17,12 +18,19 @@ function buildWallLightPoints(gridSize: GridSize): {
   const H = WALL_HEIGHT;
   const leftPts: { wx: number; wy: number }[] = [];
   const rightPts: { wx: number; wy: number }[] = [];
-  const steps = Math.min(28, Math.max(8, gridSize));
-  for (let i = 0; i <= steps; i++) {
-    const t = (i / steps) * gridSize;
+  const leftSteps = Math.min(28, Math.max(8, gridSize));
+  for (let i = 0; i <= leftSteps; i++) {
+    const t = (i / leftSteps) * gridSize;
     const sag = Math.sin((i % 4) * (Math.PI / 4)) * 4.2;
     const lp = gridToWorld(0, t);
     leftPts.push({ wx: lp.wx, wy: lp.wy - H + 6.5 + sag });
+  }
+  // Nối liền 100% dây lá thông / cờ / đèn lễ hội dọc từ Sảnh chính sang hết tường Nhà bếp!
+  const rightSpan = gridSize + KITCHEN_DEPTH;
+  const rightSteps = Math.min(36, Math.max(13, rightSpan));
+  for (let i = 0; i <= rightSteps; i++) {
+    const t = (i / rightSteps) * rightSpan;
+    const sag = Math.sin((i % 4) * (Math.PI / 4)) * 4.2;
     const rp = gridToWorld(t, 0);
     rightPts.push({ wx: rp.wx, wy: rp.wy - H + 6.5 + sag });
   }

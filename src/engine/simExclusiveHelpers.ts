@@ -87,7 +87,14 @@ export function assignChefOrHenriPlatingTask(
   let anyHasAvailableCounter = false;
   for (const stove of readyStoves) {
     const recId = stove.stoveState!.recipeId!;
-    const counters = findAvailableCountersForRecipe(furniture, recId);
+    const portionsToPlate = Math.max(1, stove.stoveState?.servingsReady ?? 1);
+    const counters = findAvailableCountersForRecipe(
+      furniture,
+      recId,
+      portionsToPlate,
+      stove.gx,
+      stove.gy
+    );
     if (counters.length === 0) continue;
     anyHasAvailableCounter = true;
     const stoveMeta = CATALOG_MAP.get(stove.itemId);
@@ -119,7 +126,13 @@ export function assignChefOrHenriPlatingTask(
       const second = readyStoves.find(
         (s2) =>
           s2.uid !== stove.uid &&
-          findAvailableCountersForRecipe(furniture, s2.stoveState!.recipeId!).length > 0
+          findAvailableCountersForRecipe(
+            furniture,
+            s2.stoveState!.recipeId!,
+            Math.max(1, s2.stoveState?.servingsReady ?? 1),
+            s2.gx,
+            s2.gy
+          ).length > 0
       );
       if (second) secondStoveUid = second.uid;
     }
@@ -165,15 +178,26 @@ function routeToCounterForStove(
   agent: SceneAgent,
   furniture: readonly PlacedFurniture[],
   recipeId: string,
+  portionsToPlate: number,
   phase: 'to_counter' | 'to_counter_2'
 ): boolean {
-  const candidates = findAvailableCountersForRecipe(furniture, recipeId);
+  const candidates = findAvailableCountersForRecipe(
+    furniture,
+    recipeId,
+    portionsToPlate,
+    agent.gx,
+    agent.gy
+  );
   const preferred = agent.platingCounterUid
     ? candidates.find((c) => c.uid === agent.platingCounterUid)
     : undefined;
-  const ordered = preferred
-    ? [preferred, ...candidates.filter((c) => c.uid !== preferred.uid)]
-    : candidates;
+  // Giữ thứ tự tối ưu 2 chiều: chỉ ưu tiên quầy đã định tuyến trước nếu nó vẫn là lựa chọn tối ưu nhất hoặc cùng nhóm
+  const ordered =
+    preferred && candidates[0]?.uid === preferred.uid
+      ? candidates
+      : preferred
+        ? [...candidates.filter((c) => c.uid !== preferred.uid), preferred]
+        : candidates;
 
   for (const counter of ordered) {
     const meta = CATALOG_MAP.get(counter.itemId);
@@ -259,9 +283,10 @@ export function handleChefOrKenjiPlatingArrival(
     agent.platingSecondStoveUid = undefined;
   }
 
+  const portions1 = Math.max(1, stove.stoveState?.servingsReady ?? 1);
   // Đã gom xong bếp -> di chuyển ra Quầy line 1
   if (agent.platingPhase === 'to_stove' || agent.platingPhase === 'to_stove_2') {
-    if (!routeToCounterForStove(navGrid, agent, furniture, recipeId, 'to_counter')) {
+    if (!routeToCounterForStove(navGrid, agent, furniture, recipeId, portions1, 'to_counter')) {
       clearPlatingState(agent, true);
     }
     return;
@@ -270,7 +295,13 @@ export function handleChefOrKenjiPlatingArrival(
   // Đã tới Quầy line 1 -> bưng bếp 1 lên quầy; nếu Kenji đang cầm thêm bếp 2 -> bưng tiếp bếp 2!
   const chosenCounterUid = agent.platingCounterUid;
   const secondUid = agent.platingSecondStoveUid;
-  const validCounters = findAvailableCountersForRecipe(furniture, recipeId);
+  const validCounters = findAvailableCountersForRecipe(
+    furniture,
+    recipeId,
+    portions1,
+    agent.gx,
+    agent.gy
+  );
   const finalCounter =
     (chosenCounterUid ? validCounters.find((c) => c.uid === chosenCounterUid) : undefined) ??
     validCounters[0];
@@ -284,10 +315,11 @@ export function handleChefOrKenjiPlatingArrival(
       const s2 = furniture.find((f) => f.uid === secondUid);
       if (s2 && isPlatableStove(s2)) {
         const rec2 = s2.stoveState!.recipeId!;
+        const portions2 = Math.max(1, s2.stoveState?.servingsReady ?? 1);
         agent.platingStoveUid = secondUid;
         agent.platingSecondStoveUid = undefined;
         agent.platingCounterUid = undefined;
-        if (routeToCounterForStove(navGrid, agent, furniture, rec2, 'to_counter_2')) {
+        if (routeToCounterForStove(navGrid, agent, furniture, rec2, portions2, 'to_counter_2')) {
           return;
         }
       }

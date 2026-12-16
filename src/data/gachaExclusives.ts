@@ -2,10 +2,11 @@ import type { FurnitureCatalogItem, RecipeDef, StaffMember } from '../types/game
 import { GACHA_V22_FURNITURE, GACHA_V22_RECIPES, GACHA_V22_STAFF } from './gachaExclusivesV22';
 import { GACHA_V222A_FURNITURE, GACHA_V222A_RECIPES, GACHA_V222A_STAFF } from './gachaExclusivesV222A';
 import { GACHA_V222B_FURNITURE, GACHA_V222B_RECIPES, GACHA_V222B_STAFF } from './gachaExclusivesV222B';
+import { GACHA_VENICE_FURNITURE, GACHA_VENICE_RECIPES, GACHA_VENICE_STAFF } from './gachaExclusivesVenice';
 
 // ============================================================================
-// 44 VẬT PHẨM ĐỘC QUYỀN TỪ 11 HÒM KHO BÁU CS2 (KHÔNG BÁN Ở SHOP THƯỜNG)
-// 22 Nội thất (Tím/Đỏ/Vàng) + 11 Món Ăn Độc Quyền + 11 Nhân Viên Huyền Thoại
+// 48 VẬT PHẨM ĐỘC QUYỀN TỪ 12 HÒM KHO BÁU CS2 (KHÔNG BÁN Ở SHOP THƯỜNG)
+// 24 Nội thất (Tím/Đỏ/Vàng) + 12 Món Ăn Độc Quyền + 12 Nhân Viên Huyền Thoại
 // ============================================================================
 
 const CORE_GACHA_FURNITURE: readonly FurnitureCatalogItem[] = [
@@ -105,6 +106,7 @@ export const GACHA_EXCLUSIVE_FURNITURE: readonly FurnitureCatalogItem[] = [
   ...GACHA_V22_FURNITURE,
   ...GACHA_V222A_FURNITURE,
   ...GACHA_V222B_FURNITURE,
+  ...GACHA_VENICE_FURNITURE,
 ];
 
 const CORE_GACHA_RECIPES: readonly RecipeDef[] = [
@@ -155,6 +157,7 @@ export const GACHA_EXCLUSIVE_RECIPES: readonly RecipeDef[] = [
   ...GACHA_V22_RECIPES,
   ...GACHA_V222A_RECIPES,
   ...GACHA_V222B_RECIPES,
+  ...GACHA_VENICE_RECIPES,
 ];
 
 const CORE_GACHA_STAFF: readonly StaffMember[] = [
@@ -210,6 +213,7 @@ export const GACHA_EXCLUSIVE_STAFF: readonly StaffMember[] = [
   ...GACHA_V22_STAFF,
   ...GACHA_V222A_STAFF,
   ...GACHA_V222B_STAFF,
+  ...GACHA_VENICE_STAFF,
 ];
 
 export const GACHA_EXCLUSIVE_STAFF_MAP: ReadonlyMap<string, StaffMember> = new Map(

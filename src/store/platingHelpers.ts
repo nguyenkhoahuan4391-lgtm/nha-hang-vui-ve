@@ -7,6 +7,7 @@ import {
 } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import { applyAwakeningUnitPrice } from '../engine/dishAwakening';
+import { hasVeniceChandelier } from '../engine/veniceMechanics';
 import type {
   CounterSlotState,
   DishAwakeningBranch,
@@ -152,7 +153,8 @@ export function computeSplitBatchPlatingPlan(
 
   const baseUnitPrice = applyAwakeningUnitPrice(
     calculateStarUnitPrice(recipe.basePricePerPlate, nextMastery.starLevel),
-    awakenedDishes?.[recipe.id]
+    awakenedDishes?.[recipe.id],
+    hasVeniceChandelier(furniture)
   );
   const unitPrice =
     counterMeta?.passiveId === 'coral_counter_20'
@@ -204,6 +206,8 @@ export function computeSplitBatchPlatingPlan(
     starLevel: nextMastery.starLevel,
     unitPrice,
     goldenStamped: keepCounterGolden,
+    risottoMarks: targetCounter.counterState?.risottoMarks ?? 0,
+    royalBuffUntil: targetCounter.counterState?.royalBuffUntil,
   };
 
   return {

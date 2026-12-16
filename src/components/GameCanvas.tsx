@@ -5,11 +5,13 @@ import {
   type CameraState, clampCameraToGrid, createCameraForGrid,
   screenToWorld, worldToScreen, zoomCameraAtScreenPoint,
 } from '../engine/camera';
+import { getUnlockedCuisineList } from '../engine/customerReviews';
 import { isWorldPointOnGachaBooth } from '../engine/gachaBoothRenderer';
 import { findHazardAtTile } from '../engine/hazardRenderer';
 import { tileCenterToWorld, worldToGridTile } from '../engine/isoMath';
 import { findFurnitureAtTile, renderFullRestaurantScene } from '../engine/sceneRenderer';
 import { RestaurantSimulation, type SimulationCallbacks } from '../engine/sceneSimulation';
+import { getVeniceChandelierWalkSpeedMultiplier } from '../engine/veniceMechanics';
 import { gameActions, getGameState, useGameStore } from '../store/useGameStore';
 import type { CameraBridgeHandle } from './TutorialOverlay';
 
@@ -22,12 +24,13 @@ interface GameCanvasProps {
 }
 
 const SIM_CALLBACKS: SimulationCallbacks = {
-  onConsumeCustomerOrder: (wanted, preferExpensive) =>
-    gameActions.consumeRandomCustomerOrder(wanted, preferExpensive),
+  onConsumeCustomerOrder: (wanted, preferExpensive, preferredCuisineId) =>
+    gameActions.consumeRandomCustomerOrder(wanted, preferExpensive, preferredCuisineId),
   onPullSpecificDishFromCounter: (recipeId) => gameActions.pullSpecificDishFromCounter(recipeId),
   onSetTableActiveDishes: (uid, dishes) => gameActions.setTableActiveDishes(uid, dishes),
   onCustomerPaid: (uid, dishes, gx, gy, isNoble, otherEating, extras) =>
     gameActions.recordCustomerPayment(uid, dishes, gx, gy, isNoble, otherEating, extras),
+  onEmptyCravingWalkout: (missingCuisineId) => gameActions.recordEmptyCravingWalkout(missingCuisineId),
   onCleanTablePlates: (uid, gx, gy, staffId) =>
     gameActions.cleanTablePlates(uid, gx, gy, staffId),
   onChefAutoServeStove: (stoveUid, staffId, preferredCounterUid) =>
@@ -125,7 +128,14 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
           const nowWall = Date.now();
           const isGoldenHour = st.goldenHourUntil > nowWall;
           if (st.appScreen === 'playing' && st.isPlayerInitialized) {
-            sim.syncState(st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff, isGoldenHour);
+            const veniceSpeedMult = getVeniceChandelierWalkSpeedMultiplier(st.furniture, st.awakenedDishes);
+            const unlockedCuisines = getUnlockedCuisineList(
+              st.level, st.recipeMastery, st.ownedGachaRecipes, st.ownedAchievementRecipes
+            );
+            sim.syncState(
+              st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff,
+              isGoldenHour, veniceSpeedMult, unlockedCuisines
+            );
             sim.update(
               dt,
               st.gridSize,

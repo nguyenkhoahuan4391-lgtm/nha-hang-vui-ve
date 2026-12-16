@@ -284,12 +284,14 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
               </div>
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-bold">
                 <span className="px-1.5 py-0.2 rounded bg-[#FEF3C7] text-[#9A3412]">Còn: ×{servings} đĩa</span>
-                <span className="text-[#15803D] flex items-center gap-0.5">
-                  <Coins className="w-3 h-3 text-[#D97706]" /> +{cs.unitPrice} Xu/đĩa
-                </span>
-                <span className="text-[#7E22CE] flex items-center gap-0.5">
-                  <Sparkles className="w-3 h-3" /> +2 EXP/đĩa
-                </span>
+                <span className="text-[#15803D] flex items-center gap-0.5"><Coins className="w-3 h-3 text-[#D97706]" /> +{cs.unitPrice} Xu/đĩa</span>
+                <span className="text-[#7E22CE] flex items-center gap-0.5"><Sparkles className="w-3 h-3" /> +2 EXP/đĩa</span>
+                {(cs.risottoMarks ?? 0) > 0 && (
+                  <span className="px-1.5 py-0.2 rounded bg-[#FEF9C3] border border-[#CA8A04]/50 text-[#92400E]">Dấu ấn Risotto: {cs.risottoMarks}/20</span>
+                )}
+                {cs.royalBuffUntil && cs.royalBuffUntil > Date.now() && (
+                  <span className="px-1.5 py-0.2 rounded bg-[#FEF08A] border border-[#CA8A04] text-[#854D0E] font-black">👑 Quầy Hoàng Gia ({Math.ceil((cs.royalBuffUntil - Date.now()) / 1000)}s)</span>
+                )}
               </div>
             </div>
           </div>

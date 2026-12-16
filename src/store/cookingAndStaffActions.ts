@@ -12,6 +12,7 @@ import {
   isPhoenixFreeBatchReady,
 } from '../engine/autoCookEngine';
 import { applyExpAndLevelUp, computeBatchServings } from '../engine/cookingEngine';
+import { hasVeniceChandelier } from '../engine/veniceMechanics';
 import { findAvailableCounterForRecipe } from '../engine/simTaskRouter';
 import { findAvailableCountersForRecipe } from '../engine/simStaffActions';
 import type { FloatingText } from '../types/game';
@@ -145,7 +146,7 @@ export function createCookingAndStaffActions(
         : computeEffectiveStoveCookTimeWithAurasMs(
             recipe, stove, s.furniture, s.staff, s.awakenedDishes
           );
-      const servings = computeBatchServings(recipe, s.recipeMastery, s.awakenedDishes, stove.itemId);
+      const servings = computeBatchServings(recipe, s.recipeMastery, s.awakenedDishes, stove.itemId, hasVeniceChandelier(s.furniture));
 
       setState({
         coins: s.coins - netCost,
@@ -204,11 +205,19 @@ export function createCookingAndStaffActions(
       const recipe = RECIPE_MAP.get(st.recipeId);
       if (!recipe) return;
 
-      const availableCounters = findAvailableCountersForRecipe(s.furniture, recipe.id);
+      const portionsToPlate = Math.max(1, st.servingsReady ?? recipe.baseServings);
+      const availableCounters = findAvailableCountersForRecipe(
+        s.furniture,
+        recipe.id,
+        portionsToPlate,
+        stove.gx,
+        stove.gy
+      );
       const targetCounter =
         (preferredCounterUid
           ? availableCounters.find((c) => c.uid === preferredCounterUid)
-          : undefined) ?? findAvailableCounterForRecipe(s.furniture, recipe.id);
+          : undefined) ??
+        findAvailableCounterForRecipe(s.furniture, recipe.id, portionsToPlate, stove.gx, stove.gy);
       if (!targetCounter) {
         if (!byStaffId) {
           showToast('Tất cả quầy thức ăn đã đầy kín — Hãy chờ khách ăn bớt hoặc thêm quầy!');

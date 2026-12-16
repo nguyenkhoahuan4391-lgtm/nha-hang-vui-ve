@@ -273,10 +273,11 @@ function drawFoundationSlabWithDoorGap(
   const door = getDoorSpan(gridSize);
   ctx.save();
 
-  // Tách phần móng mặt tiền quanh cửa đôi 2 ô để không có nét cắt ngang thảm đỏ
+  // Tách phần móng mặt tiền quanh cửa đôi 2 ô & chạy liền sang phòng Nhà bếp (0 đường cắt giữa quán)
+  const totalRightGx = gridSize + KITCHEN_DEPTH;
   for (const [g1, g2] of [
     [0, Math.max(0, door.leftGx - 0.04)],
-    [Math.min(gridSize, door.rightGx + 1.04), gridSize],
+    [Math.min(totalRightGx, door.rightGx + 1.04), totalRightGx],
   ]) {
     if (g2 <= g1) continue;
     const p1 = gridToWorld(g1, gridSize);
@@ -292,8 +293,8 @@ function drawFoundationSlabWithDoorGap(
     strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
   }
 
-  const bottom = gridToWorld(gridSize, gridSize);
-  const right = gridToWorld(gridSize, 0);
+  const bottom = gridToWorld(totalRightGx, gridSize);
+  const right = gridToWorld(totalRightGx, 0);
   ctx.fillStyle = '#8F5F38';
   ctx.beginPath();
   ctx.moveTo(bottom.wx, bottom.wy);

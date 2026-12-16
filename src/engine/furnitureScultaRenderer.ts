@@ -57,6 +57,22 @@ const SCULTA_SUPPORTED_VARIANTS: ReadonlySet<FurnitureVisualVariant> = new Set<F
   'gacha_table_santorini_dome',
   'gacha_stove_phoenix_kiln',
   'gacha_decor_phoenix_screen',
+  'gacha_counter_venice_murano',
+  'gacha_decor_venice_chandelier',
+  'shop_chair_t2_mahogany',
+  'shop_decor_t2_porcelain',
+  'shop_chair_t3_alabaster',
+  'shop_decor_t3_marble_urn',
+  'shop_table_t3_salon',
+  'shop_counter_t3_marble',
+  'shop_decor_t3_screen',
+  'shop_stove_t3_brass',
+  'shop_chair_t4_grand',
+  'shop_decor_t4_column',
+  'shop_table_t4_opera',
+  'shop_counter_t4_buffet',
+  'shop_decor_t4_harp',
+  'shop_stove_t4_grand',
 ]);
 
 interface BakedScultaEntry {

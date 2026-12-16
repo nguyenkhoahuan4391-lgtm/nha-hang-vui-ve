@@ -16,6 +16,7 @@ import type {
   StaffMember,
 } from '../types/game';
 import { computeBatchServings, computeEffectiveCookTimeMs } from './cookingEngine';
+import { hasVeniceChandelier } from './veniceMechanics';
 
 // ============================================================================
 // TỰ ĐỘNG NẤU THÔNG MINH 4 BỘ LỌC + HÀO QUANG LÒ PHÁP CHỮ THẬP + CHUẨN BỊ SẴN
@@ -70,7 +71,13 @@ export function computeEffectiveStoveCookTimeWithAurasMs(
   staff: readonly StaffMember[],
   awakenedDishes?: Readonly<Record<string, DishAwakeningBranch>>
 ): number {
-  let ms = computeEffectiveCookTimeMs(recipe, stove.itemId, staff, awakenedDishes);
+  let ms = computeEffectiveCookTimeMs(
+    recipe,
+    stove.itemId,
+    staff,
+    awakenedDishes,
+    hasVeniceChandelier(furniture)
+  );
   const adjacentBonus = computeParisClockAdjacentAura(stove, furniture);
   if (adjacentBonus > 0) {
     ms = Math.round(ms * (1 - adjacentBonus));
@@ -269,7 +276,13 @@ export function runAutoCookCycle(
       state.staff,
       state.awakenedDishes
     );
-    const servings = computeBatchServings(chosen, state.recipeMastery, state.awakenedDishes, stove.itemId);
+    const servings = computeBatchServings(
+      chosen,
+      state.recipeMastery,
+      state.awakenedDishes,
+      stove.itemId,
+      hasVeniceChandelier(nextFurniture)
+    );
 
     nextFurniture[i] = {
       ...stove,

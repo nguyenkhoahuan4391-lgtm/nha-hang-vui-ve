@@ -10,7 +10,14 @@ import { ART_PALETTE, drawGlossHighlight, getCachedSprite, strokeHandDrawn } fro
 import type { CameraState } from './camera';
 import { gridToWorld, HALF_H, HALF_W, isWorldPointInViewport, TILE_H, TILE_W } from './isoMath';
 import { drawSeasonalOuterSidewalkDecor } from './seasonalAtmosphereRenderer';
-import { drawLowWallStripX, drawSidewalkCurbs3D } from './streetWallGeometry';
+import {
+  drawLowWallJointPost,
+  drawLowWallStripX,
+  drawSeamlessFrontRightLWall,
+  drawSidewalkCurbs3D,
+  LOW_WALL_HEIGHT,
+  LOW_WALL_THICK,
+} from './streetWallGeometry';
 import { drawDoorPillar, drawSidewalkLampWithPedestal } from './wallFixturesRenderer';
 import { drawDoorwaySeasonalWreath } from './wallSeasonArt';
 
@@ -192,8 +199,8 @@ function drawLowPerimeterWallsWithDoorCutout(
   wallItem: FurnitureCatalogItem,
   seasonId: SeasonId | null
 ): void {
-  const t = 0.2;
-  const h = 11;
+  const t = LOW_WALL_THICK;
+  const h = LOW_WALL_HEIGHT;
   const mat1 = gridToWorld(door.leftGx + 0.12, gridSize - 0.88);
   const mat2 = gridToWorld(door.rightGx + 0.88, gridSize - 0.88);
   const mat3 = gridToWorld(door.rightGx + 0.88, gridSize - 0.12);
@@ -246,11 +253,21 @@ function drawLowPerimeterWallsWithDoorCutout(
   ctx.fill();
   strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
 
-  if (door.leftGx > 0.2) drawLowWallStripX(ctx, 0, door.leftGx - 0.04, gridSize, t, h, wallItem);
-  if (door.rightGx + 1.04 < gridSize) {
-    drawLowWallStripX(ctx, door.rightGx + 1.04, gridSize, gridSize, t, h, wallItem);
+  // Tường thấp mặt tiền trái (nối khít chân trụ góc trái & có đầu bịt vuông sau trụ cửa trái)
+  if (door.leftGx > 0.2) {
+    drawLowWallStripX(ctx, 0, door.leftGx - 0.04, gridSize, t, h, wallItem, true);
   }
-  // Tường ngăn bên phải (gx = gridSize) đã được render cùng cửa thông 2 ô bởi kitchenRenderer.ts
+  // Tường chữ L mặt tiền phải + Nhà bếp liền 1 khối chung đỉnh (0 khe hở, 0 đường cắt đen ở ngã ba & góc phải)
+  drawSeamlessFrontRightLWall(
+    ctx,
+    door.rightGx + 1.04,
+    gridSize + KITCHEN_DEPTH,
+    gridSize,
+    0,
+    wallItem
+  );
+  // Trụ khớp ngã ba chữ T nơi vách ngăn Nhà bếp giao tường mặt tiền (đồng độ dày & khớp góc sạch sẽ)
+  drawLowWallJointPost(ctx, gridSize - t * 0.5, gridSize, t, h + 1, wallItem);
 
   const pLeft = gridToWorld(door.leftGx - 0.04, gridSize + t * 0.5);
   const pRight = gridToWorld(door.rightGx + 1.04, gridSize + t * 0.5);

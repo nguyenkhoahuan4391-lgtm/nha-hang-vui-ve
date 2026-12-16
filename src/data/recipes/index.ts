@@ -18,9 +18,9 @@ import { WESTERN_RECIPES } from './western';
 // ============================================================================
 
 export const CUISINE_TABS: readonly { id: CuisineId | 'all' | 'seasonal' | 'gacha'; label: string; shortLabel: string }[] = [
-  { id: 'all', label: 'Tất cả món (263)', shortLabel: 'Tất cả' },
+  { id: 'all', label: 'Tất cả món (264)', shortLabel: 'Tất cả' },
   { id: 'seasonal', label: 'Lễ hội theo mùa (21)', shortLabel: 'Mùa lễ hội' },
-  { id: 'gacha', label: 'Độc quyền Hòm & Bạch Kim (12)', shortLabel: 'Độc quyền' },
+  { id: 'gacha', label: 'Độc quyền Hòm & Bạch Kim (13)', shortLabel: 'Độc quyền' },
   { id: 'vietnamese', label: 'Việt Nam (38)', shortLabel: 'Việt Nam' },
   { id: 'chinese', label: 'Trung Hoa (30)', shortLabel: 'Trung Hoa' },
   { id: 'japanese', label: 'Nhật Bản (28)', shortLabel: 'Nhật Bản' },
@@ -44,7 +44,7 @@ export const ALL_RECIPES: readonly RecipeDef[] = [
   ...ENDGAME_EXPANSION_RECIPES,
 ];
 
-// Toàn bộ món trong game (230 cơ bản + 21 Signature 7 mùa + 11 Độc quyền Hòm + 1 Quà Thành tựu = 263 món)
+// Toàn bộ món trong game (230 cơ bản + 21 Signature 7 mùa + 12 Độc quyền Hòm + 1 Quà Thành tựu = 264 món)
 export const ALL_EXTENDED_RECIPES: readonly RecipeDef[] = [
   ...ALL_RECIPES,
   ...SEASONAL_RECIPES,

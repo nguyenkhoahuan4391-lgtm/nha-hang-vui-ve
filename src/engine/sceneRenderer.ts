@@ -293,7 +293,7 @@ export function renderFullRestaurantScene(
         effectiveRotation: e.effRot,
       });
     } else if (e.kind === 2 && e.agent) {
-      renderSceneAgent(ctx, e.agent, timeSec, e.offGx, e.offGy, seasonId);
+      renderSceneAgent(ctx, e.agent, timeSec, e.offGx, e.offGy, seasonId, nowMs, cam.zoom);
     }
   }
 

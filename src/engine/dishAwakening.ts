@@ -67,36 +67,48 @@ export function isDishEligibleForAwakening(
 
 export function applyAwakeningCookTimeMs(
   cookMs: number,
-  branch: DishAwakeningBranch | undefined
+  branch: DishAwakeningBranch | undefined,
+  hasVeniceAmp = false
 ): number {
   if (branch !== 'speed') return cookMs;
-  return Math.max(12_000, Math.round(cookMs * 0.8));
+  const factor = hasVeniceAmp ? 0.75 : 0.8;
+  return Math.max(12_000, Math.round(cookMs * factor));
 }
 
 export function applyAwakeningCookTimeSec(
   cookSec: number,
-  branch: DishAwakeningBranch | undefined
+  branch: DishAwakeningBranch | undefined,
+  hasVeniceAmp = false
 ): number {
   if (branch !== 'speed') return cookSec;
-  return Math.max(12, Math.round(cookSec * 0.8));
+  const factor = hasVeniceAmp ? 0.75 : 0.8;
+  return Math.max(12, Math.round(cookSec * factor));
 }
 
 export function applyAwakeningServings(
   servings: number,
-  branch: DishAwakeningBranch | undefined
+  branch: DishAwakeningBranch | undefined,
+  hasVeniceAmp = false
 ): number {
   if (branch !== 'yield') return servings;
-  return Math.max(1, Math.round(servings * 1.2));
+  const mult = hasVeniceAmp ? 1.25 : 1.2;
+  return Math.max(1, Math.round(servings * mult));
 }
 
 export function applyAwakeningUnitPrice(
   unitPrice: number,
-  branch: DishAwakeningBranch | undefined
+  branch: DishAwakeningBranch | undefined,
+  hasVeniceAmp = false
 ): number {
   if (branch !== 'luxury') return unitPrice;
-  return Math.max(1, Math.round(unitPrice * 1.15));
+  const mult = hasVeniceAmp ? 1.1875 : 1.15;
+  return Math.max(1, Math.round(unitPrice * mult));
 }
 
-export function getAwakeningTipBonusChance(branch: DishAwakeningBranch | undefined): number {
-  return branch === 'luxury' ? 0.2 : 0;
+export function getAwakeningTipBonusChance(
+  branch: DishAwakeningBranch | undefined,
+  hasVeniceAmp = false
+): number {
+  if (branch !== 'luxury') return 0;
+  return hasVeniceAmp ? 0.25 : 0.2;
 }

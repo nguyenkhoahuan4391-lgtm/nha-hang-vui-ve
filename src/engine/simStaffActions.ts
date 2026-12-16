@@ -3,6 +3,10 @@ import { CATALOG_MAP } from '../constants/starterData';
 import { RECIPE_MAP } from '../data/recipes';
 import type { FloorHazard, FurnitureCatalogItem, OrderedDishItem, PlacedFurniture, SceneAgent, TutorialStep } from '../types/game';
 import {
+  getCounterSafeCapacity as getSafeCapFromRouter,
+  selectOptimalCountersForBatch,
+} from './counterRouter';
+import {
   findNearestWalkableTile,
   findPathAStar,
   findPathToFurnitureInteraction,
@@ -62,30 +66,27 @@ export function repathAllWalkingAgents(navGrid: NavigationGrid, agents: readonly
 }
 
 export function getCounterSafeCapacity(meta: FurnitureCatalogItem | undefined): number {
-  const cap = meta?.counterCapacity;
-  return typeof cap === 'number' && cap > 0 ? cap : 30;
+  return getSafeCapFromRouter(meta);
 }
 
 export function findAvailableCountersForRecipe(
   furniture: readonly PlacedFurniture[],
-  recipeId: string
+  recipeId: string,
+  portionsToPlate = 30,
+  fromGx?: number,
+  fromGy?: number
 ): PlacedFurniture[] {
-  const counters = furniture.filter((f) => CATALOG_MAP.get(f.itemId)?.category === 'counter');
-  const matching = counters.filter((c) => {
-    const cap = getCounterSafeCapacity(CATALOG_MAP.get(c.itemId));
-    return c.counterState?.recipeId === recipeId && (c.counterState.servingsRemaining ?? 0) < cap;
-  });
-  const empty = counters.filter(
-    (c) => !c.counterState?.recipeId || (c.counterState.servingsRemaining ?? 0) <= 0
-  );
-  return [...matching, ...empty];
+  return selectOptimalCountersForBatch(furniture, recipeId, portionsToPlate, fromGx, fromGy);
 }
 
 export function findAvailableCounterForRecipe(
   furniture: readonly PlacedFurniture[],
-  recipeId: string
+  recipeId: string,
+  portionsToPlate = 30,
+  fromGx?: number,
+  fromGy?: number
 ): PlacedFurniture | null {
-  return findAvailableCountersForRecipe(furniture, recipeId)[0] ?? null;
+  return selectOptimalCountersForBatch(furniture, recipeId, portionsToPlate, fromGx, fromGy)[0] ?? null;
 }
 
 export function applyEatDurationWithTablePassive(
@@ -221,30 +222,37 @@ export function handleStaffArrivalAtTarget(
   }
 
   if (agent.targetCustomerAgentId && agent.carryingDishes && agent.carryingDishes.length > 0) {
-    const cust = allAgents.find((c) => c.id === agent.targetCustomerAgentId);
-    if (cust && cust.state === 'sitting') {
-      const dishes = agent.carryingDishes;
-      const eatDur = applyEatDurationWithTablePassive(
-        dishes,
-        tutorialStep,
-        cust.diningTableUid,
-        furniture
-      );
+    const deliverToCustomer = (targetId: string, dishes: OrderedDishItem[]) => {
+      const cust = allAgents.find((c) => c.id === targetId);
+      if (!cust || cust.state !== 'sitting') return;
+      const eatDur = applyEatDurationWithTablePassive(dishes, tutorialStep, cust.diningTableUid, furniture);
       cust.orderedDishes = dishes;
       cust.state = 'eating';
       cust.waitTimer = eatDur;
       cust.eatDurationSec = eatDur;
-      cust.bubble = 'heart';
-      cust.bubbleTimer = 1.6;
+      cust.bubble = cust.reluctantFallback ? null : 'heart';
+      cust.bubbleTimer = cust.reluctantFallback ? 0 : 1.6;
+      if (!cust.reluctantFallback) {
+        cust.emoteKind = 'heart_yummy';
+        cust.emoteUntil = Date.now() + 1800;
+      }
       if (cust.diningTableUid) {
         cb.onSetTableActiveDishes(cust.diningTableUid, dishes);
         cb.onConsumeMinhChauFastEat?.(cust.diningTableUid);
       }
       applyGalbiTableSharing(cust, dishes, allAgents, cb);
       applyElenaCombo3TableBuff(agent, cust, dishes.length, allAgents);
-      if (agent.exclusiveSkillId === 'henri_multitask_heal' && agent.staffId) {
-        cb.onHenriHealStaff?.(agent.staffId, agent.gx, agent.gy);
+    };
+
+    deliverToCustomer(agent.targetCustomerAgentId, agent.carryingDishes);
+    if (agent.carryingTableBatch && agent.carryingTableBatch.length > 0) {
+      for (const extra of agent.carryingTableBatch) {
+        deliverToCustomer(extra.customerId, extra.dishes);
       }
+      agent.carryingTableBatch = undefined;
+    }
+    if (agent.exclusiveSkillId === 'henri_multitask_heal' && agent.staffId) {
+      cb.onHenriHealStaff?.(agent.staffId, agent.gx, agent.gy);
     }
 
     if (agent.platingPhase === 'to_direct_table') {

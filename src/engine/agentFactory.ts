@@ -75,11 +75,12 @@ export function syncStaffSceneAgents(
   navGrid: NavigationGrid | null,
   owner: OwnerProfile,
   staffRoster: readonly StaffMember[],
-  isGoldenHour = false
+  isGoldenHour = false,
+  veniceSpeedMult = 1
 ): SceneAgent[] {
   const nonStaff = existingAgents.filter((a) => a.kind === 'customer' || a.kind === 'pedestrian');
   const prevMap = new Map(existingAgents.map((a) => [a.id, a]));
-  const goldenMult = isGoldenHour ? 1.2 : 1.0;
+  const goldenMult = (isGoldenHour ? 1.2 : 1.0) * veniceSpeedMult;
 
   // 1. Chủ quán (luôn hiện diện điều hành & tự tay bưng món khi chưa thuê phục vụ)
   const prevOwner = prevMap.get('staff_owner');

@@ -20,6 +20,7 @@ import {
   persistGameState,
   type PersistedSavePayload,
   sanitizeAwakenedDishes,
+  sanitizeRecentReviews,
   SAVE_KEY,
 } from './savePersistence';
 import type { GameStoreState } from './storeTypes';
@@ -75,6 +76,7 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     staff: createInitialStaffRoster(),
     floorHazards: [],
     claimedAchievements: [],
+    recentReviews: [],
     hardTrackers: createDefaultHardTrackers(),
     stats: {
       totalBatchesCooked: 0,
@@ -221,6 +223,7 @@ export function applyPersistedPayloadToState(
     staff: sim.staff,
     floorHazards: Array.isArray(parsed.floorHazards) ? parsed.floorHazards : [],
     claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
+    recentReviews: sanitizeRecentReviews(parsed.recentReviews),
     hardTrackers: {
       ...defTrackers,
       ...savedTrackers,

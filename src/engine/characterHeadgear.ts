@@ -29,6 +29,29 @@ export function drawAgentHeadgear(
     return;
   }
 
+  if (agent.exclusiveSkillId === 'lorenzo_table_serenade') {
+    // Mũ dạ hội lông vũ vàng & mặt nạ đỏ viền kim tuyến của Nhạc Công Lorenzo Venice
+    ctx.fillStyle = '#991B1B';
+    ctx.beginPath();
+    ctx.ellipse(hx, hy - 14.5, 11.8, 5, -0.1 * dirSign, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.5, '#FACC15');
+    // Lông vũ vàng cong duyên dáng
+    ctx.strokeStyle = '#FEF08A';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(hx + 6 * dirSign, hy - 16);
+    ctx.quadraticCurveTo(hx + 12 * dirSign, hy - 26, hx + 4 * dirSign, hy - 25);
+    ctx.stroke();
+    // Mặt nạ dạ hội nhỏ ngang mắt
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.roundRect(hx - 7.5 + dirSign * 1.2, hy - 5.5, 15, 4.6, 2.2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.1, '#FACC15');
+    return;
+  }
+
   if (agent.exclusiveSkillId === 'imperial_gold_plate') {
     ctx.fillStyle = '#FACC15';
     ctx.beginPath();

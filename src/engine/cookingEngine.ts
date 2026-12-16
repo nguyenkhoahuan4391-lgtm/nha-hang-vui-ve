@@ -27,7 +27,8 @@ export function computeEffectiveCookTimeMs(
   recipe: RecipeDef,
   stoveItemId: string,
   staff: readonly StaffMember[],
-  awakenedDishes?: Readonly<Record<string, DishAwakeningBranch>>
+  awakenedDishes?: Readonly<Record<string, DishAwakeningBranch>>,
+  hasVeniceAmp = false
 ): number {
   const stoveMeta = CATALOG_MAP.get(stoveItemId);
   const isDragonStove = stoveMeta?.passiveId === 'dragon_stove_40';
@@ -53,14 +54,15 @@ export function computeEffectiveCookTimeMs(
     ms = Math.max(10_000, Math.round(ms * 0.85));
   }
 
-  return applyAwakeningCookTimeMs(ms, awakenedDishes?.[recipe.id]);
+  return applyAwakeningCookTimeMs(ms, awakenedDishes?.[recipe.id], hasVeniceAmp);
 }
 
 export function computeBatchServings(
   recipe: RecipeDef,
   masteryMap: Record<string, RecipeMastery>,
   awakenedDishes?: Readonly<Record<string, DishAwakeningBranch>>,
-  stoveItemId?: string
+  stoveItemId?: string,
+  hasVeniceAmp = false
 ): number {
   const star = masteryMap[recipe.id]?.starLevel ?? 1;
   let total = calculateStarServings(recipe.baseServings, star);
@@ -73,7 +75,7 @@ export function computeBatchServings(
   if (stoveMeta?.passiveId === 'bangkok_fast_wok' && recipe.cookTimeSec <= 300) {
     total = Math.round(total * 1.15);
   }
-  return applyAwakeningServings(total, awakenedDishes?.[recipe.id]);
+  return applyAwakeningServings(total, awakenedDishes?.[recipe.id], hasVeniceAmp);
 }
 
 export function applyExpAndLevelUp(

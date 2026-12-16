@@ -4,6 +4,7 @@ import type {
   AutoCookFilterMode,
   BuildDraft,
   ConsumableId,
+  CustomerReviewEntry,
   DishAwakeningBranch,
   FloatingText,
   FloorHazard,
@@ -63,6 +64,7 @@ export interface GameStoreState {
   staff: StaffMember[];
   floorHazards: FloorHazard[];
   claimedAchievements: string[];
+  recentReviews: CustomerReviewEntry[];
   hardTrackers: HardAchievementTrackers;
   stats: PlayerStats;
   audio: AudioSettings;

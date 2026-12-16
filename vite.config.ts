@@ -16,7 +16,8 @@ export default defineConfig({
           }
           if (
             (normalized.includes('/src/data/recipes/') && !normalized.endsWith('/index.ts')) ||
-            normalized.includes('/src/data/shopThemes')
+            normalized.includes('/src/data/shopThemes') ||
+            normalized.includes('/src/data/shopItemsTiered')
           ) {
             return 'catalogdata';
           }

@@ -101,7 +101,7 @@ export function drawCachedStaticWorldLayer(
 ): void {
   // Khóa bakeScale sắc nét theo DPR (1.5 -> 2.0) để giữ nguyên độ nét Full HD+ / DPR 3 mà nhẹ VRAM
   const bakeScale = dpr >= 1.5 ? 2 : 1;
-  const sig = `${gridSize}|${floorId}|${wallId}|${restaurantName}|${seasonId ?? 'none'}|s${bakeScale}`;
+  const sig = `v223|${gridSize}|${floorId}|${wallId}|${restaurantName}|${seasonId ?? 'none'}|s${bakeScale}`;
 
   if (sig !== activeSignature) {
     activeSignature = sig;

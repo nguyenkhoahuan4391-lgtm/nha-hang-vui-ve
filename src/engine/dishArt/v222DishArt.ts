@@ -195,6 +195,46 @@ export function drawV222DishArt(
       return true;
     }
 
+    case 'gacha_venice_dish': {
+      // Risotto Truffle Trắng & Tôm Scampi: cơm kem béo ngậy viền vàng, 2 tôm Scampi áp chảo & lát nấm truffle
+      ctx.fillStyle = '#FEF3C7';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 4, 28, 15.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      strokeHandDrawn(ctx, 2, '#CA8A04');
+
+      // Lát nấm Truffle trắng bào mỏng đặt giữa mặt cơm kem
+      for (const [dx, dy] of [[-7, 3], [4, 6], [-1, -2]] as const) {
+        ctx.fillStyle = '#FDE68A';
+        ctx.beginPath();
+        ctx.ellipse(cx + dx, cy + dy, 6.5, 4, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        strokeHandDrawn(ctx, 1.2, '#A16207');
+      }
+
+      // 2 con tôm Scampi đỏ cam cong bóng bơ tỏi
+      for (const [dx, dy, ang] of [[-11, -3, -0.45], [11, 1, 0.4]] as const) {
+        ctx.fillStyle = '#EA580C';
+        ctx.beginPath();
+        ctx.ellipse(cx + dx, cy + dy, 10.5, 5.5, ang, 0, Math.PI * 2);
+        ctx.fill();
+        strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+        drawGlossHighlight(ctx, cx + dx - 2, cy + dy - 1.5, 3.8, 1.4, ang, 0.65);
+      }
+
+      // Lá húng quế xanh & vảy vàng 24K
+      ctx.fillStyle = '#16A34A';
+      ctx.beginPath();
+      ctx.ellipse(cx + 1, cy - 9, 5, 2.6, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.arc(cx - 2, cy + 1, 1.6, 0, Math.PI * 2);
+      ctx.arc(cx + 6, cy - 3, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      return true;
+    }
+
     default:
       return false;
   }

@@ -8,6 +8,7 @@ import type {
   TutorialStep,
 } from '../types/game';
 import { pickRandomWalkableTile } from './agentFactory';
+import { getStockedCuisineSet } from './customerReviews';
 import {
   collectFairFreeChairs,
   computeChairFacingTowardTable,
@@ -98,14 +99,20 @@ function tryAssignServeCustomerTask(
   for (const a of allAgents) {
     if (a.targetCustomerAgentId) alreadyTargeted.add(a.targetCustomerAgentId);
     if (a.carryingBatch2?.customerId) alreadyTargeted.add(a.carryingBatch2.customerId);
+    if (a.carryingTableBatch) {
+      for (const tb of a.carryingTableBatch) alreadyTargeted.add(tb.customerId);
+    }
   }
-  const waitingList = allAgents.filter(
-    (a) =>
-      a.kind === 'customer' &&
-      a.state === 'sitting' &&
-      (!a.orderedDishes || a.orderedDishes.length === 0) &&
-      !alreadyTargeted.has(a.id)
-  );
+  const stockedCuisines = getStockedCuisineSet(furniture);
+  const waitingList = allAgents.filter((a) => {
+    if (a.kind !== 'customer' || a.state !== 'sitting') return false;
+    if (a.orderedDishes && a.orderedDishes.length > 0) return false;
+    if (alreadyTargeted.has(a.id)) return false;
+    if (a.cravingCuisineId && (a.cravingWaitRemainingSec ?? 0) > 0 && !stockedCuisines.has(a.cravingCuisineId)) {
+      return false;
+    }
+    return true;
+  });
   const hasAnyStock = furniture.some(
     (f) =>
       CATALOG_MAP.get(f.itemId)?.category === 'counter' &&
@@ -120,7 +127,7 @@ function tryAssignServeCustomerTask(
 
   const baseWanted1 = rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(firstCust.isNobleCustomer));
   const wanted1 = getTableAdjustedWantedCount(baseWanted1, firstCust.diningTableUid, furniture);
-  const dishes1 = cb.onConsumeCustomerOrder(wanted1, Boolean(firstCust.isNobleCustomer));
+  const dishes1 = cb.onConsumeCustomerOrder(wanted1, Boolean(firstCust.isNobleCustomer), firstCust.cravingCuisineId);
   if (dishes1.length === 0) return false;
 
   agent.carryingDishes = dishes1;
@@ -130,7 +137,32 @@ function tryAssignServeCustomerTask(
   agent.bubbleTimer = 3.5;
   firstCust.waitTimer = 11.0;
 
-  if (agent.exclusiveSkillId === 'dual_tray_carry') {
+  if (agent.exclusiveSkillId === 'lorenzo_table_serenade' && firstCust.diningTableUid) {
+    // Nhạc Công Lorenzo Venice: gom & bưng trọn cả bàn (tối đa 6 chỗ) chỉ trong 1 chuyến!
+    const sameTableMates = waitingList.filter(
+      (wc) => wc.id !== firstCust.id && wc.diningTableUid === firstCust.diningTableUid
+    );
+    const tableBatch: { customerId: string; chairUid: string; dishes: typeof dishes1 }[] = [];
+    for (const mate of sameTableMates.slice(0, 5)) {
+      const mChair = mate.seatedChairUid ? furniture.find((f) => f.uid === mate.seatedChairUid) : undefined;
+      if (!mChair) continue;
+      const wM = getTableAdjustedWantedCount(
+        rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(mate.isNobleCustomer)),
+        mate.diningTableUid,
+        furniture
+      );
+      const dM = cb.onConsumeCustomerOrder(wM, Boolean(mate.isNobleCustomer), mate.cravingCuisineId);
+      if (dM.length > 0) {
+        mate.waitTimer = 11.0;
+        tableBatch.push({ customerId: mate.id, chairUid: mChair.uid, dishes: dM });
+      }
+    }
+    if (tableBatch.length > 0) {
+      agent.carryingTableBatch = tableBatch;
+      agent.emoteKind = 'skill_flash';
+      agent.emoteUntil = Date.now() + 1800;
+    }
+  } else if (agent.exclusiveSkillId === 'dual_tray_carry') {
     for (const wc of waitingList) {
       wc.waitTimer = Math.max(wc.waitTimer, 12.0);
       wc.bubble = 'heart';
@@ -141,7 +173,7 @@ function tryAssignServeCustomerTask(
     if (secondCust && chair2) {
       const baseWanted2 = rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(secondCust.isNobleCustomer));
       const wanted2 = getTableAdjustedWantedCount(baseWanted2, secondCust.diningTableUid, furniture);
-      const dishes2 = cb.onConsumeCustomerOrder(wanted2, Boolean(secondCust.isNobleCustomer));
+      const dishes2 = cb.onConsumeCustomerOrder(wanted2, Boolean(secondCust.isNobleCustomer), secondCust.cravingCuisineId);
       if (dishes2.length > 0) {
         agent.carryingBatch2 = { customerId: secondCust.id, chairUid: chair2.uid, dishes: dishes2 };
       }

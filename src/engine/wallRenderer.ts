@@ -1,6 +1,8 @@
+import { KITCHEN_DEPTH } from '../constants/balance';
 import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, shadeHex, strokeHandDrawn } from './artPalette';
 import { gridToWorld, WALL_HEIGHT } from './isoMath';
+import { drawKitchenBackWallExtension } from './kitchenRenderer';
 import { drawSeasonalWallStaticDecor } from './seasonalAtmosphereRenderer';
 import { drawExtrudedSignboard3D, drawRecessedWindow3D } from './wallFixturesRenderer';
 import { drawWallWainscotingPanels, drawWinterWallSnowCaps } from './wallSeasonArt';
@@ -31,7 +33,6 @@ export function drawVolumetricBackWalls(
   const outRightEnd = gridToWorld(gridSize, -wt);
 
   const capTopCol = shadeHex(wallItem.accentColor, 24);
-  const capSideDark = shadeHex(wallItem.secondaryColor, -16);
   const capSideMid = shadeHex(wallItem.primaryColor, -10);
 
   ctx.save();
@@ -68,16 +69,6 @@ export function drawVolumetricBackWalls(
   ctx.lineTo(inLeftEnd.wx, inLeftEnd.wy - H);
   ctx.lineTo(inLeftEnd.wx, inLeftEnd.wy);
   ctx.lineTo(outLeftEnd.wx, outLeftEnd.wy);
-  ctx.closePath();
-  ctx.fill();
-  strokeHandDrawn(ctx, 1.9, ART_PALETTE.outlineDark);
-
-  ctx.fillStyle = capSideDark;
-  ctx.beginPath();
-  ctx.moveTo(inRightEnd.wx, inRightEnd.wy - H);
-  ctx.lineTo(outRightEnd.wx, outRightEnd.wy - H);
-  ctx.lineTo(outRightEnd.wx, outRightEnd.wy);
-  ctx.lineTo(inRightEnd.wx, inRightEnd.wy);
   ctx.closePath();
   ctx.fill();
   strokeHandDrawn(ctx, 1.9, ART_PALETTE.outlineDark);
@@ -125,9 +116,13 @@ export function drawVolumetricBackWalls(
   const signPos = gridToWorld(signCenterGx, 0);
   drawExtrudedSignboard3D(ctx, signPos.wx, signPos.wy - 58, restaurantName);
 
+  // Vẽ tiếp tường hậu Nhà bếp liền mạch NGAY TRƯỚC khi phủ cột trụ, tuyết & dây trang trí 7 mùa
+  drawKitchenBackWallExtension(ctx, gridSize, wallItem, wt);
+
   drawCornerPillar3D(ctx, -wt, -wt, wt, H + 5, wallItem);
   drawCornerPillar3D(ctx, -wt, gridSize - wt, wt, H + 4, wallItem);
-  drawCornerPillar3D(ctx, gridSize - wt, -wt, wt, H + 4, wallItem);
+  drawCornerPillar3D(ctx, gridSize - wt * 0.5, -wt, wt, H + 4, wallItem);
+  drawCornerPillar3D(ctx, gridSize + KITCHEN_DEPTH - wt, -wt, wt, H + 4, wallItem);
 
   if (seasonId === 'christmas') {
     drawWinterWallSnowCaps(ctx, gridSize, wt);

@@ -1,5 +1,5 @@
 // ============================================================================
-// KIỂU DỮ LIỆU V2.2.2: 7 MÙA, 11 HÒM GACHA, QUÀ BẠCH KIM & TINH LUYỆN 3 NHÁNH
+// KIỂU DỮ LIỆU V2.2.3: 7 MÙA, 12 HÒM GACHA, BẠCH KIM, TINH LUYỆN & ĐÁNH GIÁ KHÁCH
 // ============================================================================
 
 export type SeasonId =
@@ -81,7 +81,9 @@ export type ExclusiveItemPassiveId =
   | 'santorini_last_plate_100'
   | 'santorini_4group_22'
   | 'phoenix_free_4th_batch'
-  | 'phoenix_screen_10cost';
+  | 'phoenix_screen_10cost'
+  | 'venice_murano_mask'
+  | 'venice_chandelier_awaken25';
 
 export type ExclusiveDishPassiveId =
   | 'pho_hot_stone'
@@ -95,7 +97,8 @@ export type ExclusiveDishPassiveId =
   | 'bangkok_padthai_fast20'
   | 'seoul_galbi_share'
   | 'santorini_lamb_lure30'
-  | 'phoenix_buddha_asian12';
+  | 'phoenix_buddha_asian12'
+  | 'venice_risotto_royal20';
 
 export type ExclusiveStaffSkillId =
   | 'dual_tray_carry'
@@ -109,7 +112,8 @@ export type ExclusiveStaffSkillId =
   | 'mai_lemongrass_exp'
   | 'minjae_direct_table'
   | 'elena_combo3_tip'
-  | 'minhchau_clean_fortune';
+  | 'minhchau_clean_fortune'
+  | 'lorenzo_table_serenade';
 
 export interface GachaBoxRewardEntry {
   kind: GachaRewardKind;
@@ -120,12 +124,21 @@ export interface GachaBoxRewardEntry {
 
 export interface GachaBoxDef {
   id: string;
+  boxArtId: string;
   name: string;
   subtitle: string;
   priceCoins: number;
   rarityTier: 'purple' | 'red' | 'gold';
   accentColor: string;
   rewards: readonly GachaBoxRewardEntry[];
+}
+
+export interface CustomerReviewEntry {
+  id: string;
+  rating: 5 | 2;
+  comment: string;
+  missingCuisine?: string;
+  createdAt: number;
 }
 
 export interface GachaSpinResult {

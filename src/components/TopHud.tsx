@@ -34,6 +34,7 @@ import {
   isCurrentlyFullscreen,
   triggerCrossPlatformFullscreen,
 } from '../utils/fullscreen';
+import { ReviewHistoryPopover } from './ReviewHistoryPopover';
 
 // ============================================================================
 // THANH HUD V2.1: BANNER 7 MÙA LỄ HỘI, PREVIEW-ONLY BAR, GIỜ VÀNG & CẢNH BÁO NỢ -500
@@ -65,7 +66,9 @@ export const TopHud: React.FC<TopHudProps> = ({
   const goldenHourUntil = useGameStore((s) => s.goldenHourUntil);
   const previewSeasonId = useGameStore((s) => s.previewSeasonId);
   const luxury = useGameStore(computeLuxuryScore);
+  const recentReviewsCount = useGameStore((s) => s.recentReviews.length);
   const [isFullscreen, setIsFullscreen] = useState(() => isCurrentlyFullscreen());
+  const [reviewsOpen, setReviewsOpen] = useState(false);
 
   useEffect(() => {
     const syncFs = () => setIsFullscreen(isCurrentlyFullscreen());
@@ -209,11 +212,22 @@ export const TopHud: React.FC<TopHudProps> = ({
             value={String(zingStars)}
             bg="bg-[#FEFCE8]"
           />
-          <CompactPill
-            icon={<Heart className="w-3.5 h-3.5 text-[#E11D48] fill-[#F43F5E]" />}
-            value={`${popularity}`}
-            bg="bg-[#FFF1F2]"
-          />
+          <button
+            type="button"
+            data-testid="hud-heart-btn"
+            onClick={() => setReviewsOpen((prev) => !prev)}
+            title="Độ nổi tiếng — Bấm xem Đánh giá gần đây của khách"
+            aria-label="Mở bảng Đánh giá gần đây"
+            className="hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-8.5 bg-[#FFF1F2] hover:bg-[#FFE4E6] border-2 border-[#5C3A21] rounded-xl px-1.5 sm:px-2 [@media(max-height:460px)]:px-1.5 shadow-[0_3px_0_#5C3A21] ring-1 ring-inset ring-white/70 flex items-center gap-1 shrink-0 cursor-pointer focus:ring-2 focus:ring-[#EA580C]"
+          >
+            <Heart className="w-3.5 h-3.5 text-[#E11D48] fill-[#F43F5E]" />
+            <span className="text-xs sm:text-sm [@media(max-height:460px)]:text-xs font-extrabold text-[#4A2E1B] whitespace-nowrap">
+              {popularity}
+            </span>
+            {recentReviewsCount > 0 && (
+              <span className="w-1.5 h-1.5 rounded-full bg-[#EAB308]" />
+            )}
+          </button>
           <CompactPill
             icon={<Sparkles className="w-3.5 h-3.5 text-[#9333EA]" />}
             value={String(luxury)}
@@ -283,6 +297,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           </button>
         </div>
       )}
+      <ReviewHistoryPopover open={reviewsOpen} onClose={() => setReviewsOpen(false)} />
     </>
   );
 };

@@ -1,8 +1,7 @@
 import type { AudioSettings, SeasonId } from '../types/game';
-import { type BgmThemePattern, DEFAULT_BOSSA_BGM, SEASON_BGM_MAP } from './audioThemes';
 
 // ============================================================================
-// HỆ THỐNG ÂM THANH WEB AUDIO API V2.1: 7 GIAI ĐIỆU MÙA LỄ HỘI + SFX QUAY HÒM CS2
+// HỆ THỐNG ÂM THANH V2.2.3: NHẠC NỀN MP3 HÀNG RONG + SFX WEB AUDIO SẮC NÉT
 // ============================================================================
 
 export type SfxId =
@@ -17,8 +16,17 @@ export type SfxId =
   | 'gacha_tick'
   | 'gacha_win';
 
+const BGM_FADE_DURATION_MS = 600;
+const BGM_FADE_STEPS = 15;
+
+function resolveHangRongBgmUrl(): string {
+  return './audio/bgm-hang-rong.mp3';
+}
+
 class WebAudioEngine {
   private ctx: AudioContext | null = null;
+  private bgmAudio: HTMLAudioElement | null = null;
+  private fadeTimerId: number | null = null;
   private settings: AudioSettings = {
     bgmEnabled: true,
     sfxEnabled: true,
@@ -26,37 +34,75 @@ class WebAudioEngine {
     sfxVolume: 0.65,
     orientationHintEnabled: true,
   };
-  private currentSeason: SeasonId | null = null;
-  private bgmTimerId: number | null = null;
-  private stepIdx = 0;
   private unlocked = false;
+  private pausedByVisibility = false;
 
   public constructor() {
     if (typeof window !== 'undefined') {
       const unlockHandler = () => this.unlock();
       window.addEventListener('pointerdown', unlockHandler, { passive: true });
       window.addEventListener('keydown', unlockHandler, { passive: true });
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
     }
   }
 
-  public setSeasonTheme(seasonId: SeasonId | null): void {
-    if (this.currentSeason === seasonId) return;
-    this.currentSeason = seasonId;
-    this.stepIdx = 0;
-    if (this.bgmTimerId !== null) {
-      this.stopBgmLoop();
+  private readonly handleVisibilityChange = (): void => {
+    if (typeof document === 'undefined' || !this.bgmAudio) return;
+    if (document.hidden) {
+      if (!this.bgmAudio.paused) {
+        this.pausedByVisibility = true;
+        this.clearFadeTimer();
+        this.bgmAudio.pause();
+      }
+    } else if (this.pausedByVisibility) {
+      this.pausedByVisibility = false;
       if (this.settings.bgmEnabled && this.unlocked) {
-        this.startBgmLoop();
+        this.startBgmWithFade();
       }
     }
+  };
+
+  private ensureBgmElement(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    if (!this.bgmAudio) {
+      const el = new Audio(resolveHangRongBgmUrl());
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      this.bgmAudio = el;
+    }
+    return this.bgmAudio;
+  }
+
+  private getTargetBgmVolume(): number {
+    return Math.min(0.45, Math.max(0, Number((this.settings.bgmVolume * 0.9).toFixed(3))));
+  }
+
+  private clearFadeTimer(): void {
+    if (this.fadeTimerId !== null) {
+      window.clearInterval(this.fadeTimerId);
+      this.fadeTimerId = null;
+    }
+  }
+
+  // Giữ tương thích chữ ký với call-site đổi mùa lễ hội (nhạc nền thống nhất bài Hàng Rong MP3)
+  public setSeasonTheme(_seasonId: SeasonId | null): void {
+    void _seasonId;
   }
 
   public syncSettings(next: AudioSettings): void {
     this.settings = next;
-    if (!next.bgmEnabled) {
+    if (!next.bgmEnabled || this.getTargetBgmVolume() <= 0.002) {
       this.stopBgmLoop();
-    } else if (this.unlocked) {
-      this.startBgmLoop();
+      return;
+    }
+    if (this.unlocked) {
+      if (this.bgmAudio && !this.bgmAudio.paused) {
+        this.clearFadeTimer();
+        this.bgmAudio.volume = this.getTargetBgmVolume();
+      } else if (typeof document === 'undefined' || !document.hidden) {
+        this.startBgmWithFade();
+      }
     }
   }
 
@@ -65,63 +111,88 @@ class WebAudioEngine {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-
-    if (!this.ctx) {
-      this.ctx = new AudioCtx();
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    if (AudioCtx) {
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
     }
     this.unlocked = true;
-    if (this.settings.bgmEnabled) {
-      this.startBgmLoop();
+    if (this.settings.bgmEnabled && (typeof document === 'undefined' || !document.hidden)) {
+      this.startBgmWithFade();
     }
   }
 
-  private getActivePattern(): BgmThemePattern {
-    return this.currentSeason ? SEASON_BGM_MAP[this.currentSeason] : DEFAULT_BOSSA_BGM;
+  public getBgmDiagnostics(): {
+    src: string;
+    paused: boolean;
+    duration: number;
+    volume: number;
+    readyState: number;
+  } {
+    const el = this.ensureBgmElement();
+    return {
+      src: el?.src ?? resolveHangRongBgmUrl(),
+      paused: el ? el.paused : true,
+      duration: el && Number.isFinite(el.duration) ? el.duration : 0,
+      volume: el ? el.volume : 0,
+      readyState: el ? el.readyState : 0,
+    };
   }
 
-  private startBgmLoop(): void {
-    if (this.bgmTimerId !== null || !this.settings.bgmEnabled) return;
-    const pat = this.getActivePattern();
-    this.bgmTimerId = window.setInterval(() => {
-      this.playBgmStep();
-    }, pat.tempoMs);
+  private startBgmWithFade(): void {
+    if (!this.settings.bgmEnabled) return;
+    const targetVol = this.getTargetBgmVolume();
+    if (targetVol <= 0.002) return;
+    const el = this.ensureBgmElement();
+    if (!el) return;
+    if (!el.paused) {
+      el.volume = targetVol;
+      return;
+    }
+
+    this.clearFadeTimer();
+    el.volume = 0;
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => {
+          this.runFadeIn(el, targetVol);
+        })
+        .catch(() => {
+          // Chặn autoplay hợp lệ trước khi có user gesture — không ném lỗi Console
+        });
+    } else {
+      this.runFadeIn(el, targetVol);
+    }
+  }
+
+  private runFadeIn(el: HTMLAudioElement, targetVol: number): void {
+    this.clearFadeTimer();
+    let step = 0;
+    const stepMs = Math.max(20, Math.round(BGM_FADE_DURATION_MS / BGM_FADE_STEPS));
+    this.fadeTimerId = window.setInterval(() => {
+      if (!this.settings.bgmEnabled || el.paused) {
+        this.clearFadeTimer();
+        return;
+      }
+      step += 1;
+      const ratio = Math.min(1, step / BGM_FADE_STEPS);
+      el.volume = Number((targetVol * ratio).toFixed(3));
+      if (ratio >= 1) {
+        this.clearFadeTimer();
+      }
+    }, stepMs);
   }
 
   private stopBgmLoop(): void {
-    if (this.bgmTimerId !== null) {
-      window.clearInterval(this.bgmTimerId);
-      this.bgmTimerId = null;
+    this.clearFadeTimer();
+    this.pausedByVisibility = false;
+    if (this.bgmAudio && !this.bgmAudio.paused) {
+      this.bgmAudio.pause();
     }
-  }
-
-  private playBgmStep(): void {
-    if (!this.ctx || this.ctx.state !== 'running' || !this.settings.bgmEnabled) return;
-    const vol = this.settings.bgmVolume * 0.15;
-    if (vol <= 0.002) return;
-
-    const pat = this.getActivePattern();
-    const now = this.ctx.currentTime;
-    const chord = pat.chords[Math.floor(this.stepIdx / 4) % pat.chords.length];
-    const beatInBar = this.stepIdx % 4;
-
-    if (beatInBar === 0 || beatInBar === 2) {
-      this.pluckTone(chord[0], now, 0.34, vol * 1.1, 'triangle');
-    }
-    if (beatInBar === 1 || beatInBar === 3) {
-      this.pluckTone(chord[1], now, 0.22, vol * 0.56, 'sine');
-      this.pluckTone(chord[2], now + 0.02, 0.22, vol * 0.52, 'triangle');
-    }
-
-    const mel = pat.melody[this.stepIdx % pat.melody.length];
-    if (mel > 0) {
-      this.pluckTone(mel, now, 0.3, vol * 0.72, pat.wave);
-    }
-
-    this.stepIdx = (this.stepIdx + 1) % pat.melody.length;
   }
 
   private pluckTone(

@@ -1,4 +1,4 @@
-import type { Direction, GridPos, GridSize, OrderedDishItem } from './game';
+import type { CuisineId, Direction, GridPos, GridSize, OrderedDishItem } from './game';
 import type { ExclusiveStaffSkillId, GachaRarity } from './v21';
 
 // ============================================================================
@@ -61,6 +61,15 @@ export interface StaffMember {
   bio: string;
 }
 
+export type AgentEmoteKind =
+  | 'heart_yummy'
+  | 'wait_clock'
+  | 'tip_sparkle'
+  | 'sad_cloud'
+  | 'skill_flash'
+  | 'music_note'
+  | 'sweat_tired';
+
 export interface SceneAgent {
   id: string;
   staffId?: string;
@@ -79,6 +88,9 @@ export interface SceneAgent {
   eatDurationSec?: number;
   bubble: AgentMoodBubble;
   bubbleTimer: number;
+  emoteKind?: AgentEmoteKind | null;
+  emoteUntil?: number;
+  lastEmoteAt?: number;
   seatedChairUid?: string;
   diningTableUid?: string;
   orderedDishes?: OrderedDishItem[];
@@ -88,6 +100,16 @@ export interface SceneAgent {
     chairUid: string;
     dishes: OrderedDishItem[];
   };
+  carryingTableBatch?: {
+    customerId: string;
+    chairUid: string;
+    dishes: OrderedDishItem[];
+  }[];
+  cravingCuisineId?: CuisineId | null;
+  cravingWaitRemainingSec?: number;
+  cravingWaitTotalSec?: number;
+  reluctantFallback?: boolean;
+  serenadeFreezeUntil?: number;
   platingStoveUid?: string;
   platingSecondStoveUid?: string;
   platingCounterUid?: string;
