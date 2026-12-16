@@ -1,7 +1,7 @@
 import type { GachaBoxDef, GachaBoxRewardEntry, GachaRarity } from '../types/game';
 
 // ============================================================================
-// REGISTRY 5 HÒM KHO BÁU KHỞI ĐIỂM KIỂU CS:GO / CS2 (DỄ MỞ RỘNG THÊM HÒM MỚI)
+// REGISTRY 7 HÒM KHO BÁU KIỂU CS:GO / CS2 (XẾP THEO THANG GIÁ TĂNG DẦN)
 // Thuần nhân phẩm 100% (0 Pity), tổng trọng số mỗi hòm = chính xác 100.0%
 // ============================================================================
 
@@ -117,6 +117,46 @@ export const GACHA_BOXES: readonly GachaBoxDef[] = [
       { kind: 'furniture', targetId: 'counter_sea_ice', rarity: 'common', weightPct: 14.0 },
       { kind: 'furniture', targetId: 'stove_sea_steam', rarity: 'common', weightPct: 12.0 },
       { kind: 'furniture', targetId: 'table_sea_yacht', rarity: 'common', weightPct: 12.0 },
+    ],
+  },
+  {
+    id: 'box_da_tiec_paris',
+    name: 'Hòm Dạ Tiệc Paris',
+    subtitle: '18% Độc quyền Khung Vàng • 82% Đồ Shop',
+    priceCoins: 9_000,
+    rarityTier: 'gold',
+    accentColor: '#CA8A04',
+    rewards: [
+      { kind: 'furniture', targetId: 'gacha_g2_stove', rarity: 'gold', weightPct: 5.5 },
+      { kind: 'furniture', targetId: 'gacha_g2_counter', rarity: 'gold', weightPct: 5.0 },
+      { kind: 'recipe', targetId: 'gacha_g2_dish', rarity: 'gold', weightPct: 4.5 },
+      { kind: 'staff', targetId: 'gacha_g2_staff', rarity: 'gold', weightPct: 3.0 },
+      { kind: 'furniture', targetId: 'chair_euro_louis', rarity: 'common', weightPct: 14.0 },
+      { kind: 'furniture', targetId: 'table_euro_bistro', rarity: 'common', weightPct: 14.0 },
+      { kind: 'furniture', targetId: 'counter_euro_patisserie', rarity: 'common', weightPct: 14.0 },
+      { kind: 'furniture', targetId: 'decor_euro_statue', rarity: 'common', weightPct: 14.0 },
+      { kind: 'furniture', targetId: 'stove_euro_michelin', rarity: 'common', weightPct: 13.0 },
+      { kind: 'furniture', targetId: 'table_euro_royal', rarity: 'common', weightPct: 13.0 },
+    ],
+  },
+  {
+    id: 'box_dem_kyoto',
+    name: 'Hòm Đêm Kyoto',
+    subtitle: '17% Độc quyền Khung Vàng • 83% Đồ Shop',
+    priceCoins: 9_500,
+    rarityTier: 'gold',
+    accentColor: '#B45309',
+    rewards: [
+      { kind: 'furniture', targetId: 'gacha_g3_lantern', rarity: 'gold', weightPct: 5.2 },
+      { kind: 'furniture', targetId: 'gacha_g3_table', rarity: 'gold', weightPct: 4.8 },
+      { kind: 'recipe', targetId: 'gacha_g3_dish', rarity: 'gold', weightPct: 4.2 },
+      { kind: 'staff', targetId: 'gacha_g3_staff', rarity: 'gold', weightPct: 2.8 },
+      { kind: 'furniture', targetId: 'chair_sakura_zen', rarity: 'common', weightPct: 14.0 },
+      { kind: 'furniture', targetId: 'table_sakura_chabudai', rarity: 'common', weightPct: 14.0 },
+      { kind: 'furniture', targetId: 'counter_sakura_lacquer', rarity: 'common', weightPct: 14.0 },
+      { kind: 'furniture', targetId: 'decor_sakura_tree', rarity: 'common', weightPct: 14.0 },
+      { kind: 'furniture', targetId: 'stove_sakura_master', rarity: 'common', weightPct: 14.0 },
+      { kind: 'furniture', targetId: 'decor_lucky_cat', rarity: 'common', weightPct: 13.0 },
     ],
   },
   {

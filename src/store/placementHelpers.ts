@@ -1,8 +1,10 @@
-import { SIDEWALK_DINING_ROWS, SIDEWALK_TOTAL_ROWS } from '../constants/balance';
+import { KITCHEN_DEPTH, SIDEWALK_DINING_ROWS, SIDEWALK_TOTAL_ROWS } from '../constants/balance';
 import {
   CATALOG_MAP,
   getFixedSidewalkLampTiles,
   isDoorGx,
+  isKitchenDoorGy,
+  isKitchenTile,
 } from '../constants/starterData';
 import { getRotatedSpan } from '../engine/isoMath';
 import type {
@@ -16,10 +18,10 @@ import type {
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
-// KIỂM TRA VỊ TRÍ ĐẶT NỘI THẤT V2.1.3 (SÀN TRONG + PHÂN VÙNG 4 Ô VỈA HÈ + CỬA 2 Ô)
+// KIỂM TRA VỊ TRÍ ĐẶT NỘI THẤT V2.2 (SẢNH CHÍNH + NHÀ BẾP 5 Ô + VỈA HÈ 4 Ô)
 // ============================================================================
 
-export type PlacementZone = 'indoor' | 'patio_dining' | 'patio_decor' | 'out';
+export type PlacementZone = 'indoor' | 'kitchen' | 'patio_dining' | 'patio_decor' | 'out';
 
 export function sanitizeFurnitureState(furniture: readonly PlacedFurniture[]): PlacedFurniture[] {
   return furniture.map((item) => {
@@ -42,6 +44,7 @@ export function sanitizeFurnitureState(furniture: readonly PlacedFurniture[]): P
           servingsReady: item.stoveState.servingsReady,
           status: safeStatus,
           goldenStamped: Boolean(item.stoveState.goldenStamped),
+          prepDiscountReady: Boolean(item.stoveState.prepDiscountReady),
         },
       };
     }
@@ -65,12 +68,19 @@ export function computeLuxuryScore(s: GameStoreState): number {
   return score;
 }
 
-export function getSidewalkZone(gridSize: GridSize, gy: number): PlacementZone {
-  if (gy < 0) return 'out';
+export function getPlacementZone(gridSize: GridSize, gx: number, gy: number): PlacementZone {
+  if (gx < 0 || gy < 0) return 'out';
+  if (gx >= gridSize) {
+    return isKitchenTile(gridSize, gx, gy) ? 'kitchen' : 'out';
+  }
   if (gy < gridSize) return 'indoor';
   if (gy < gridSize + SIDEWALK_DINING_ROWS) return 'patio_dining';
   if (gy < gridSize + SIDEWALK_TOTAL_ROWS) return 'patio_decor';
   return 'out';
+}
+
+export function getSidewalkZone(gridSize: GridSize, gy: number): PlacementZone {
+  return getPlacementZone(gridSize, 0, gy);
 }
 
 export function isOutdoorAllowedCategory(category: FurnitureCatalogItem['category']): boolean {
@@ -78,7 +88,7 @@ export function isOutdoorAllowedCategory(category: FurnitureCatalogItem['categor
 }
 
 export function isTileInPlaceableBounds(gridSize: GridSize, gx: number, gy: number): boolean {
-  return gx >= 0 && gx < gridSize && gy >= 0 && gy < gridSize + SIDEWALK_TOTAL_ROWS;
+  return getPlacementZone(gridSize, gx, gy) !== 'out';
 }
 
 export function getPlacementValidationError(
@@ -91,29 +101,51 @@ export function getPlacementValidationError(
   ignoreUid: string | null = null
 ): string | null {
   const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, rotation);
-  const maxGy = gridSize + SIDEWALK_TOTAL_ROWS;
-  if (gx < 0 || gy < 0 || gx + spanX > gridSize || gy + spanY > maxGy) {
-    return 'Vị trí này nằm ngoài phạm vi mặt bằng quán!';
+  const firstZone = getPlacementZone(gridSize, gx, gy);
+  if (firstZone === 'out') return 'Vị trí này nằm ngoài phạm vi mặt bằng quán!';
+
+  for (let dx = 0; dx < spanX; dx++) {
+    for (let dy = 0; dy < spanY; dy++) {
+      const z = getPlacementZone(gridSize, gx + dx, gy + dy);
+      if (z === 'out') return 'Vị trí này nằm ngoài phạm vi mặt bằng quán!';
+      if (z !== firstZone) {
+        return firstZone === 'kitchen' || z === 'kitchen'
+          ? 'Không thể đặt vật phẩm vắt ngang qua tường ngăn Nhà bếp!'
+          : 'Không thể đặt vật phẩm vắt ngang giữa 2 khu vực!';
+      }
+    }
   }
 
-  const startZone = getSidewalkZone(gridSize, gy);
-  const endZone = getSidewalkZone(gridSize, gy + spanY - 1);
-  if (startZone !== endZone) {
-    return startZone === 'indoor'
-      ? 'Không thể đặt vật phẩm vắt ngang qua tường mặt tiền!'
-      : 'Không thể đặt vật phẩm vắt ngang giữa 2 vùng vỉa hè!';
-  }
-
-  if (startZone === 'indoor') {
-    const touchesDoorThreshold = gy + spanY - 1 === gridSize - 1;
-    if (touchesDoorThreshold) {
-      for (let dx = 0; dx < spanX; dx++) {
-        if (isDoorGx(gridSize, gx + dx)) {
-          return 'Không thể đặt đồ chắn ngay lối cửa chính 2 ô!';
+  // Luật cứng v2.2.0: 100% Bếp chỉ đặt trong Nhà bếp; mọi đồ khác cấm đặt trong Nhà bếp
+  if (catalog.category === 'stove') {
+    if (firstZone !== 'kitchen') {
+      return 'Bếp chỉ được đặt bên trong khu Nhà bếp!';
+    }
+    for (let dx = 0; dx < spanX; dx++) {
+      for (let dy = 0; dy < spanY; dy++) {
+        if (gx + dx === gridSize && isKitchenDoorGy(gridSize, gy + dy)) {
+          return 'Không thể đặt bếp chắn ngay cửa thông 2 ô Nhà bếp!';
         }
       }
     }
-  } else if (startZone === 'patio_dining') {
+  } else if (firstZone === 'kitchen') {
+    return 'Khu Nhà bếp chỉ cho phép đặt Bếp nấu!';
+  }
+
+  if (firstZone === 'indoor') {
+    for (let dx = 0; dx < spanX; dx++) {
+      for (let dy = 0; dy < spanY; dy++) {
+        const tx = gx + dx;
+        const ty = gy + dy;
+        if (ty === gridSize - 1 && isDoorGx(gridSize, tx)) {
+          return 'Không thể đặt đồ chắn ngay lối cửa chính 2 ô!';
+        }
+        if (tx === gridSize - 1 && isKitchenDoorGy(gridSize, ty)) {
+          return 'Không thể đặt đồ chắn ngay cửa thông 2 ô Nhà bếp!';
+        }
+      }
+    }
+  } else if (firstZone === 'patio_dining') {
     if (catalog.category !== 'table' && catalog.category !== 'chair') {
       return '2 ô vỉa hè sát quán chỉ cho phép đặt Bàn & Ghế!';
     }
@@ -122,7 +154,7 @@ export function getPlacementValidationError(
         return 'Không thể đặt đồ chắn hành lang cửa chính 2 ô!';
       }
     }
-  } else if (startZone === 'patio_decor') {
+  } else if (firstZone === 'patio_decor') {
     if (catalog.category !== 'decor') {
       return '2 ô vỉa hè ngoài chỉ cho phép đặt Đồ trang trí!';
     }
@@ -180,7 +212,6 @@ export function rescueDoorwayBlockedFurniture(
   const nextInventory: Record<string, number> = { ...inventory };
   let rescuedCount = 0;
   const lampCols = getFixedSidewalkLampTiles(gridSize);
-  const maxGy = gridSize + SIDEWALK_TOTAL_ROWS;
 
   for (const item of furniture) {
     const meta = CATALOG_MAP.get(item.itemId);
@@ -189,21 +220,30 @@ export function rescueDoorwayBlockedFurniture(
       continue;
     }
     const { spanX, spanY } = getRotatedSpan(meta.width, meta.depth, item.rotation);
-    const outOfBounds =
-      item.gx < 0 || item.gy < 0 || item.gx + spanX > gridSize || item.gy + spanY > maxGy;
+    let outOfBounds = false;
     let blocksDoorwayOrLamp = false;
+
     for (let dx = 0; dx < spanX; dx++) {
       const tx = item.gx + dx;
       for (let dy = 0; dy < spanY; dy++) {
         const ty = item.gy + dy;
-        if (ty >= gridSize - 1 && isDoorGx(gridSize, tx)) {
+        const z = getPlacementZone(gridSize, tx, ty);
+        if (z === 'out') outOfBounds = true;
+        if (z !== 'kitchen' && ty >= gridSize - 1 && isDoorGx(gridSize, tx)) {
           blocksDoorwayOrLamp = true;
         }
-        if (ty === gridSize + 3 && lampCols.includes(tx)) {
+        if (z === 'indoor' && tx === gridSize - 1 && isKitchenDoorGy(gridSize, ty)) {
+          blocksDoorwayOrLamp = true;
+        }
+        if (z === 'kitchen' && tx === gridSize && isKitchenDoorGy(gridSize, ty)) {
+          blocksDoorwayOrLamp = true;
+        }
+        if (z === 'patio_decor' && ty === gridSize + 3 && lampCols.includes(tx)) {
           blocksDoorwayOrLamp = true;
         }
       }
     }
+
     if (outOfBounds || blocksDoorwayOrLamp) {
       nextInventory[item.itemId] = (nextInventory[item.itemId] ?? 0) + 1;
       rescuedCount += 1;
@@ -221,9 +261,11 @@ export function shiftSidewalkFurnitureOnResize(
   inventory: Readonly<Record<string, number>>
 ): { furniture: PlacedFurniture[]; inventory: Record<string, number>; rescuedCount: number } {
   const delta = newSize - oldSize;
-  const shifted: PlacedFurniture[] = furniture.map((item) =>
-    item.gy >= oldSize ? { ...item, gy: item.gy + delta } : item
-  );
+  const shifted: PlacedFurniture[] = furniture.map((item) => {
+    if (item.gy >= oldSize) return { ...item, gy: item.gy + delta };
+    if (item.gx >= oldSize) return { ...item, gx: item.gx + delta };
+    return item;
+  });
   return rescueDoorwayBlockedFurniture(newSize, shifted, inventory);
 }
 
@@ -233,6 +275,21 @@ export function findInitialPlacementTile(
   meta: FurnitureCatalogItem,
   rotation: Direction
 ): GridPos {
+  if (meta.category === 'stove') {
+    for (let gy = 0; gy < gridSize; gy++) {
+      for (let dx = 1; dx < KITCHEN_DEPTH; dx++) {
+        const tx = gridSize + dx;
+        if (canPlaceFurnitureAt(gridSize, furniture, meta, tx, gy, rotation)) {
+          return { gx: tx, gy };
+        }
+      }
+      if (canPlaceFurnitureAt(gridSize, furniture, meta, gridSize, gy, rotation)) {
+        return { gx: gridSize, gy };
+      }
+    }
+    return { gx: gridSize + 1, gy: 1 };
+  }
+
   const cx = Math.floor(gridSize * 0.5);
   const cy = Math.floor(gridSize * 0.5);
   if (canPlaceFurnitureAt(gridSize, furniture, meta, cx, cy, rotation)) {

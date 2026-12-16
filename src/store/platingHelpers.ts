@@ -155,6 +155,9 @@ export function computeSplitBatchPlatingPlan(
     (targetCounter.counterState?.recipeId === recipe.id &&
       Boolean(targetCounter.counterState.goldenStamped));
 
+  const chefMember = byStaffId ? staff.find((m) => m.id === byStaffId) : undefined;
+  const isKenjiPrep = chefMember?.exclusiveSkillId === 'kenji_dual_prep';
+
   const nextStoveState: StoveSlotState =
     leftover > 0
       ? {
@@ -164,6 +167,7 @@ export function computeSplitBatchPlatingPlan(
           servingsReady: leftover,
           status: 'leftover',
           goldenStamped,
+          prepDiscountReady: false,
         }
       : {
           recipeId: null,
@@ -172,6 +176,7 @@ export function computeSplitBatchPlatingPlan(
           servingsReady: 0,
           status: 'idle',
           goldenStamped: false,
+          prepDiscountReady: isKenjiPrep,
         };
 
   const nextCounterState: CounterSlotState = {

@@ -1,18 +1,21 @@
 import type { RecipeDef } from '../../types/game';
 import { drawGlossHighlight, getCachedSprite } from '../artPalette';
+import { drawEndgameDishArtA } from './endgameDishArtA';
+import { drawEndgameDishArtB } from './endgameDishArtB';
+import { drawEndgameDishArtC } from './endgameDishArtC';
 import { drawDishGarnishes } from './garnishes';
 import { drawDishMainSculpture } from './mains';
 import { drawDishVesselBase, drawTallGlassOverlay } from './vessels';
 
 // ============================================================================
-// BỘ CACHE SPRITE HIGH-DPI 192x192PX CHO 226 MÓN ĂN (SẮC NÉT DPR 3, 60 FPS)
+// BỘ CACHE SPRITE HIGH-DPI 192x192PX CHO 258 MÓN ĂN (SẮC NÉT DPR 3, 60 FPS)
 // ============================================================================
 
 export const DISH_SPRITE_SIZE = 192;
 const DISH_LOGICAL_BASE = 128;
 
 export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasElement {
-  const key = `dish192_v211:${recipe.id}:${isSpoiled ? 'spoiled' : 'fresh'}`;
+  const key = `dish192_v220:${recipe.id}:${isSpoiled ? 'spoiled' : 'fresh'}`;
   return getCachedSprite(key, DISH_SPRITE_SIZE, DISH_SPRITE_SIZE, (ctx) => {
     const scale = DISH_SPRITE_SIZE / DISH_LOGICAL_BASE;
     ctx.save();
@@ -45,7 +48,14 @@ export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasE
       Boolean(visual.isLegendaryGlow || recipe.isLegendary || recipe.gachaRarity === 'gold')
     );
 
-    drawDishMainSculpture(ctx, visual, foodCx, foodCy, isSpoiled);
+    const drewBespoke =
+      !isSpoiled &&
+      (drawEndgameDishArtA(ctx, recipe.id, foodCx, foodCy) ||
+        drawEndgameDishArtB(ctx, recipe.id, foodCx, foodCy) ||
+        drawEndgameDishArtC(ctx, recipe.id, foodCx, foodCy));
+    if (!drewBespoke) {
+      drawDishMainSculpture(ctx, visual, foodCx, foodCy, isSpoiled);
+    }
     drawDishGarnishes(ctx, visual.garnishes, foodCx, foodCy, isSpoiled);
 
     // Điểm nhấn ánh bóng (specular highlight) làm món ăn bóng bẩy ngon mắt hơn

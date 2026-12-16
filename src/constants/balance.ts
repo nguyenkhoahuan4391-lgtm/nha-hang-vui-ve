@@ -40,6 +40,7 @@ export const GOLDEN_FOUNTAIN_DURATION_SEC = 30; // 30 giây Giờ Vàng
 export const SIDEWALK_DINING_ROWS = 2; // Ô 1 & Ô 2 sát tường: CHỈ đặt Bàn & Ghế
 export const SIDEWALK_OUTDOOR_ROWS = 4; // Tổng 4 ô vỉa hè (Ô 1-2: Bàn/Ghế, Ô 3-4: Đồ trang trí)
 export const SIDEWALK_TOTAL_ROWS = 4;
+export const KITCHEN_DEPTH = 5; // Phòng Nhà bếp bên hông phải sâu cố định 5 ô (dài bằng gridSize)
 
 // Đường cong EXP Solo nhẹ hơn ~20% (15 cấp đầu lên nhanh gọn)
 export function getExpRequiredForLevel(level: number): number {

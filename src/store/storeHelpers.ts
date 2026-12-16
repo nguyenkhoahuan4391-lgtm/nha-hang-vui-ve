@@ -5,6 +5,7 @@ import { simulateOfflineProgress } from '../engine/cookingEngine';
 import { getActiveRealSeason } from '../engine/seasonEngine';
 import type {
   AudioSettings,
+  AutoCookFilterMode,
   ConsumableId,
   FloorHazard,
   GridSize,
@@ -16,6 +17,7 @@ import type {
   TutorialStep,
 } from '../types/game';
 import { migrateStaffRosterWithSalaries } from './financeAndPayroll';
+import { migrateLegacyStovesToKitchen } from './kitchenMigration';
 import {
   canPlaceFurnitureAt,
   computeLuxuryScore,
@@ -67,7 +69,10 @@ export interface PersistedSavePayload {
   payrollElapsedSec?: number;
   unpaidSalaryDebt?: number;
   customersServedCount?: number;
+  wellingtonPlatesCounter?: number;
   goldenFountainElapsedSec?: number;
+  autoCookEnabled?: boolean;
+  autoCookFilter?: AutoCookFilterMode;
   lastSavedAt: number;
 }
 
@@ -117,8 +122,11 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     payrollElapsedSec: 0,
     unpaidSalaryDebt: 0,
     customersServedCount: 0,
+    wellingtonPlatesCounter: 0,
     goldenFountainElapsedSec: 0,
     goldenHourUntil: 0,
+    autoCookEnabled: false,
+    autoCookFilter: 'random_all',
     previewSeasonId: null,
     lastSavedAt: nowMs,
     offlineReport: null,
@@ -154,10 +162,15 @@ export function applyPersistedPayloadToState(
   }
 
   const targetGrid = parsed.gridSize as GridSize;
-  const rescuedDoor = rescueDoorwayBlockedFurniture(
+  const kitchenMigrated = migrateLegacyStovesToKitchen(
     targetGrid,
     sanitizeFurnitureState(parsed.furniture),
     parsed.inventory ?? base.inventory
+  );
+  const rescuedDoor = rescueDoorwayBlockedFurniture(
+    targetGrid,
+    kitchenMigrated.furniture,
+    kitchenMigrated.inventory
   );
   const rescuedFurniture = rescuedDoor.furniture;
   const rawStaff =
@@ -245,14 +258,27 @@ export function applyPersistedPayloadToState(
     payrollElapsedSec: typeof parsed.payrollElapsedSec === 'number' ? Math.max(0, parsed.payrollElapsedSec) : 0,
     unpaidSalaryDebt: typeof parsed.unpaidSalaryDebt === 'number' ? Math.max(0, parsed.unpaidSalaryDebt) : 0,
     customersServedCount: typeof parsed.customersServedCount === 'number' ? Math.max(0, parsed.customersServedCount) : 0,
+    wellingtonPlatesCounter:
+      typeof parsed.wellingtonPlatesCounter === 'number' ? Math.max(0, parsed.wellingtonPlatesCounter) : 0,
     goldenFountainElapsedSec:
       typeof parsed.goldenFountainElapsedSec === 'number' ? Math.max(0, parsed.goldenFountainElapsedSec) : 0,
     goldenHourUntil: 0,
+    autoCookEnabled: Boolean(parsed.autoCookEnabled),
+    autoCookFilter:
+      parsed.autoCookFilter === 'high_profit' ||
+      parsed.autoCookFilter === 'fast_only' ||
+      parsed.autoCookFilter === 'slow_only'
+        ? parsed.autoCookFilter
+        : 'random_all',
     previewSeasonId: null,
     lastSavedAt: nowMs,
     offlineReport: sim.report,
     activeModal: 'none',
     layoutVersion: 1,
+    toastMessage:
+      kitchenMigrated.movedCount > 0 || kitchenMigrated.rescuedCount > 0
+        ? `Đã tự động dời ${kitchenMigrated.movedCount} bếp vào phòng Nhà bếp mới${kitchenMigrated.rescuedCount > 0 ? ` và cất ${kitchenMigrated.rescuedCount} bếp dư vào Kho` : ''}!`
+        : null,
   };
 }
 
@@ -305,7 +331,10 @@ export function extractPersistedPayload(state: GameStoreState): PersistedSavePay
     payrollElapsedSec: state.payrollElapsedSec,
     unpaidSalaryDebt: state.unpaidSalaryDebt,
     customersServedCount: state.customersServedCount,
+    wellingtonPlatesCounter: state.wellingtonPlatesCounter,
     goldenFountainElapsedSec: state.goldenFountainElapsedSec,
+    autoCookEnabled: state.autoCookEnabled,
+    autoCookFilter: state.autoCookFilter,
     lastSavedAt: Date.now(),
   };
 }

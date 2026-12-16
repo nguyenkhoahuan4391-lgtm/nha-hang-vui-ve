@@ -3,6 +3,7 @@ import { ActionDock } from './components/ActionDock';
 import { ExpansionModal } from './components/ExpansionModal';
 import { FloorInspectPopover } from './components/FloorInspectPopover';
 import { GameCanvas } from './components/GameCanvas';
+import { KitchenControlPopover } from './components/KitchenControlPopover';
 import { AchievementsModal } from './components/modals/AchievementsModal';
 import { CookbookModal } from './components/modals/CookbookModal';
 import { CreateRestaurantModal } from './components/modals/CreateRestaurantModal';
@@ -55,6 +56,7 @@ export const App: React.FC = () => {
           <GameCanvas cameraActionRef={cameraActionRef} />
 
           <TutorialOverlay cameraActionRef={cameraActionRef} />
+          <KitchenControlPopover />
           <FloorInspectPopover cameraActionRef={cameraActionRef} />
           <PlacementToolbar />
           <ActionDock />

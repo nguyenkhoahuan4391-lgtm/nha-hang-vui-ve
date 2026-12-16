@@ -35,7 +35,7 @@ export function drawRoleOutfit(
   seasonId: SeasonId | null = null
 ): void {
   const isStaff = agent.kind === 'chef' || agent.kind === 'waiter' || agent.kind === 'janitor';
-  let baseCol = agent.kind === 'chef' ? '#FFFDF8' : agent.appearance.outfitColor;
+  let baseCol = agent.kind === 'chef' && !agent.gachaRarity ? '#FFFDF8' : agent.appearance.outfitColor;
   if (agent.isNobleCustomer) {
     baseCol = '#0369A1';
   } else if (agent.kind === 'owner' && seasonId) {
@@ -139,6 +139,12 @@ export function drawRoleOutfit(
       ctx.moveTo(bx + 5.5, by - 7.5);
       ctx.lineTo(bx + 5.5, by + 9.5);
       ctx.stroke();
+      // Nghệ Nhân Kenji Kyoto: dải sóng vàng ngang áo Happi đen & vỏ dao Yanagiba bên hông
+      if (agent.exclusiveSkillId === 'kenji_dual_prep') {
+        ctx.fillStyle = '#E2E8F0';
+        ctx.fillRect(bx + dirSign * 6.5, by + 2, 3, 9);
+        strokeHandDrawn(ctx, 1, ART_PALETTE.outlineDark);
+      }
     }
 
     ctx.fillStyle = agent.gachaRarity === 'gold' ? '#D97706' : '#4A2E1B';
@@ -157,11 +163,23 @@ export function drawRoleOutfit(
     ctx.closePath();
     ctx.fill();
 
-    // Cầu vai vàng mảnh cho Hải Vương Thủy Thủ / viền lụa cho Anh Tư Phố Cổ
+    // Cầu vai vàng mảnh cho Hải Vương / Quản Gia Henri (găng tay trắng + kính một mắt vàng)
     if (agent.gachaRarity) {
       ctx.fillStyle = '#FACC15';
       ctx.fillRect(bx - 9.5, by - 8.2, 4, 2);
       ctx.fillRect(bx + 5.5, by - 8.2, 4, 2);
+      if (agent.exclusiveSkillId === 'henri_multitask_heal') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(bx - 10.5, by + 4.5, 2.4, 0, Math.PI * 2);
+        ctx.arc(bx + 10.5, by + 4.5, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#FACC15';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(bx + 3.5, by - 16.5, 2.8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     ctx.fillStyle = agent.exclusiveSkillId === 'dual_tray_carry' ? '#FACC15' : '#E11D48';

@@ -257,12 +257,12 @@ function getStepInstruction(
       return 'Chảo đang xèo xèo thơm phức! Mẻ đầu tiên được Tăng tốc hướng dẫn chỉ 5 giây — chờ chuông chín nhé!';
     }
     if (activeModal === 'cookbook') {
-      return 'Bấm nút "Nấu (36)" ở món Trứng Chiên Hành Lá (Tăng tốc hướng dẫn còn 5 giây)!';
+      return 'Bấm nút "Nấu (40)" ở món Trứng Chiên Hành Lá (Tăng tốc hướng dẫn còn 5 giây)!';
     }
-    return 'Chào Chủ quán mới! Hãy chạm vào Bếp đất nung có chữ "+ Nấu" trên sàn quán để nấu món đầu tiên.';
+    return 'Chào Chủ quán mới! Hãy chạm vào Bếp đất nung có chữ "+ Nấu" trong phòng Nhà bếp bên phải để nấu món đầu tiên.';
   }
   if (step === 2) {
-    return 'Món chín hiện Chuông vàng rồi! Chạm ngay vào Bếp để bưng 14 đĩa nóng hổi ra Quầy mặt kính.';
+    return 'Món chín hiện Chuông vàng rồi! Chạm ngay vào Bếp để bưng 15 đĩa nóng hổi ra Quầy mặt kính.';
   }
   if (step === 3) {
     if (hasDirtyPlateStep3) {

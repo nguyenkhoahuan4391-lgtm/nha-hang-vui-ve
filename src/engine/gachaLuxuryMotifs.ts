@@ -208,6 +208,59 @@ export function drawGachaLuxurySurfaceMotif(
       ctx.ellipse(px, py, 2.2, 1.3, timeSec + i, 0, Math.PI * 2);
       ctx.fill();
     }
+  } else if (v === 'gacha_stove_paris_clock') {
+    // Mặt đồng hồ đồng thau Paris nhỏ sắc nét & kim quay êm trên thân lò men xanh navy
+    const clkX = cx + 9;
+    const clkY = cy - 11;
+    ctx.fillStyle = '#FFFDF8';
+    ctx.beginPath();
+    ctx.arc(clkX, clkY, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.25, '#D97706');
+    const a1 = timeSec * 0.9;
+    ctx.strokeStyle = '#1E3A8A';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(clkX, clkY);
+    ctx.lineTo(clkX + Math.cos(a1) * 3.4, clkY + Math.sin(a1) * 3.4);
+    ctx.moveTo(clkX, clkY);
+    ctx.lineTo(clkX, clkY - 2.6);
+    ctx.stroke();
+  } else if (v === 'gacha_counter_paris_glass') {
+    // Viền chỉ đồng thau mảnh & vệt phản chiếu pha lê vòm cong kiểu Champs-Élysées
+    ctx.strokeStyle = 'rgba(217, 119, 6, 0.78)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, cy - 13);
+    ctx.lineTo(cx, cy - 5);
+    ctx.lineTo(cx + 16, cy - 13);
+    ctx.stroke();
+    drawGlossHighlight(ctx, cx - 5, cy - 29, 7, 2.2, -0.35, 0.48);
+  } else if (v === 'gacha_lantern_kyoto_moon') {
+    // Ánh trăng bạc-vàng dịu bên trong lồng đèn đá + 1 chiếc lá phong đỏ rơi chậm
+    const g = ctx.createRadialGradient(cx, cy - 29, 1, cx, cy - 29, 14);
+    g.addColorStop(0, 'rgba(254, 249, 195, 0.72)');
+    g.addColorStop(1, 'rgba(254, 249, 195, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 29, 14, 0, Math.PI * 2);
+    ctx.fill();
+    const p = (timeSec * 0.32) % 1;
+    ctx.fillStyle = `rgba(220, 38, 38, ${(0.85 - p * 0.65).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(cx + 10 + Math.sin(timeSec * 2) * 3, cy - 38 + p * 28, 2.5, 1.4, timeSec, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (v === 'gacha_table_kyoto_omakase') {
+    // Chỉ vàng khảm dọc mặt gỗ Hinoki & ánh men bộ trà gốm thanh nhã
+    const w = spanX > 1 || spanY > 1 ? 30 : 19;
+    const ty = cy - 16;
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.78)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.52, ty - w * 0.24);
+    ctx.lineTo(cx + w * 0.52, ty + w * 0.24);
+    ctx.stroke();
+    drawGlossHighlight(ctx, cx, ty - 2, 5, 2, -0.3, 0.42);
   }
 
   ctx.restore();

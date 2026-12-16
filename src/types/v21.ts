@@ -37,6 +37,8 @@ export type GachaRarity = 'common' | 'purple' | 'red' | 'gold';
 
 export type GachaRewardKind = 'furniture' | 'recipe' | 'staff';
 
+export type AutoCookFilterMode = 'random_all' | 'high_profit' | 'fast_only' | 'slow_only';
+
 export type ExclusiveItemPassiveId =
   | 'combo_boost_25'
   | 'fast_eat_25'
@@ -47,21 +49,29 @@ export type ExclusiveItemPassiveId =
   | 'coral_counter_20'
   | 'ocean_table_x2exp'
   | 'golden_fountain_hour'
-  | 'royal_table_payroll';
+  | 'royal_table_payroll'
+  | 'paris_clock_cross_aura'
+  | 'paris_counter_aroma'
+  | 'kyoto_moon_patience'
+  | 'kyoto_omakase_tip';
 
 export type ExclusiveDishPassiveId =
   | 'pho_hot_stone'
   | 'chicken_hotpot_50cost'
   | 'peking_duck_plus1'
   | 'alaska_lobster_feast'
-  | 'abalone_gold_tip';
+  | 'abalone_gold_tip'
+  | 'wellington_star_per5'
+  | 'sashimi_15_free_serve';
 
 export type ExclusiveStaffSkillId =
   | 'dual_tray_carry'
   | 'radius_clean_tip'
   | 'double_plate_fire'
   | 'wave_noble_summon'
-  | 'imperial_gold_plate';
+  | 'imperial_gold_plate'
+  | 'henri_multitask_heal'
+  | 'kenji_dual_prep';
 
 export interface GachaBoxRewardEntry {
   kind: GachaRewardKind;

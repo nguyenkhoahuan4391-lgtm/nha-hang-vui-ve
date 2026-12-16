@@ -10,13 +10,13 @@ export interface ReleaseNoteEntry {
 }
 
 export const LATEST_RELEASE: ReleaseNoteEntry = {
-  version: 'v2.1.5',
-  date: '15/12/2026',
+  version: 'v2.2.0',
+  date: '16/12/2026',
   changes: [
-    'Nâng tầm họa tiết luxury tinh tế (đường viền ánh kim, ngọc trai, đá cẩm thạch, thêu nổi) cho toàn bộ 20 vật phẩm độc quyền Hòm báu.',
-    'Bấm vào mọi vật phẩm trên sàn (Bếp, Quầy, Bàn, Ghế, Đồ trang trí, WC) và xem trong Kho đồ đều hiện đầy đủ thông số, vùng đặt và Skill/Nội tại.',
-    'Tăng +35% số đĩa nấu ra & vốn nấu cho toàn bộ 226 công thức; bổ sung cơ chế chia mẻ bưng đĩa dư (Chờ bưng ×N, bếp tự tắt lửa không mất đĩa).',
-    'Gỡ bỏ hoàn toàn tính năng Tiệc VIP, chuyển Tôm Hùm Alaska thành món Đỏ độc quyền thông thường (+25% EXP) và làm mới 10 mốc Thành tựu.',
-    'Bỏ hoàn toàn lớp phủ màn hình/sàn vàng chói của Giờ Vàng, giữ trọn bộ buff và tinh giản hiệu ứng gọn nhẹ quanh Đài Sư Tử & HUD.',
+    'Mở rộng phòng Nhà bếp riêng gắn liền bên hông phải quán (sâu 5 ô, tự giãn 8–46 ô, cửa thông 2 ô) & tự động dời bếp Save cũ bảo toàn 100% món đang nấu/chín.',
+    'Bổ sung công tắc Tự động nấu thông minh 4 bộ lọc (Ngẫu nhiên, Ưu tiên lãi cao, Nấu nhanh ≤ 5p, Nấu lâu > 5p) chống trùng món và an toàn đáy nợ -500 Xu.',
+    'Thêm nút Bán vật phẩm trong Kho đồ (chọn số lượng, hoàn 50% giá mua hoặc 50% giá Hòm mở ra món độc quyền, kèm xác nhận chống bấm nhầm).',
+    'Bổ sung 30 món ăn mới vẽ tay độc lập (nâng thực đơn cơ bản 200 ➔ 230 món, nối dài tới Lv.95) & tăng thêm +10% số lượng thành phẩm lẫn tiền vốn nấu.',
+    'Ra mắt 2 Hòm Kho Báu mới theo chuẩn chống trượt sức mạnh: Hòm Dạ Tiệc Paris (9.000 Xu) & Hòm Đêm Kyoto (9.500 Xu) cùng 8 vật phẩm/nhân viên độc quyền mới.',
   ],
 };

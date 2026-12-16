@@ -314,15 +314,21 @@ export function migrateAgentsOnGridResize(
       continue;
     }
 
-    // Chủ quán & nhân viên: tịnh tiến nếu đang phục vụ ngoài vỉa hè + cập nhật lại mục tiêu
+    // Chủ quán & nhân viên: tịnh tiến nếu đang phục vụ ngoài vỉa hè hoặc trong Nhà bếp + cập nhật mục tiêu
+    const rawGx = next.gx >= oldSize ? next.gx + delta : next.gx;
     const rawGy = next.gy >= oldSize ? next.gy + delta : next.gy;
-    const safe = findNearestWalkableTile(navGrid, clampX(next.gx), clampY(rawGy));
-    next.gx = safe ? safe.gx : clampX(Math.round(next.gx));
+    const safe = findNearestWalkableTile(
+      navGrid,
+      Math.max(0, Math.min(navGrid.cols - 1, rawGx)),
+      clampY(rawGy)
+    );
+    next.gx = safe ? safe.gx : Math.max(0, Math.min(navGrid.cols - 1, Math.round(rawGx)));
     next.gy = safe ? safe.gy : clampY(Math.round(rawGy));
 
     if (next.targetFurnitureUid && !furnByUid.has(next.targetFurnitureUid)) {
       next.targetFurnitureUid = undefined;
       next.platingStoveUid = undefined;
+      next.platingSecondStoveUid = undefined;
       next.platingCounterUid = undefined;
       next.platingPhase = undefined;
       next.carryingColor = undefined;
@@ -330,8 +336,9 @@ export function migrateAgentsOnGridResize(
       next.path = [];
       next.pathIndex = 0;
       next.waitTimer = 0.2;
-    } else if (next.targetGy >= oldSize) {
-      next.targetGy = clampY(next.targetGy + delta);
+    } else {
+      if (next.targetGx >= oldSize) next.targetGx = Math.min(navGrid.cols - 1, next.targetGx + delta);
+      if (next.targetGy >= oldSize) next.targetGy = clampY(next.targetGy + delta);
     }
     nextList.push(next);
   }

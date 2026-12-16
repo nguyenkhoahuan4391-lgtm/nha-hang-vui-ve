@@ -9,6 +9,7 @@ import {
   type NavigationGrid,
 } from './pathfinding';
 import type { SimulationCallbacks } from './sceneSimulation';
+import { handleChefOrKenjiPlatingArrival } from './simExclusiveHelpers';
 
 // ============================================================================
 // TÁC VỤ ĐẾN ĐÍCH CỦA NHÂN VIÊN V2.1.2 (ĐẦU BẾP BƯNG 2 CHẶNG BẾP -> QUẦY, 0 KẸT !)
@@ -161,95 +162,8 @@ export function handleStaffArrivalAtTarget(
   cb: SimulationCallbacks,
   tutorialStep: TutorialStep
 ): void {
-  if (agent.kind === 'chef' && agent.platingStoveUid) {
-    const stoveUid = agent.platingStoveUid;
-    const stove = furniture.find((f) => f.uid === stoveUid);
-    const isPlatable =
-      stove?.stoveState?.status === 'ready' || stove?.stoveState?.status === 'leftover';
-    const recipeId = isPlatable && (stove?.stoveState?.servingsReady ?? 0) > 0 ? stove!.stoveState!.recipeId : null;
-
-    if (!stove || !recipeId) {
-      agent.platingStoveUid = undefined;
-      agent.platingCounterUid = undefined;
-      agent.platingPhase = undefined;
-      agent.carryingColor = undefined;
-      agent.bubble = null;
-      agent.state = 'idle';
-      agent.waitTimer = 0.25;
-      return;
-    }
-
-    // Chặng 1 -> Chặng 2: Đã tới bếp chín -> cầm đĩa món và đi sang quầy line khả dụng
-    if (agent.platingPhase !== 'to_counter') {
-      const candidates = findAvailableCountersForRecipe(furniture, recipeId);
-      const preferred = agent.platingCounterUid
-        ? candidates.find((c) => c.uid === agent.platingCounterUid)
-        : undefined;
-      const orderedCounters = preferred
-        ? [preferred, ...candidates.filter((c) => c.uid !== preferred.uid)]
-        : candidates;
-
-      for (const counter of orderedCounters) {
-        const meta = CATALOG_MAP.get(counter.itemId);
-        if (!meta) continue;
-        const res = findPathToFurnitureInteraction(
-          navGrid,
-          Math.round(agent.gx),
-          Math.round(agent.gy),
-          counter,
-          meta.width,
-          meta.depth
-        );
-        if (!res.blocked) {
-          agent.platingCounterUid = counter.uid;
-          agent.platingPhase = 'to_counter';
-          agent.carryingColor = RECIPE_MAP.get(recipeId)?.visual.baseColor ?? '#EA580C';
-          agent.targetFurnitureUid = counter.uid;
-          const last = res.path[res.path.length - 1] ?? { gx: Math.round(agent.gx), gy: Math.round(agent.gy) };
-          agent.targetGx = last.gx;
-          agent.targetGy = last.gy;
-          agent.path = res.path;
-          agent.pathIndex = 0;
-          agent.state = 'walking';
-          agent.bubble = 'serving';
-          agent.bubbleTimer = 3.0;
-          return;
-        }
-      }
-
-      // 100% quầy thực sự đã kín hoặc bị khóa đường -> giải phóng chỗ & báo !
-      agent.platingStoveUid = undefined;
-      agent.platingCounterUid = undefined;
-      agent.platingPhase = undefined;
-      agent.carryingColor = undefined;
-      agent.bubble = 'blocked';
-      agent.bubbleTimer = 2.0;
-      agent.state = 'idle';
-      agent.waitTimer = 1.1;
-      return;
-    }
-
-    // Chặng 2 hoàn tất: Đã tới quầy line -> đặt món lên quầy & giải phóng bếp về trống!
-    const chosenCounterUid = agent.platingCounterUid;
-    agent.platingStoveUid = undefined;
-    agent.platingCounterUid = undefined;
-    agent.platingPhase = undefined;
-    agent.carryingColor = undefined;
-    const validCounters = findAvailableCountersForRecipe(furniture, recipeId);
-    const finalCounter =
-      (chosenCounterUid ? validCounters.find((c) => c.uid === chosenCounterUid) : undefined) ??
-      validCounters[0];
-    if (finalCounter) {
-      cb.onChefAutoServeStove(stoveUid, agent.staffId, finalCounter.uid);
-      agent.bubble = null;
-      agent.state = 'working';
-      agent.waitTimer = 0.45;
-      return;
-    }
-    agent.bubble = 'blocked';
-    agent.bubbleTimer = 2.0;
-    agent.state = 'idle';
-    agent.waitTimer = 1.0;
+  if ((agent.kind === 'chef' || agent.exclusiveSkillId === 'henri_multitask_heal') && agent.platingStoveUid) {
+    handleChefOrKenjiPlatingArrival(navGrid, agent, furniture, cb);
     return;
   }
 
@@ -278,6 +192,9 @@ export function handleStaffArrivalAtTarget(
     (agent.kind === 'janitor' || agent.kind === 'waiter')
   ) {
     cb.onCleanTablePlates(targetFurn.uid, targetFurn.gx, targetFurn.gy, agent.staffId);
+    if (agent.exclusiveSkillId === 'henri_multitask_heal' && agent.staffId) {
+      cb.onHenriHealStaff?.(agent.staffId, agent.gx, agent.gy);
+    }
     agent.bubble = 'cleaning';
     agent.bubbleTimer = 1.0;
     agent.state = 'working';
@@ -302,6 +219,9 @@ export function handleStaffArrivalAtTarget(
       cust.bubble = 'heart';
       cust.bubbleTimer = 1.6;
       if (cust.diningTableUid) cb.onSetTableActiveDishes(cust.diningTableUid, dishes);
+      if (agent.exclusiveSkillId === 'henri_multitask_heal' && agent.staffId) {
+        cb.onHenriHealStaff?.(agent.staffId, agent.gx, agent.gy);
+      }
     }
 
     if (agent.carryingBatch2) {

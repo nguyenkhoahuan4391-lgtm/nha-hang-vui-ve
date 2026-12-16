@@ -15,11 +15,16 @@ import {
   findAdjacentTable, rollCustomerWantedDishCount,
 } from './diningHelpers';
 import { buildNavigationGrid, type NavigationGrid, vectorToDirection } from './pathfinding';
+import {
+  getTableAdjustedWantedCount,
+  hasKyotoMoonLantern,
+  hasParisCounterStocked,
+} from './simExclusiveHelpers';
 import { repathAllWalkingAgents } from './simStaffActions';
 import { assignAgentNextTask, handleStaffArrivalAtTarget, sendCustomerToExit } from './simTaskRouter';
 
 // ============================================================================
-// MÔ PHỎNG NHÀ HÀNG 60 FPS V2.1: ĐẦU BẾP TỰ BƯNG, NGOÀI TRỜI, GIỜ VÀNG & QUÝ TỘC
+// MÔ PHỎNG NHÀ HÀNG 60 FPS V2.2: NHÀ BẾP 5 Ô, HENRI, KENJI, PARIS & KYOTO
 // ============================================================================
 
 export interface SimulationCallbacks {
@@ -31,6 +36,7 @@ export interface SimulationCallbacks {
   ) => void;
   onCleanTablePlates: (tableUid: string, gx: number, gy: number, staffId?: string) => void;
   onChefAutoServeStove: (stoveUid: string, staffId?: string, preferredCounterUid?: string) => void;
+  onHenriHealStaff?: (henriStaffId: string, gx: number, gy: number) => void;
   onCleanFloorHazard: (hazardId: string) => void;
   onPopularityDelta: (delta: number) => void;
 }
@@ -44,6 +50,7 @@ export class RestaurantSimulation {
   private spawnCooldown = 0.8;
   private pedestrianCooldown = 1.2;
   private nobleSummonCooldown = 20;
+  private parisAromaCooldown = 20;
   private nextCustomerSeq = 1;
 
   public getAgents(): readonly SceneAgent[] {
@@ -95,15 +102,9 @@ export class RestaurantSimulation {
   }
 
   public update(
-    dtRaw: number,
-    gridSize: GridSize,
-    furniture: readonly PlacedFurniture[],
-    hazards: readonly FloorHazard[],
-    popularity: number,
-    tutorialStep: TutorialStep,
-    rushBoostActive: boolean,
-    isGoldenHour: boolean,
-    cb: SimulationCallbacks
+    dtRaw: number, gridSize: GridSize, furniture: readonly PlacedFurniture[],
+    hazards: readonly FloorHazard[], popularity: number, tutorialStep: TutorialStep,
+    rushBoostActive: boolean, isGoldenHour: boolean, cb: SimulationCallbacks
   ): void {
     const dt = Math.min(0.05, Math.max(0.001, dtRaw));
     if (!this.navGrid) return;
@@ -180,12 +181,8 @@ export class RestaurantSimulation {
   }
 
   private updateSpawners(
-    dt: number,
-    gridSize: GridSize,
-    furniture: readonly PlacedFurniture[],
-    popularity: number,
-    tutorialStep: TutorialStep,
-    doubleSpawnActive: boolean
+    dt: number, gridSize: GridSize, furniture: readonly PlacedFurniture[],
+    popularity: number, tutorialStep: TutorialStep, doubleSpawnActive: boolean
   ): void {
     if (tutorialStep === 'done' || tutorialStep >= 3) {
       this.pedestrianCooldown -= dt;
@@ -226,9 +223,20 @@ export class RestaurantSimulation {
       }
     }
 
+    // Tủ Kính Pha Lê Champs-Élysées: mỗi 20s đang có món tự tỏa hương kéo 1 khách rẽ vào quán
+    if (hasParisCounterStocked(furniture)) {
+      this.parisAromaCooldown -= dt;
+      if (this.parisAromaCooldown <= 0 && activeCust < maxCust) {
+        this.parisAromaCooldown = 20;
+        this.agents.push(createCustomerAgent(this.nextCustomerSeq++, gridSize, false));
+        return;
+      }
+    }
+
     this.spawnCooldown -= dt;
     const baseInterval = Math.max(1.6, 4.4 - (popularity / 100) * 2.4);
-    const interval = doubleSpawnActive ? baseInterval * 0.5 : baseInterval;
+    const kyotoFactor = hasKyotoMoonLantern(furniture) ? 0.7 : 1;
+    const interval = (doubleSpawnActive ? baseInterval * 0.5 : baseInterval) * kyotoFactor;
 
     if (this.spawnCooldown <= 0 && activeCust < maxCust) {
       this.spawnCooldown = interval;
@@ -237,14 +245,14 @@ export class RestaurantSimulation {
   }
 
   private updateSeatedCustomer(
-    customer: SceneAgent,
-    dt: number,
-    gridSize: GridSize,
-    furniture: readonly PlacedFurniture[],
-    cb: SimulationCallbacks,
-    tutorialStep: TutorialStep
+    customer: SceneAgent, dt: number, gridSize: GridSize,
+    furniture: readonly PlacedFurniture[], cb: SimulationCallbacks, tutorialStep: TutorialStep
   ): void {
-    customer.waitTimer -= dt;
+    const hasParisAroma = hasParisCounterStocked(furniture);
+    const hasKyotoLantern = hasKyotoMoonLantern(furniture);
+    // Tủ Paris giữ khách không tụt hài lòng; Đèn Kyoto giảm -40% tốc tụt kiên nhẫn chờ
+    const waitDrainScale = hasKyotoLantern ? 0.6 : 1;
+    customer.waitTimer -= dt * waitDrainScale;
     if (customer.waitTimer > 0) return;
 
     const hasStock = furniture.some(
@@ -254,15 +262,18 @@ export class RestaurantSimulation {
     );
 
     if (!hasStock) {
-      customer.bubble = 'angry';
-      customer.bubbleTimer = 2.2;
-      cb.onPopularityDelta(-1);
+      if (!hasParisAroma) {
+        customer.bubble = 'angry';
+        customer.bubbleTimer = 2.2;
+        cb.onPopularityDelta(-1);
+      }
       sendCustomerToExit(this.navGrid, customer, gridSize);
       return;
     }
 
     const hasComboArch = furniture.some((f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'combo_boost_25');
-    const wantedCount = rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(customer.isNobleCustomer));
+    const baseWanted = rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(customer.isNobleCustomer));
+    const wantedCount = getTableAdjustedWantedCount(baseWanted, customer.diningTableUid, furniture);
     const dishes = cb.onConsumeCustomerOrder(wantedCount, Boolean(customer.isNobleCustomer));
     if (dishes.length > 0) {
       let eatDur = computeCustomerEatDurationSec(dishes.length, tutorialStep === 3);
@@ -283,14 +294,8 @@ export class RestaurantSimulation {
   }
 
   private advanceAlongPath(
-    agent: SceneAgent,
-    dt: number,
-    gridSize: GridSize,
-    furniture: readonly PlacedFurniture[],
-    hazards: readonly FloorHazard[],
-    cb: SimulationCallbacks,
-    toRemove: Set<string>,
-    tutorialStep: TutorialStep
+    agent: SceneAgent, dt: number, gridSize: GridSize, furniture: readonly PlacedFurniture[],
+    hazards: readonly FloorHazard[], cb: SimulationCallbacks, toRemove: Set<string>, tutorialStep: TutorialStep
   ): void {
     if (agent.pathIndex >= agent.path.length) {
       if (agent.state === 'leaving') {

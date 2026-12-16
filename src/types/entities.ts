@@ -88,8 +88,9 @@ export interface SceneAgent {
     dishes: OrderedDishItem[];
   };
   platingStoveUid?: string;
+  platingSecondStoveUid?: string;
   platingCounterUid?: string;
-  platingPhase?: 'to_stove' | 'to_counter';
+  platingPhase?: 'to_stove' | 'to_stove_2' | 'to_counter' | 'to_counter_2';
   isNobleCustomer?: boolean;
   exclusiveSkillId?: ExclusiveStaffSkillId;
   gachaRarity?: GachaRarity;

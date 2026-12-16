@@ -37,6 +37,10 @@ const SCULTA_SUPPORTED_VARIANTS: ReadonlySet<FurnitureVisualVariant> = new Set<F
   'gacha_table_crystal',
   'gacha_fountain_lion',
   'gacha_table_imperial',
+  'gacha_stove_paris_clock',
+  'gacha_counter_paris_glass',
+  'gacha_lantern_kyoto_moon',
+  'gacha_table_kyoto_omakase',
   'gacha_booth',
 ]);
 

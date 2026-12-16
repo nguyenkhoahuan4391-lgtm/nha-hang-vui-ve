@@ -60,29 +60,32 @@ export const GachaModal: React.FC = () => {
   const sidebar = (
     <>
       <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#7C5134] px-1">
-        5 Hòm Kho Báu (0 Pity)
+        {GACHA_BOXES.length} Hòm Kho Báu (Giá tăng dần)
       </div>
-      {GACHA_BOXES.map((b) => {
-        const rm = GACHA_RARITY_META[b.rarityTier];
-        const isSel = b.id === box.id;
-        return (
-          <button
-            key={b.id}
-            type="button"
-            disabled={isSpinning}
-            onClick={() => handleSelectBox(b.id)}
-            style={{ borderColor: isSel ? '#4A2E1B' : rm.border }}
-            className={`min-h-10 px-2.5 py-1.5 rounded-xl text-left border-2 cursor-pointer transition-colors ${
-              isSel ? 'bg-[#EA580C] text-white' : 'bg-white text-[#4A2E1B] hover:bg-[#FFFBEB]'
-            }`}
-          >
-            <div className="text-xs font-black truncate">{b.name}</div>
-            <div className={`text-[10px] font-bold ${isSel ? 'text-[#FEF3C7]' : 'text-[#B45309]'}`}>
-              {b.priceCoins.toLocaleString('vi-VN')} Xu
-            </div>
-          </button>
-        );
-      })}
+      <div className="flex flex-col gap-1.5 max-h-[55dvh] overflow-y-auto pr-0.5">
+        {GACHA_BOXES.map((b) => {
+          const rm = GACHA_RARITY_META[b.rarityTier];
+          const isSel = b.id === box.id;
+          return (
+            <button
+              key={b.id}
+              type="button"
+              data-testid={`gacha-box-tab-${b.id}`}
+              disabled={isSpinning}
+              onClick={() => handleSelectBox(b.id)}
+              style={{ borderColor: isSel ? '#4A2E1B' : rm.border }}
+              className={`min-h-10 px-2.5 py-1.5 rounded-xl text-left border-2 cursor-pointer transition-colors shrink-0 ${
+                isSel ? 'bg-[#EA580C] text-white' : 'bg-white text-[#4A2E1B] hover:bg-[#FFFBEB]'
+              }`}
+            >
+              <div className="text-xs font-black truncate">{b.name}</div>
+              <div className={`text-[10px] font-bold ${isSel ? 'text-[#FEF3C7]' : 'text-[#B45309]'}`}>
+                {b.priceCoins.toLocaleString('vi-VN')} Xu
+              </div>
+            </button>
+          );
+        })}
+      </div>
       <div className="mt-auto pt-2 border-t border-[#5C3A21]/20 text-[10px] font-semibold text-[#7C5134] leading-snug">
         Thuần nhân phẩm 100% (chỉ quay bằng Xu dương). Trùng món ăn/NV hoàn 50% Xu; trùng nội thất +1 vào Kho.
       </div>

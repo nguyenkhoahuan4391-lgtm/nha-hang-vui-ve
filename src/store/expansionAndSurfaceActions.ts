@@ -3,7 +3,8 @@ import { CATALOG_MAP } from '../constants/starterData';
 import { getRotatedSpan } from '../engine/isoMath';
 import type { FurnitureCatalogItem, GridSize } from '../types/game';
 import { canAffordPositivePurchase } from './financeAndPayroll';
-import { computeLuxuryScore, shiftSidewalkFurnitureOnResize } from './placementHelpers';
+import { shiftKitchenAndSidewalkOnResize } from './kitchenMigration';
+import { computeLuxuryScore } from './placementHelpers';
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
@@ -57,6 +58,7 @@ export function createExpansionAndSurfaceActions(
         const hasOut = s.furniture.some((f) => {
           const m = CATALOG_MAP.get(f.itemId);
           if (!m) return false;
+          if (m.category === 'stove') return false;
           const sp = getRotatedSpan(m.width, m.depth, f.rotation);
           const isOutdoor = f.gy >= s.gridSize;
           if (f.gx + sp.spanX > targetSize) return true;
@@ -66,7 +68,7 @@ export function createExpansionAndSurfaceActions(
       }
 
       const delta = targetSize - s.gridSize;
-      const migrated = shiftSidewalkFurnitureOnResize(
+      const migrated = shiftKitchenAndSidewalkOnResize(
         s.gridSize,
         targetSize,
         s.furniture,

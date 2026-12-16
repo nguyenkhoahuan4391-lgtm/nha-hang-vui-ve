@@ -26,6 +26,10 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
+export function shouldPreserveSashimiServing(recipeId: string, roll = Math.random()): boolean {
+  return recipeId === 'gacha_g3_dish' && roll < 0.15;
+}
+
 export function createDiningBillingActions(
   getState: StateGetter,
   setState: StateSetter,
@@ -66,10 +70,13 @@ export function createDiningBillingActions(
           starLevel: cs.starLevel,
           goldenStamped: Boolean(cs.goldenStamped),
         });
-        cs.servingsRemaining -= 1;
-        if (cs.servingsRemaining <= 0) {
-          cs.recipeId = null;
-          cs.goldenStamped = false;
+        // Sashimi Cá Ngừ Vây Xanh Omakase: 15% tỷ lệ không bị trừ đĩa trên quầy line (khách vẫn ăn & trả 100%)
+        if (!shouldPreserveSashimiServing(cs.recipeId)) {
+          cs.servingsRemaining -= 1;
+          if (cs.servingsRemaining <= 0) {
+            cs.recipeId = null;
+            cs.goldenStamped = false;
+          }
         }
         return true;
       };
@@ -142,17 +149,28 @@ export function createDiningBillingActions(
       let baseExp = 0;
       let hasLobsterFeast = false;
       let hasAbalone = false;
+      let wellingtonCountInOrder = 0;
+      const distinctOrderIds = new Set<string>();
 
       for (const d of dishes) {
         const stampMult = d.goldenStamped ? 1.35 : 1;
         baseCoins += Math.round(d.unitPrice * stampMult);
         baseExp += Math.round(2 * stampMult);
+        distinctOrderIds.add(d.recipeId);
         if (d.recipeId === 'gacha_r2_dish') hasLobsterFeast = true;
         if (d.recipeId === 'gacha_g1_dish') hasAbalone = true;
+        if (d.recipeId === 'gacha_g2_dish') wellingtonCountInOrder += 1;
       }
       if (baseCoins <= 0) baseCoins = 12;
 
       if (hasLobsterFeast) baseExp = Math.round(baseExp * 1.25);
+
+      // Bàn Trầm Hương Omakase: thưởng +8% tiền Tip cho mỗi món khác nhau trong đơn (tối đa +32%)
+      let omakaseTipPct = 0;
+      if (tableMeta?.passiveId === 'kyoto_omakase_tip' && distinctOrderIds.size > 0) {
+        omakaseTipPct = Math.min(32, distinctOrderIds.size * 8);
+        baseCoins += Math.round(baseCoins * (omakaseTipPct / 100));
+      }
 
       if (tableMeta?.passiveId === 'royal_table_payroll') baseCoins = Math.round(baseCoins * 1.3);
       if (isGoldenHour) {
@@ -186,15 +204,22 @@ export function createDiningBillingActions(
         }
       }
 
-      soundEngine.playSfx(lvRes.leveledUp || koiBonus > 0 ? 'fanfare' : 'coin_gain');
+      // Bò Wellington Nấm Truffle Đen: mỗi 5 đĩa bán ra thưởng thẳng +1 Zing Sao & +1 Danh tiếng
+      const totalWellington = (s.wellingtonPlatesCounter ?? 0) + wellingtonCountInOrder;
+      const wellingtonStars = Math.floor(totalWellington / 5);
+      const nextWellingtonCounter = totalWellington % 5;
+
+      soundEngine.playSfx(lvRes.leveledUp || koiBonus > 0 || wellingtonStars > 0 ? 'fanfare' : 'coin_gain');
       setState(
         {
           coins: repaid.coins,
           unpaidSalaryDebt: repaid.unpaidSalaryDebt,
           level: lvRes.level,
           exp: lvRes.exp,
-          popularity: Math.min(100, s.popularity + 1),
+          zingStars: s.zingStars + wellingtonStars,
+          popularity: Math.min(100, s.popularity + 1 + wellingtonStars),
           customersServedCount: nextServedCount,
+          wellingtonPlatesCounter: nextWellingtonCounter,
           recipeMastery: nextMastery,
           stats: {
             ...s.stats,
@@ -216,8 +241,12 @@ export function createDiningBillingActions(
           `Đã tự động trả bù ${repaid.repaidDebt.toLocaleString('vi-VN')} Xu lương nhân viên còn thiếu`
         );
       }
-      if (koiBonus > 0) {
+      if (wellingtonStars > 0) {
+        pushFloatingText(gx, gy, `⭐ +${wellingtonStars} Sao & +${totalCoins} Xu!`, '#CA8A04');
+      } else if (koiBonus > 0) {
         pushFloatingText(gx, gy, `🧧 Lộc Cá Koi +${totalCoins} Xu!`, '#DC2626');
+      } else if (omakaseTipPct > 0) {
+        pushFloatingText(gx, gy, `+${totalCoins} Xu (+${omakaseTipPct}% Tip)`, '#D97706');
       } else if (autoCleaned) {
         pushFloatingText(gx, gy, `+${totalCoins} Xu ✨Tự sạch`, '#9333EA');
       } else {

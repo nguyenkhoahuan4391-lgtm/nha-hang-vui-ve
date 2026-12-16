@@ -1,3 +1,4 @@
+import { KITCHEN_DEPTH } from './balance';
 import { GACHA_EXCLUSIVE_FURNITURE } from '../data/gachaExclusives';
 import { SEASONAL_DECOR_ITEMS } from '../data/seasonalEvents';
 import { SHOP_ITEMS } from '../data/shopItems';
@@ -36,6 +37,27 @@ export function isDoorGx(gridSize: GridSize, gx: number): boolean {
   return gx === leftGx || gx === rightGx;
 }
 
+// Cửa thông rộng đúng 2 ô cân đối chính giữa tường ngăn Sảnh chính <-> Nhà bếp (gx = gridSize)
+export interface KitchenDoorwaySpan {
+  topGy: number;
+  bottomGy: number;
+  width: 2;
+}
+
+export function getKitchenDoorSpan(gridSize: GridSize): KitchenDoorwaySpan {
+  const half = Math.floor(gridSize / 2);
+  return { topGy: half - 1, bottomGy: half, width: 2 };
+}
+
+export function isKitchenDoorGy(gridSize: GridSize, gy: number): boolean {
+  const { topGy, bottomGy } = getKitchenDoorSpan(gridSize);
+  return gy === topGy || gy === bottomGy;
+}
+
+export function isKitchenTile(gridSize: GridSize, gx: number, gy: number): boolean {
+  return gx >= gridSize && gx < gridSize + KITCHEN_DEPTH && gy >= 0 && gy < gridSize;
+}
+
 // Tọa độ cột đèn đường cố định trên hàng Ô 4 (gy = gridSize + 3) để khóa không cho đặt đồ đè lên cột đèn
 export function getFixedSidewalkLampTiles(gridSize: GridSize): readonly number[] {
   const { leftGx, rightGx } = getDoorSpan(gridSize);
@@ -47,14 +69,14 @@ export function getFixedSidewalkLampTiles(gridSize: GridSize): readonly number[]
   return Array.from(cols).sort((a, b) => a - b);
 }
 
-// Khởi đầu chuẩn Level 1 từ con số 0: 1 Bếp cơ bản (trống), 1 Quầy thức ăn (trống), 2 Bàn ăn + 2 Ghế
+// Khởi đầu chuẩn Level 1 từ con số 0: 1 Bếp trong phòng Nhà bếp (8,1), 1 Quầy thức ăn, 2 Bàn ăn + 2 Ghế
 export function createInitialFurniture(): PlacedFurniture[] {
   return [
     {
       uid: 'init_stove_1',
       itemId: 'stove_vn_clay',
-      gx: 1,
-      gy: 0,
+      gx: 8,
+      gy: 1,
       rotation: 0,
       stoveState: {
         recipeId: null,

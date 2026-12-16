@@ -1,4 +1,5 @@
-import { CATALOG_MAP, getDoorSpan, isDoorGx } from '../constants/starterData';
+import { KITCHEN_DEPTH } from '../constants/balance';
+import { CATALOG_MAP, getDoorSpan, isDoorGx, isKitchenDoorGy } from '../constants/starterData';
 import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, getCachedSprite, shadeHex, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
@@ -11,6 +12,7 @@ import {
   TILE_W,
   worldToGridFloat,
 } from './isoMath';
+import { renderKitchenRoom } from './kitchenRenderer';
 import { drawFrontStreetAndPerimeter } from './streetRenderer';
 import { drawVolumetricBackWalls, drawWallAmbientOcclusion } from './wallRenderer';
 
@@ -136,7 +138,9 @@ export function renderRestaurantEnvironment(
       drawnTiles++;
 
       if (buildMode) {
-        const isDoorMat = gy === gridSize - 1 && isDoorGx(gridSize, gx);
+        const isDoorMat =
+          (gy === gridSize - 1 && isDoorGx(gridSize, gx)) ||
+          (gx === gridSize - 1 && isKitchenDoorGy(gridSize, gy));
         ctx.beginPath();
         ctx.moveTo(top.wx, top.wy);
         ctx.lineTo(top.wx + HALF_W, top.wy + HALF_H);
@@ -145,6 +149,9 @@ export function renderRestaurantEnvironment(
         ctx.closePath();
         if (isDoorMat) {
           ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+          ctx.fill();
+        } else if (activeDraftCategory === 'stove') {
+          ctx.fillStyle = 'rgba(220, 38, 38, 0.1)';
           ctx.fill();
         } else if (activeDraftCategory) {
           ctx.fillStyle = 'rgba(22, 163, 74, 0.08)';
@@ -156,17 +163,8 @@ export function renderRestaurantEnvironment(
   }
 
   drawWallAmbientOcclusion(ctx, gridSize, seasonId);
-  drawFrontStreetAndPerimeter(
-    ctx,
-    gridSize,
-    wallItem,
-    cam,
-    viewW,
-    viewH,
-    buildMode,
-    seasonId,
-    activeDraftCategory
-  );
+  drawnTiles += renderKitchenRoom(ctx, gridSize, wallItem, buildMode, cam, viewW, viewH, activeDraftCategory);
+  drawFrontStreetAndPerimeter(ctx, gridSize, wallItem, cam, viewW, viewH, buildMode, seasonId, activeDraftCategory);
   return drawnTiles;
 }
 
@@ -181,8 +179,8 @@ function drawOutdoorParkScenery(
   // Đồi cỏ / bãi tuyết mềm ngoài trời tạo lớp chiều sâu thay cho nền phẳng trơn
   const patches: readonly [number, number, number, number][] = [
     [-3.2, 2.4, 96, 42],
-    [gridSize + 2.6, 2.6, 118, 52],
-    [gridSize + 2.8, gridSize - 1.2, 108, 46],
+    [gridSize + KITCHEN_DEPTH + 2.6, 2.6, 118, 52],
+    [gridSize + KITCHEN_DEPTH + 2.8, gridSize - 1.2, 108, 46],
     [1.8, -3.1, 102, 44],
   ];
   const isSnow = seasonId === 'christmas';
@@ -210,10 +208,10 @@ function drawOutdoorParkScenery(
     { gx: -2.4, gy: 1.2, scale: 1.05, flower: '#FB7185' },
     { gx: -2.6, gy: gridSize - 2.2, scale: 0.95, flower: '#FACC15' },
     { gx: 1.5, gy: -2.5, scale: 0.9, flower: '#F472B6' },
-    { gx: gridSize + 1.8, gy: 1.4, scale: 1.05, flower: '#FACC15' },
-    { gx: gridSize + 2.0, gy: gridSize - 2.0, scale: 0.95, flower: '#FB7185' },
+    { gx: gridSize + KITCHEN_DEPTH + 1.9, gy: 1.4, scale: 1.05, flower: '#FACC15' },
+    { gx: gridSize + KITCHEN_DEPTH + 2.1, gy: gridSize - 2.0, scale: 0.95, flower: '#FB7185' },
     { gx: -4.8, gy: 4.0, scale: 1.1, flower: '#FDE047' },
-    { gx: gridSize + 4.4, gy: 4.2, scale: 1.1, flower: '#F472B6' },
+    { gx: gridSize + KITCHEN_DEPTH + 4.5, gy: 4.2, scale: 1.1, flower: '#F472B6' },
   ];
 
   for (const t of trees) {

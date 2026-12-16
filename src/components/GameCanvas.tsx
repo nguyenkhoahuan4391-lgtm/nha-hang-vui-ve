@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { SIDEWALK_OUTDOOR_ROWS } from '../constants/balance';
+import { KITCHEN_DEPTH, SIDEWALK_OUTDOOR_ROWS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import {
   type CameraState, clampCameraToGrid, createCameraForGrid,
@@ -31,6 +31,8 @@ const SIM_CALLBACKS: SimulationCallbacks = {
     gameActions.cleanTablePlates(uid, gx, gy, staffId),
   onChefAutoServeStove: (stoveUid, staffId, preferredCounterUid) =>
     gameActions.serveStoveToCounter(stoveUid, staffId, preferredCounterUid),
+  onHenriHealStaff: (henriStaffId, gx, gy) =>
+    gameActions.healTiredStaffByHenri(henriStaffId, gx, gy),
   onCleanFloorHazard: (hid) => gameActions.cleanOwnFloorHazard(hid, true),
   onPopularityDelta: (d) => gameActions.adjustPopularity(d),
 };
@@ -208,7 +210,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
       const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camRef.current, rect.width, rect.height);
       const tile = worldToGridTile(world.wx, world.wy);
       const maxPlaceGy = curSize + SIDEWALK_OUTDOOR_ROWS - 1;
-      const inPlaceZone = tile.gx >= 0 && tile.gx < curSize && tile.gy >= 0 && tile.gy <= maxPlaceGy;
+      const maxPlaceGx = curSize + KITCHEN_DEPTH - 1;
+      const inPlaceZone =
+        tile.gx >= 0 &&
+        tile.gy >= 0 &&
+        ((tile.gx < curSize && tile.gy <= maxPlaceGy) ||
+          (tile.gx <= maxPlaceGx && tile.gy < curSize));
       gameActions.setHoveredTile(inPlaceZone ? tile : null);
       const onBooth =
         latestStateRef.current.draft.mode === 'none' &&
@@ -216,11 +223,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         isWorldPointOnGachaBooth(world.wx, world.wy, curSize);
       if (onBooth !== hoveredGachaRef.current) setHoveredGachaBooth(onBooth);
       if (latestStateRef.current.draft.mode !== 'none') {
-        gameActions.updateDraftHover(
-          Math.min(curSize - 1, Math.max(0, tile.gx)),
-          Math.min(maxPlaceGy, Math.max(0, tile.gy)),
-          false
-        );
+        const clampedY = Math.min(maxPlaceGy, Math.max(0, tile.gy));
+        const clampedX = Math.min(clampedY < curSize ? maxPlaceGx : curSize - 1, Math.max(0, tile.gx));
+        gameActions.updateDraftHover(clampedX, clampedY, false);
       }
     }
   };
@@ -237,8 +242,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camRef.current, rect.width, rect.height);
     const tile = worldToGridTile(world.wx, world.wy);
     const maxPlaceGy = curSize + SIDEWALK_OUTDOOR_ROWS - 1;
-    const clampedGx = Math.min(curSize - 1, Math.max(0, tile.gx));
+    const maxPlaceGx = curSize + KITCHEN_DEPTH - 1;
     const clampedGy = Math.min(maxPlaceGy, Math.max(0, tile.gy));
+    const clampedGx = Math.min(clampedGy < curSize ? maxPlaceGx : curSize - 1, Math.max(0, tile.gx));
 
     if (st.draft.mode !== 'none') {
       if (e.pointerType === 'touch') {

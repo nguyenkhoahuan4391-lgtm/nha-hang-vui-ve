@@ -1,11 +1,12 @@
 import type { FurnitureCatalogItem, RecipeDef, StaffMember } from '../types/game';
+import { GACHA_V22_FURNITURE, GACHA_V22_RECIPES, GACHA_V22_STAFF } from './gachaExclusivesV22';
 
 // ============================================================================
-// 20 VẬT PHẨM ĐỘC QUYỀN TỪ 5 HÒM KHO BÁU CS2 (KHÔNG BÁN Ở SHOP THƯỜNG)
-// 10 Nội thất (Tím/Đỏ/Vàng) + 5 Món Ăn Độc Quyền + 5 Nhân Viên Huyền Thoại
+// 28 VẬT PHẨM ĐỘC QUYỀN TỪ 7 HÒM KHO BÁU CS2 (KHÔNG BÁN Ở SHOP THƯỜNG)
+// 14 Nội thất (Tím/Đỏ/Vàng) + 7 Món Ăn Độc Quyền + 7 Nhân Viên Huyền Thoại
 // ============================================================================
 
-export const GACHA_EXCLUSIVE_FURNITURE: readonly FurnitureCatalogItem[] = [
+const CORE_GACHA_FURNITURE: readonly FurnitureCatalogItem[] = [
   // ---- HÒM PHỐ QUEN (KHUNG TÍM) ----
   {
     id: 'gacha_p1_arch', name: 'Cổng Vòm Đèn Lồng Phố Cổ', category: 'decor', theme: 'vietnam',
@@ -97,12 +98,17 @@ export const GACHA_EXCLUSIVE_FURNITURE: readonly FurnitureCatalogItem[] = [
   },
 ];
 
-export const GACHA_EXCLUSIVE_RECIPES: readonly RecipeDef[] = [
+export const GACHA_EXCLUSIVE_FURNITURE: readonly FurnitureCatalogItem[] = [
+  ...CORE_GACHA_FURNITURE,
+  ...GACHA_V22_FURNITURE,
+];
+
+const CORE_GACHA_RECIPES: readonly RecipeDef[] = [
   {
     id: 'gacha_p1_dish', name: 'Phở Bò Tái Lăn Đá Nóng', cuisine: 'vietnamese', unlockLevel: 1,
     gachaRarity: 'purple', exclusivePassive: 'pho_hot_stone',
     exclusivePassiveDesc: 'Mỗi mẻ +40% số đĩa, giá bán vượt trần Shop & lên Sao nhanh x1,5.',
-    cookTimeSec: 360, ingredientCost: 149, basePricePerPlate: 38, baseServings: 30, expReward: 78,
+    cookTimeSec: 360, ingredientCost: 164, basePricePerPlate: 38, baseServings: 33, expReward: 78,
     description: 'Bát đá nóng sôi sùng sục giữ trọn hương thơm bò tái lăn và nước dùng xương ống.',
     visual: { vessel: 'clay_pot', baseColor: '#7C2D12', secondaryColor: '#F59E0B', sauceColor: '#A855F7', mainStyle: 'noodle_soup', garnishes: ['scallions', 'chili_slices', 'herbs_lime'], steamLevel: 3, isLegendaryGlow: true },
   },
@@ -110,7 +116,7 @@ export const GACHA_EXCLUSIVE_RECIPES: readonly RecipeDef[] = [
     id: 'gacha_p2_dish', name: 'Lẩu Gà Lá É Nồi Đất Cổ', cuisine: 'vietnamese', unlockLevel: 1,
     gachaRarity: 'purple', exclusivePassive: 'chicken_hotpot_50cost',
     exclusivePassiveDesc: 'Tiết kiệm 50% tiền vốn nguyên liệu khi đặt nấu, giá bán vượt trần Shop.',
-    cookTimeSec: 420, ingredientCost: 176, basePricePerPlate: 42, baseServings: 27, expReward: 84,
+    cookTimeSec: 420, ingredientCost: 194, basePricePerPlate: 42, baseServings: 30, expReward: 84,
     description: 'Nồi lẩu gà ta nấu lá é the mát chuẩn vị Đà Lạt thơm lừng cả góc phố.',
     visual: { vessel: 'hotpot_twin', baseColor: '#16A34A', secondaryColor: '#FDE047', sauceColor: '#D97706', mainStyle: 'curry_stew', garnishes: ['herbs_lime', 'chili_slices'], steamLevel: 3, isLegendaryGlow: true },
   },
@@ -118,7 +124,7 @@ export const GACHA_EXCLUSIVE_RECIPES: readonly RecipeDef[] = [
     id: 'gacha_r1_dish', name: 'Vịt Quay Bắc Kinh Da Giòn Ngũ Vị', cuisine: 'chinese', unlockLevel: 1,
     gachaRarity: 'red', exclusivePassive: 'peking_duck_plus1',
     exclusivePassiveDesc: 'Khi bày trên quầy, khách gọi món này tự gọi kèm thêm +1 món phụ khác (tối đa 4 món).',
-    cookTimeSec: 540, ingredientCost: 297, basePricePerPlate: 64, baseServings: 30, expReward: 135,
+    cookTimeSec: 540, ingredientCost: 327, basePricePerPlate: 64, baseServings: 33, expReward: 135,
     description: 'Vịt quay da nâu đỏ giòn tan óng mật ăn kèm bánh tráng cuốn và sốt tương ngọt.',
     visual: { vessel: 'golden_banquet', baseColor: '#991B1B', secondaryColor: '#EA580C', sauceColor: '#DC2626', mainStyle: 'whole_poultry', garnishes: ['scallions', 'gold_leaf'], steamLevel: 3, isLegendaryGlow: true },
   },
@@ -126,7 +132,7 @@ export const GACHA_EXCLUSIVE_RECIPES: readonly RecipeDef[] = [
     id: 'gacha_r2_dish', name: 'Tôm Hùm Alaska Đút Lò Phô Mai', cuisine: 'seafood_bbq', unlockLevel: 1,
     gachaRarity: 'red', exclusivePassive: 'alaska_lobster_feast',
     exclusivePassiveDesc: 'Mỹ vị đại dương thượng hạng: giá bán cao vượt trần Shop & thưởng thêm +25% EXP khi thực khách dùng món.',
-    cookTimeSec: 600, ingredientCost: 378, basePricePerPlate: 78, baseServings: 30, expReward: 165,
+    cookTimeSec: 600, ingredientCost: 416, basePricePerPlate: 78, baseServings: 33, expReward: 165,
     description: 'Tôm hùm Alaska nguyên con phủ phô mai bơ tỏi nướng vàng rực thơm nức mũi.',
     visual: { vessel: 'golden_banquet', baseColor: '#DC2626', secondaryColor: '#FACC15', sauceColor: '#FEF08A', mainStyle: 'seafood_crab', garnishes: ['herbs_lime', 'gold_leaf'], steamLevel: 3, isLegendaryGlow: true },
   },
@@ -134,13 +140,18 @@ export const GACHA_EXCLUSIVE_RECIPES: readonly RecipeDef[] = [
     id: 'gacha_g1_dish', name: 'Bào Ngư Vi Cá Dát Vàng Cung Đình', cuisine: 'drinks_legendary', unlockLevel: 1,
     gachaRarity: 'gold', isLegendary: true, exclusivePassive: 'abalone_gold_tip',
     exclusivePassiveDesc: 'Giá & EXP cao nhất toàn game; khi khách ăn món này, mọi bàn xung quanh thưởng thêm +10% Tip.',
-    cookTimeSec: 720, ingredientCost: 567, basePricePerPlate: 138, baseServings: 32, expReward: 290,
+    cookTimeSec: 720, ingredientCost: 624, basePricePerPlate: 138, baseServings: 35, expReward: 290,
     description: 'Tuyệt phẩm ngự thiện thượng hạng phủ vảy vàng 24K lấp lánh đỉnh cao ẩm thực.',
     visual: { vessel: 'golden_banquet', baseColor: '#D97706', secondaryColor: '#FACC15', sauceColor: '#FEF08A', mainStyle: 'imperial_feast', garnishes: ['gold_leaf', 'herbs_lime', 'scallions'], steamLevel: 3, isLegendaryGlow: true },
   },
 ];
 
-export const GACHA_EXCLUSIVE_STAFF: readonly StaffMember[] = [
+export const GACHA_EXCLUSIVE_RECIPES: readonly RecipeDef[] = [
+  ...CORE_GACHA_RECIPES,
+  ...GACHA_V22_RECIPES,
+];
+
+const CORE_GACHA_STAFF: readonly StaffMember[] = [
   {
     id: 'gacha_p1_staff', name: 'Anh Tư Phố Cổ', role: 'waiter', stamina: 100, isResting: false,
     unlockLevel: 1, hireCostCoins: 0, salaryPerCycle: 45, speedMultiplier: 1.25, staminaDrainFactor: 0.78, workEfficiency: 1.3,
@@ -186,6 +197,11 @@ export const GACHA_EXCLUSIVE_STAFF: readonly StaffMember[] = [
     bio: 'Đệ nhất ngự trù khoác áo bếp trắng viền vàng 24K đội vương miện phát hào quang.',
     appearance: { skinColor: '#FFE5CC', hairStyle: 'short', hairColor: '#5C3A21', outfitColor: '#FFFDF8', accentColor: '#FACC15' },
   },
+];
+
+export const GACHA_EXCLUSIVE_STAFF: readonly StaffMember[] = [
+  ...CORE_GACHA_STAFF,
+  ...GACHA_V22_STAFF,
 ];
 
 export const GACHA_EXCLUSIVE_STAFF_MAP: ReadonlyMap<string, StaffMember> = new Map(

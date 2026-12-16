@@ -5,6 +5,7 @@ import { SEASONAL_RECIPES } from '../seasonalRecipes';
 import { CHINESE_RECIPES } from './chinese';
 import { DESSERTS_RECIPES } from './desserts';
 import { DRINKS_AND_LEGENDARY_RECIPES } from './drinks_legendary';
+import { ENDGAME_EXPANSION_RECIPES } from './endgameExpansion';
 import { JAPANESE_RECIPES } from './japanese';
 import { KOREAN_RECIPES } from './korean';
 import { SEAFOOD_BBQ_RECIPES } from './seafood_bbq';
@@ -12,24 +13,24 @@ import { VIETNAMESE_RECIPES } from './vietnamese';
 import { WESTERN_RECIPES } from './western';
 
 // ============================================================================
-// TỔNG HỢP 200 MÓN CƠ BẢN (GIẢM 25% THỜI GIAN NẤU) + 21 MÓN 7 MÙA + 5 MÓN HÒM BÁU
+// TỔNG HỢP 230 MÓN CƠ BẢN (-25% GIỜ NẤU, +10% THÀNH PHẨM & VỐN) + 21 MÙA + 7 HÒM
 // ============================================================================
 
 export const CUISINE_TABS: readonly { id: CuisineId | 'all' | 'seasonal' | 'gacha'; label: string; shortLabel: string }[] = [
-  { id: 'all', label: 'Tất cả món', shortLabel: 'Tất cả' },
+  { id: 'all', label: 'Tất cả món (258)', shortLabel: 'Tất cả' },
   { id: 'seasonal', label: 'Lễ hội theo mùa (21)', shortLabel: 'Mùa lễ hội' },
-  { id: 'gacha', label: 'Độc quyền Hòm (5)', shortLabel: 'Hòm báu' },
-  { id: 'vietnamese', label: 'Việt Nam (34)', shortLabel: 'Việt Nam' },
-  { id: 'chinese', label: 'Trung Hoa (26)', shortLabel: 'Trung Hoa' },
-  { id: 'japanese', label: 'Nhật Bản (24)', shortLabel: 'Nhật Bản' },
-  { id: 'korean', label: 'Hàn Quốc (22)', shortLabel: 'Hàn Quốc' },
-  { id: 'western', label: 'Âu – Mỹ (26)', shortLabel: 'Âu – Mỹ' },
-  { id: 'seafood_bbq', label: 'Hải sản & Lẩu (24)', shortLabel: 'Hải sản' },
-  { id: 'desserts', label: 'Tráng miệng (22)', shortLabel: 'Bánh ngọt' },
-  { id: 'drinks_legendary', label: 'Đồ uống & Bí truyền (22)', shortLabel: 'Bí truyền' },
+  { id: 'gacha', label: 'Độc quyền Hòm (7)', shortLabel: 'Hòm báu' },
+  { id: 'vietnamese', label: 'Việt Nam (38)', shortLabel: 'Việt Nam' },
+  { id: 'chinese', label: 'Trung Hoa (30)', shortLabel: 'Trung Hoa' },
+  { id: 'japanese', label: 'Nhật Bản (28)', shortLabel: 'Nhật Bản' },
+  { id: 'korean', label: 'Hàn Quốc (25)', shortLabel: 'Hàn Quốc' },
+  { id: 'western', label: 'Âu – Mỹ (30)', shortLabel: 'Âu – Mỹ' },
+  { id: 'seafood_bbq', label: 'Hải sản & Lẩu (28)', shortLabel: 'Hải sản' },
+  { id: 'desserts', label: 'Tráng miệng (26)', shortLabel: 'Bánh ngọt' },
+  { id: 'drinks_legendary', label: 'Đồ uống & Bí truyền (25)', shortLabel: 'Bí truyền' },
 ] as const;
 
-// 200 món ăn cơ bản (dùng cho bảng thành tựu & validation chuẩn gốc)
+// 230 món ăn cơ bản (200 gốc + 30 món mở rộng endgame Lv.63–95)
 export const ALL_RECIPES: readonly RecipeDef[] = [
   ...VIETNAMESE_RECIPES,
   ...CHINESE_RECIPES,
@@ -39,9 +40,10 @@ export const ALL_RECIPES: readonly RecipeDef[] = [
   ...SEAFOOD_BBQ_RECIPES,
   ...DESSERTS_RECIPES,
   ...DRINKS_AND_LEGENDARY_RECIPES,
+  ...ENDGAME_EXPANSION_RECIPES,
 ];
 
-// Toàn bộ món trong game (200 cơ bản + 21 Signature 7 mùa + 5 Độc quyền Hòm báu = 226 món)
+// Toàn bộ món trong game (230 cơ bản + 21 Signature 7 mùa + 7 Độc quyền Hòm báu = 258 món)
 export const ALL_EXTENDED_RECIPES: readonly RecipeDef[] = [
   ...ALL_RECIPES,
   ...SEASONAL_RECIPES,

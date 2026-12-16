@@ -5,6 +5,7 @@ import {
 } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import { soundEngine } from '../engine/audio';
+import { runAutoCookCycle } from '../engine/autoCookEngine';
 import { applyExpAndLevelUp, tickStaffStamina, tickStovesByClock } from '../engine/cookingEngine';
 import type { OrderedDishItem } from '../types/game';
 import { createDiningBillingActions } from './diningBillingActions';
@@ -142,6 +143,26 @@ export function createSimTickActions(
       if (next !== s.popularity) setState({ popularity: next }, true);
     },
 
+    healTiredStaffByHenri(henriStaffId: string, gx: number, gy: number): void {
+      const s = getState();
+      const candidates = s.staff
+        .filter((m) => m.hired && !m.isReserve && m.id !== henriStaffId && m.stamina < 100)
+        .sort((a, b) => a.stamina - b.stamina);
+      const target = candidates[0];
+      if (!target) return;
+      setState(
+        {
+          staff: s.staff.map((m) =>
+            m.id === target.id
+              ? { ...m, stamina: Math.min(100, m.stamina + 15), isResting: false }
+              : m
+          ),
+        },
+        true
+      );
+      pushFloatingText(gx, gy, `🎩 +15% thể lực (${target.name})`, '#D97706');
+    },
+
     tickRealtimeOneSecond(): void {
       const s = getState();
       if (s.appScreen !== 'playing' || !s.isPlayerInitialized) return;
@@ -190,9 +211,19 @@ export function createSimTickActions(
         showToast('🦁 Lễ Hội Hoàng Kim! 30s Giờ Vàng: x2 khách, +20% tốc NV, +20% Xu & +30% EXP!');
       }
 
+      const autoRes = runAutoCookCycle(
+        { ...s, furniture: stoveTick.furniture, staff: nextStaff, coins: nextCoins },
+        now
+      );
+      const finalFurniture = autoRes.changed ? autoRes.furniture : stoveTick.furniture;
+      if (autoRes.changed) {
+        nextCoins = autoRes.coins;
+        soundEngine.playSfx('cook_start');
+      }
+
       setState(
         {
-          furniture: stoveTick.furniture,
+          furniture: finalFurniture,
           staff: nextStaff,
           floatingTexts: aliveFloats,
           tutorialStep: nextTut,
@@ -202,7 +233,7 @@ export function createSimTickActions(
           goldenFountainElapsedSec: nextFountainSec,
           goldenHourUntil: nextGoldenHourUntil,
         },
-        !payrollFired && nextTut === s.tutorialStep
+        !payrollFired && !autoRes.changed && nextTut === s.tutorialStep
       );
     },
   };

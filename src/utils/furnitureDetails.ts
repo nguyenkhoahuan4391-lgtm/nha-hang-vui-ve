@@ -37,13 +37,14 @@ export function getPlacementZoneLabelVi(category: FurnitureCategory): string {
   switch (category) {
     case 'table':
     case 'chair':
-      return 'Trong quán & Vỉa hè Ô 1–2';
+      return 'Sảnh chính & Vỉa hè Ô 1–2';
     case 'decor':
-      return 'Trong quán & Vỉa hè Ô 3–4';
+      return 'Sảnh chính & Vỉa hè Ô 3–4';
     case 'stove':
+      return 'Chỉ đặt trong Nhà bếp';
     case 'counter':
     case 'wc':
-      return 'Chỉ đặt trong quán';
+      return 'Chỉ đặt trong Sảnh chính';
     case 'floor':
     case 'wall':
       return 'Ốp toàn bộ quán';

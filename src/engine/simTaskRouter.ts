@@ -14,12 +14,12 @@ import {
   findAdjacentTable,
   rollCustomerWantedDishCount,
 } from './diningHelpers';
-import { findPathAStar, findPathToFurnitureInteraction, type NavigationGrid } from './pathfinding';
+import { findPathAStar, type NavigationGrid } from './pathfinding';
 import type { SimulationCallbacks } from './sceneSimulation';
+import { assignChefOrHenriPlatingTask, getTableAdjustedWantedCount } from './simExclusiveHelpers';
 import {
   applyEatDurationWithTablePassive,
   findAvailableCounterForRecipe,
-  findAvailableCountersForRecipe,
   handleStaffArrivalAtTarget,
   routeStaffToFurnitureList,
 } from './simStaffActions';
@@ -118,7 +118,8 @@ function tryAssignServeCustomerTask(
   const chair1 = furniture.find((f) => f.uid === firstCust.seatedChairUid);
   if (!chair1) return false;
 
-  const wanted1 = rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(firstCust.isNobleCustomer));
+  const baseWanted1 = rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(firstCust.isNobleCustomer));
+  const wanted1 = getTableAdjustedWantedCount(baseWanted1, firstCust.diningTableUid, furniture);
   const dishes1 = cb.onConsumeCustomerOrder(wanted1, Boolean(firstCust.isNobleCustomer));
   if (dishes1.length === 0) return false;
 
@@ -138,7 +139,8 @@ function tryAssignServeCustomerTask(
     const secondCust = waitingList[1];
     const chair2 = secondCust ? furniture.find((f) => f.uid === secondCust.seatedChairUid) : undefined;
     if (secondCust && chair2) {
-      const wanted2 = rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(secondCust.isNobleCustomer));
+      const baseWanted2 = rollCustomerWantedDishCount(tutorialStep, hasComboArch, Boolean(secondCust.isNobleCustomer));
+      const wanted2 = getTableAdjustedWantedCount(baseWanted2, secondCust.diningTableUid, furniture);
       const dishes2 = cb.onConsumeCustomerOrder(wanted2, Boolean(secondCust.isNobleCustomer));
       if (dishes2.length > 0) {
         agent.carryingBatch2 = { customerId: secondCust.id, chairUid: chair2.uid, dishes: dishes2 };
@@ -215,6 +217,22 @@ export function assignAgentNextTask(
     }
   }
 
+  if (agent.exclusiveSkillId === 'henri_multitask_heal') {
+    // Quản Gia Henri Paris (Đa nhiệm 3 ưu tiên): 1. Dọn bàn bẩn -> 2. Phục vụ khách -> 3. Bưng món Nhà bếp
+    if (tutorialStep !== 3) {
+      const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
+      if (dirtyTables.length > 0 && routeStaffToFurnitureList(navGrid, agent, dirtyTables)) return;
+    }
+    if (tryAssignServeCustomerTask(navGrid, agent, allAgents, furniture, cb, tutorialStep)) return;
+    if (assignChefOrHenriPlatingTask(navGrid, agent, allAgents, furniture, false)) return;
+    const countersAndTables = furniture.filter((f) => {
+      const cat = CATALOG_MAP.get(f.itemId)?.category;
+      return cat === 'counter' || cat === 'table';
+    });
+    routeStaffToFurnitureList(navGrid, agent, countersAndTables);
+    return;
+  }
+
   if (agent.kind === 'waiter') {
     if (tryAssignServeCustomerTask(navGrid, agent, allAgents, furniture, cb, tutorialStep)) return;
     if (tutorialStep !== 3) {
@@ -233,80 +251,7 @@ export function assignAgentNextTask(
   }
 
   if (agent.kind === 'chef') {
-    const claimedStoves = new Set(
-      allAgents
-        .filter((a) => a.id !== agent.id && a.platingStoveUid)
-        .map((a) => a.platingStoveUid!)
-    );
-    // Quét TOÀN BỘ bếp chín & bếp còn đĩa dư chờ bưng (gần nhất trước), tuyệt đối không dừng kẹt ở bếp đầu tiên!
-    const readyStoves = furniture
-      .filter(
-        (f) =>
-          CATALOG_MAP.get(f.itemId)?.category === 'stove' &&
-          (f.stoveState?.status === 'ready' || f.stoveState?.status === 'leftover') &&
-          (f.stoveState.servingsReady ?? 0) > 0 &&
-          Boolean(f.stoveState.recipeId) &&
-          !claimedStoves.has(f.uid)
-      )
-      .sort(
-        (a, b) =>
-          Math.abs(a.gx - agent.gx) +
-          Math.abs(a.gy - agent.gy) -
-          (Math.abs(b.gx - agent.gx) + Math.abs(b.gy - agent.gy))
-      );
-
-    let anyHasAvailableCounter = false;
-    for (const stove of readyStoves) {
-      const recId = stove.stoveState!.recipeId!;
-      const counters = findAvailableCountersForRecipe(furniture, recId);
-      if (counters.length === 0) continue;
-      anyHasAvailableCounter = true;
-      const stoveMeta = CATALOG_MAP.get(stove.itemId);
-      if (!stoveMeta) continue;
-      const toStove = findPathToFurnitureInteraction(
-        navGrid,
-        Math.round(agent.gx),
-        Math.round(agent.gy),
-        stove,
-        stoveMeta.width,
-        stoveMeta.depth
-      );
-      if (toStove.blocked) continue;
-      const stoveStand = toStove.path[toStove.path.length - 1] ?? {
-        gx: Math.round(agent.gx),
-        gy: Math.round(agent.gy),
-      };
-      // Đảm bảo có ít nhất 1 quầy khả dụng tìm được đường đi từ bếp tới quầy
-      const reachableCounter = counters.find((c) => {
-        const cm = CATALOG_MAP.get(c.itemId);
-        if (!cm) return false;
-        return !findPathToFurnitureInteraction(navGrid, stoveStand.gx, stoveStand.gy, c, cm.width, cm.depth)
-          .blocked;
-      });
-      if (!reachableCounter) continue;
-
-      agent.platingStoveUid = stove.uid;
-      agent.platingCounterUid = reachableCounter.uid;
-      agent.platingPhase = 'to_stove';
-      agent.targetFurnitureUid = stove.uid;
-      agent.targetGx = stoveStand.gx;
-      agent.targetGy = stoveStand.gy;
-      agent.path = toStove.path;
-      agent.pathIndex = 0;
-      agent.state = 'walking';
-      agent.bubble = null;
-      return;
-    }
-
-    // Chỉ hiện icon (!) khi có bếp chín mà 100% quầy thực sự kín (hoặc không có đường tới bất kỳ cặp bếp-quầy nào)
-    if (readyStoves.length > 0 && !anyHasAvailableCounter) {
-      agent.bubble = 'blocked';
-      agent.bubbleTimer = 2.0;
-      agent.state = 'idle';
-      agent.waitTimer = 1.0;
-      return;
-    }
-
+    if (assignChefOrHenriPlatingTask(navGrid, agent, allAgents, furniture, true)) return;
     agent.bubble = null;
     const targets = furniture.filter((f) => {
       const cat = CATALOG_MAP.get(f.itemId)?.category;

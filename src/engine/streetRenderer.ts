@@ -1,3 +1,4 @@
+import { KITCHEN_DEPTH } from '../constants/balance';
 import {
   type DoorwaySpan,
   getDoorSpan,
@@ -9,7 +10,7 @@ import { ART_PALETTE, drawGlossHighlight, getCachedSprite, strokeHandDrawn } fro
 import type { CameraState } from './camera';
 import { gridToWorld, HALF_H, HALF_W, isWorldPointInViewport, TILE_H, TILE_W } from './isoMath';
 import { drawSeasonalOuterSidewalkDecor } from './seasonalAtmosphereRenderer';
-import { drawLowWallStripX, drawLowWallStripY, drawSidewalkCurbs3D } from './streetWallGeometry';
+import { drawLowWallStripX, drawSidewalkCurbs3D } from './streetWallGeometry';
 import { drawDoorPillar, drawSidewalkLampWithPedestal } from './wallFixturesRenderer';
 import { drawDoorwaySeasonalWreath } from './wallSeasonArt';
 
@@ -112,7 +113,7 @@ export function drawFrontStreetAndPerimeter(
   ];
 
   const minGx = -14;
-  const maxGx = gridSize + 16;
+  const maxGx = gridSize + KITCHEN_DEPTH + 14;
 
   for (const row of rows) {
     for (let gx = minGx; gx <= maxGx; gx++) {
@@ -162,7 +163,7 @@ export function drawFrontStreetAndPerimeter(
   drawSidewalkCurbs3D(ctx, gridSize, minGx, maxGx);
   drawLowPerimeterWallsWithDoorCutout(ctx, gridSize, door, wallItem, seasonId);
 
-  const lampWorldXs = [-2.4, ...lampCols.map((c) => c + 0.5), gridSize + 2.5];
+  const lampWorldXs = [-2.4, ...lampCols.map((c) => c + 0.5), gridSize + KITCHEN_DEPTH + 1.8];
   for (const lampGx of lampWorldXs) {
     const lp = gridToWorld(lampGx, gridSize + 3.45);
     if (isWorldPointInViewport(lp.wx, lp.wy, 55, 75, 35, cam.x, cam.y, cam.zoom, viewW, viewH)) {
@@ -237,7 +238,7 @@ function drawLowPerimeterWallsWithDoorCutout(
   if (door.rightGx + 1.04 < gridSize) {
     drawLowWallStripX(ctx, door.rightGx + 1.04, gridSize, gridSize, t, h, wallItem);
   }
-  drawLowWallStripY(ctx, gridSize, 0, gridSize + t, t, h, wallItem);
+  // Tường ngăn bên phải (gx = gridSize) đã được render cùng cửa thông 2 ô bởi kitchenRenderer.ts
 
   const pLeft = gridToWorld(door.leftGx - 0.04, gridSize + t * 0.5);
   const pRight = gridToWorld(door.rightGx + 1.04, gridSize + t * 0.5);

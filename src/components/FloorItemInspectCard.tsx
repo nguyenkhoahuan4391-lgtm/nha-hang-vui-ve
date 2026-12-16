@@ -162,18 +162,25 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
       {meta.category === 'stove' && (
         <div className="rounded-xl bg-white border border-[#5C3A21]/25 p-2 space-y-2">
           {(!stoveState || stoveState.status === 'idle') && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#7C5134] flex items-center gap-1.5">
-                <ChefHat className="w-4 h-4 text-[#EA580C]" /> Bếp đang trống — Sẵn sàng đỏ lửa!
-              </span>
-              <button
-                type="button"
-                data-testid="inspect-stove-cook-btn"
-                onClick={() => gameActions.openCookbookForStove(placed.uid)}
-                className="min-h-9 px-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white border border-[#4A2E1B] text-xs font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
-              >
-                <BookOpen className="w-3.5 h-3.5" /> Chọn món nấu
-              </button>
+            <div className="space-y-1.5">
+              {stoveState?.prepDiscountReady && (
+                <div className="px-2 py-1 rounded-lg bg-[#FEF3C7] border border-[#D97706]/50 text-[11px] font-black text-[#9A3412]">
+                  🔪 Chuẩn Bị Sẵn (Kenji): Mẻ nấu kế tiếp giảm -30% giờ nấu & -30% vốn!
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#7C5134] flex items-center gap-1.5">
+                  <ChefHat className="w-4 h-4 text-[#EA580C]" /> Bếp đang trống — Sẵn sàng đỏ lửa!
+                </span>
+                <button
+                  type="button"
+                  data-testid="inspect-stove-cook-btn"
+                  onClick={() => gameActions.openCookbookForStove(placed.uid)}
+                  className="min-h-9 px-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white border border-[#4A2E1B] text-xs font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <BookOpen className="w-3.5 h-3.5" /> Chọn món nấu
+                </button>
+              </div>
             </div>
           )}
 

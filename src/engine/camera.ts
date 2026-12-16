@@ -1,3 +1,4 @@
+import { KITCHEN_DEPTH } from '../constants/balance';
 import type { GridSize } from '../types/game';
 import { HALF_H, HALF_W, tileCenterToWorld } from './isoMath';
 
@@ -15,18 +16,18 @@ export interface CameraState {
 }
 
 export function getMinZoomForGrid(gridSize: GridSize): number {
-  return Math.max(MIN_CAMERA_ZOOM, Math.min(0.45, 7.6 / (gridSize + 3)));
+  return Math.max(MIN_CAMERA_ZOOM, Math.min(0.42, 7.6 / (gridSize + KITCHEN_DEPTH + 1)));
 }
 
 export function createCameraForGrid(gridSize: GridSize, isMobileViewport = false): CameraState {
-  const center = tileCenterToWorld(gridSize * 0.5, gridSize * 0.5);
-  // Tự động căn mức zoom toàn cảnh vừa mắt theo kích thước mặt bằng (8x8 -> 46x46)
-  const baseScale = isMobileViewport ? 0.82 : 1.12;
-  const sizeFactor = Math.min(1.15, Math.max(0.18, 10.2 / (gridSize + 1.5)));
+  // Căn giữa hài hòa bao trọn Sảnh chính + Phòng Nhà bếp 5 ô bên phải + Gian hàng Quay Hòm bên trái
+  const center = tileCenterToWorld(gridSize * 0.5 + KITCHEN_DEPTH * 0.34, gridSize * 0.5);
+  const baseScale = isMobileViewport ? 0.78 : 1.06;
+  const sizeFactor = Math.min(1.12, Math.max(0.17, 10.2 / (gridSize + 3.2)));
   const zoom = clampZoom(baseScale * sizeFactor, gridSize);
   return {
     x: center.wx,
-    y: center.wy - 14,
+    y: center.wy - 10,
     zoom,
   };
 }
@@ -36,11 +37,11 @@ export function clampZoom(zoom: number, gridSize: GridSize = 46): number {
   return Math.min(MAX_CAMERA_ZOOM, Math.max(minZ, zoom));
 }
 
-// Giới hạn vùng kéo Pan động theo kích thước bản đồ (8×8 -> 46×46) để xem đủ 4 góc & Gian hàng Quay Hòm
+// Giới hạn vùng kéo Pan động bao trọn Sảnh chính + Nhà bếp 5 ô + Vỉa hè 4 ô + Gian hàng Quay Hòm
 export function clampCameraToGrid(cam: CameraState, gridSize: GridSize): CameraState {
-  const maxSpanX = (gridSize + 10) * HALF_W;
-  const minY = -180;
-  const maxY = (gridSize * 2 + 12) * HALF_H;
+  const maxSpanX = (gridSize + KITCHEN_DEPTH + 10) * HALF_W;
+  const minY = -190;
+  const maxY = (gridSize * 2 + KITCHEN_DEPTH + 12) * HALF_H;
   return {
     x: Math.min(maxSpanX, Math.max(-maxSpanX, cam.x)),
     y: Math.min(maxY, Math.max(minY, cam.y)),

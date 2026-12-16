@@ -3,7 +3,7 @@ import { AUTO_SAVE_INTERVAL_MS, getExpRequiredForLevel } from '../constants/bala
 import { soundEngine } from '../engine/audio';
 import { getEffectiveVisualSeason, getSeasonDef } from '../engine/seasonEngine';
 import type {
-  AppScreen, AudioSettings, BuildDraft, ChibiAppearance, ConsumableId,
+  AppScreen, AudioSettings, AutoCookFilterMode, BuildDraft, ChibiAppearance, ConsumableId,
   FloatingText, FloorHazard, GridPos, GridSize,
   OfflineReport, OwnerProfile, PlacedFurniture,
   PlayerStats, RecipeMastery, SeasonId, StaffMember, TutorialStep,
@@ -68,8 +68,11 @@ export interface GameStoreState {
   payrollElapsedSec: number;
   unpaidSalaryDebt: number;
   customersServedCount: number;
+  wellingtonPlatesCounter: number;
   goldenFountainElapsedSec: number;
   goldenHourUntil: number;
+  autoCookEnabled: boolean;
+  autoCookFilter: AutoCookFilterMode;
   previewSeasonId: SeasonId | null;
   lastSavedAt: number;
   offlineReport: OfflineReport | null;
@@ -130,6 +133,15 @@ export const gameActions = {
   ...gachaActions,
   ...buildSimActions,
   showToast,
+
+  setAutoCookEnabled(enabled: boolean): void {
+    setState({ autoCookEnabled: enabled });
+    showToast(enabled ? 'Đã BẬT Tự động nấu cho phòng Nhà bếp!' : 'Đã TẮT Tự động nấu!');
+  },
+
+  setAutoCookFilter(filter: AutoCookFilterMode): void {
+    setState({ autoCookFilter: filter });
+  },
 
   setPreviewSeason(seasonId: SeasonId | null): void {
     const visualSeason = getEffectiveVisualSeason(seasonId);

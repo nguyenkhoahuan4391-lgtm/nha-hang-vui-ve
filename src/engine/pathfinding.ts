@@ -1,10 +1,10 @@
-import { SIDEWALK_TOTAL_ROWS } from '../constants/balance';
-import { CATALOG_MAP, getDoorSpan } from '../constants/starterData';
+import { KITCHEN_DEPTH, SIDEWALK_TOTAL_ROWS } from '../constants/balance';
+import { CATALOG_MAP, getDoorSpan, getKitchenDoorSpan } from '../constants/starterData';
 import type { Direction, FurnitureCatalogItem, GridPos, GridSize, PlacedFurniture } from '../types/game';
 import { getRotatedSpan } from './isoMath';
 
 // ============================================================================
-// PATHFINDING A* V2.1.3: NỘI THẤT <-> CỬA ĐÔI 2 Ô <-> TRỌN 4 HÀNG VỈA HÈ
+// PATHFINDING A* V2.2: SẢNH CHÍNH <-> CỬA THÔNG 2 Ô <-> NHÀ BẾP 5 Ô & VỈA HÈ 4 Ô
 // ============================================================================
 
 export interface PathResult {
@@ -14,15 +14,18 @@ export interface PathResult {
 
 export interface NavigationGrid {
   size: GridSize;
-  rows: number; // gridSize + 4 (sàn trong quán + trọn 4 hàng vỉa hè)
+  cols: number; // gridSize + KITCHEN_DEPTH (5 ô Nhà bếp bên phải)
+  rows: number; // gridSize + SIDEWALK_TOTAL_ROWS (4 hàng vỉa hè)
   doorGx: number;
   doorLeft: number;
   doorRight: number;
+  kitchenDoorTop: number;
+  kitchenDoorBottom: number;
   version: number;
-  cells: Uint8Array; // 0 = đi được, 1 = vật cản cứng, 2 = ghế ngồi
+  cells: Uint8Array; // 0 = đi được, 1 = vật cản cứng / góc ngoài Nhà bếp, 2 = ghế ngồi
 }
 
-const MAX_PATH_CACHE_SIZE = 640;
+const MAX_PATH_CACHE_SIZE = 720;
 const pathCache = new Map<string, PathResult>();
 let cachedVersion = -1;
 
@@ -33,14 +36,31 @@ const ORTHO_DIRS: readonly GridPos[] = [
   { gx: 0, gy: -1 },
 ];
 
+type NavRegion = 'indoor' | 'kitchen' | 'outdoor';
+
+function getNavRegion(nav: NavigationGrid, gx: number, gy: number): NavRegion {
+  if (gx >= nav.size) return 'kitchen';
+  if (gy >= nav.size) return 'outdoor';
+  return 'indoor';
+}
+
 export function buildNavigationGrid(
   size: GridSize,
   furniture: readonly PlacedFurniture[],
   version: number,
   catalogLookup: (itemId: string) => FurnitureCatalogItem | undefined = (id) => CATALOG_MAP.get(id)
 ): NavigationGrid {
+  const cols = size + KITCHEN_DEPTH;
   const rows = size + SIDEWALK_TOTAL_ROWS;
-  const cells = new Uint8Array(size * rows);
+  const cells = new Uint8Array(cols * rows);
+
+  // Góc chết ngoài mặt trước phòng Nhà bếp (gx >= size && gy >= size) là bãi cỏ/vỉa hè không đi qua
+  for (let gy = size; gy < rows; gy++) {
+    for (let gx = size; gx < cols; gx++) {
+      cells[gy * cols + gx] = 1;
+    }
+  }
+
   for (const item of furniture) {
     const meta = catalogLookup(item.itemId);
     if (!meta || meta.category === 'floor' || meta.category === 'wall') continue;
@@ -50,18 +70,33 @@ export function buildNavigationGrid(
       for (let dy = 0; dy < spanY; dy++) {
         const tx = item.gx + dx;
         const ty = item.gy + dy;
-        if (tx >= 0 && tx < size && ty >= 0 && ty < rows) {
-          cells[ty * size + tx] = code;
+        if (tx >= 0 && tx < cols && ty >= 0 && ty < rows) {
+          cells[ty * cols + tx] = code;
         }
       }
     }
   }
+
   const door = getDoorSpan(size);
-  return { size, rows, doorGx: door.leftGx, doorLeft: door.leftGx, doorRight: door.rightGx, version, cells };
+  const kDoor = getKitchenDoorSpan(size);
+  return {
+    size,
+    cols,
+    rows,
+    doorGx: door.leftGx,
+    doorLeft: door.leftGx,
+    doorRight: door.rightGx,
+    kitchenDoorTop: kDoor.topGy,
+    kitchenDoorBottom: kDoor.bottomGy,
+    version,
+    cells,
+  };
 }
 
 export function isInsideNav(nav: NavigationGrid, gx: number, gy: number): boolean {
-  return gx >= 0 && gx < nav.size && gy >= 0 && gy < nav.rows;
+  if (gx < 0 || gx >= nav.cols || gy < 0 || gy >= nav.rows) return false;
+  if (gx >= nav.size && gy >= nav.size) return false;
+  return true;
 }
 
 export function isInsideGrid(size: number, gx: number, gy: number): boolean {
@@ -70,19 +105,19 @@ export function isInsideGrid(size: number, gx: number, gy: number): boolean {
 
 export function isWalkableCell(nav: NavigationGrid, gx: number, gy: number): boolean {
   if (!isInsideNav(nav, gx, gy)) return false;
-  return nav.cells[gy * nav.size + gx] === 0;
+  return nav.cells[gy * nav.cols + gx] === 0;
 }
 
 export function isPassableCell(nav: NavigationGrid, gx: number, gy: number): boolean {
   if (!isInsideNav(nav, gx, gy)) return false;
-  const v = nav.cells[gy * nav.size + gx];
+  const v = nav.cells[gy * nav.cols + gx];
   return v === 0 || v === 2;
 }
 
 export function findNearestWalkableTile(nav: NavigationGrid, gx: number, gy: number): GridPos | null {
   const sx = Math.round(gx);
   const sy = Math.round(gy);
-  const wantOutdoor = sy >= nav.size;
+  const wantRegion = getNavRegion(nav, sx, sy);
   if (isPassableCell(nav, sx, sy)) return { gx: sx, gy: sy };
   for (let r = 1; r <= 4; r++) {
     for (let dx = -r; dx <= r; dx++) {
@@ -91,7 +126,7 @@ export function findNearestWalkableTile(nav: NavigationGrid, gx: number, gy: num
         const nx = sx + dx;
         const ny = sy + dy;
         if (!isPassableCell(nav, nx, ny)) continue;
-        if ((ny >= nav.size) !== wantOutdoor) continue;
+        if (getNavRegion(nav, nx, ny) !== wantRegion) continue;
         return { gx: nx, gy: ny };
       }
     }
@@ -99,11 +134,16 @@ export function findNearestWalkableTile(nav: NavigationGrid, gx: number, gy: num
   return null;
 }
 
-function canCrossFrontWall(nav: NavigationGrid, cx: number, cy: number, ny: number): boolean {
-  const crossingOut = cy === nav.size - 1 && ny === nav.size;
-  const crossingIn = cy === nav.size && ny === nav.size - 1;
-  if (!crossingOut && !crossingIn) return true;
-  return cx === nav.doorLeft || cx === nav.doorRight;
+function canCrossWalls(nav: NavigationGrid, cx: number, cy: number, nx: number, ny: number): boolean {
+  // 1. Cửa chính 2 ô giữa Sảnh chính (gy = size - 1) <-> Vỉa hè (gy = size)
+  if ((cy === nav.size - 1 && ny === nav.size) || (cy === nav.size && ny === nav.size - 1)) {
+    if (cx !== nav.doorLeft && cx !== nav.doorRight) return false;
+  }
+  // 2. Cửa thông 2 ô giữa Sảnh chính (gx = size - 1) <-> Nhà bếp (gx = size)
+  if ((cx === nav.size - 1 && nx === nav.size) || (cx === nav.size && nx === nav.size - 1)) {
+    if (cy !== nav.kitchenDoorTop && cy !== nav.kitchenDoorBottom) return false;
+  }
+  return true;
 }
 
 export function findPathAStar(
@@ -119,12 +159,8 @@ export function findPathAStar(
   const tx = Math.round(goalGx);
   const ty = Math.round(goalGy);
 
-  if (!isInsideNav(nav, sx, sy) || !isInsideNav(nav, tx, ty)) {
-    return { path: [], blocked: true };
-  }
-  if (sx === tx && sy === ty) {
-    return { path: [], blocked: false };
-  }
+  if (!isInsideNav(nav, sx, sy) || !isInsideNav(nav, tx, ty)) return { path: [], blocked: true };
+  if (sx === tx && sy === ty) return { path: [], blocked: false };
 
   if (cachedVersion !== nav.version) {
     pathCache.clear();
@@ -135,22 +171,22 @@ export function findPathAStar(
   const hit = pathCache.get(cacheKey);
   if (hit) return hit;
 
-  const goalCell = nav.cells[ty * nav.size + tx];
+  const goalCell = nav.cells[ty * nav.cols + tx];
   if (!allowGoalOccupied && goalCell === 1) {
     const res: PathResult = { path: [], blocked: true };
     storeCache(cacheKey, res);
     return res;
   }
 
-  const total = nav.size * nav.rows;
+  const total = nav.cols * nav.rows;
   const gScore = new Float32Array(total).fill(Infinity);
   const fScore = new Float32Array(total).fill(Infinity);
-  const cameFrom = new Int16Array(total).fill(-1);
+  const cameFrom = new Int32Array(total).fill(-1);
   const closed = new Uint8Array(total);
   const openList: number[] = [];
 
-  const startIdx = sy * nav.size + sx;
-  const goalIdx = ty * nav.size + tx;
+  const startIdx = sy * nav.cols + sx;
+  const goalIdx = ty * nav.cols + tx;
   gScore[startIdx] = 0;
   fScore[startIdx] = Math.abs(tx - sx) + Math.abs(ty - sy);
   openList.push(startIdx);
@@ -160,10 +196,10 @@ export function findPathAStar(
     let currentIdx = openList[0];
     let bestF = fScore[currentIdx];
     for (let i = 1; i < openList.length; i++) {
-      const candidate = openList[i];
-      if (fScore[candidate] < bestF) {
-        bestF = fScore[candidate];
-        currentIdx = candidate;
+      const cand = openList[i];
+      if (fScore[cand] < bestF) {
+        bestF = fScore[cand];
+        currentIdx = cand;
         bestPos = i;
       }
     }
@@ -175,7 +211,7 @@ export function findPathAStar(
       const path: GridPos[] = [];
       let cur = goalIdx;
       while (cur !== startIdx && cur !== -1) {
-        path.push({ gx: cur % nav.size, gy: Math.floor(cur / nav.size) });
+        path.push({ gx: cur % nav.cols, gy: Math.floor(cur / nav.cols) });
         cur = cameFrom[cur];
       }
       path.reverse();
@@ -185,21 +221,20 @@ export function findPathAStar(
     }
 
     closed[currentIdx] = 1;
-    const cx = currentIdx % nav.size;
-    const cy = Math.floor(currentIdx / nav.size);
+    const cx = currentIdx % nav.cols;
+    const cy = Math.floor(currentIdx / nav.cols);
 
     for (const d of ORTHO_DIRS) {
       const nx = cx + d.gx;
       const ny = cy + d.gy;
       if (!isInsideNav(nav, nx, ny)) continue;
-      if (!canCrossFrontWall(nav, cx, cy, ny)) continue;
+      if (!canCrossWalls(nav, cx, cy, nx, ny)) continue;
 
-      const nIdx = ny * nav.size + nx;
+      const nIdx = ny * nav.cols + nx;
       if (closed[nIdx]) continue;
 
       const isGoal = nIdx === goalIdx;
       const cellVal = nav.cells[nIdx];
-      // Ô trống (0) chi phí 1; ghế ngồi (2) cho phép lách qua với chi phí cao hơn (+4) để không kẹt lối đi
       if (cellVal === 1 && !(isGoal && allowGoalOccupied)) continue;
 
       const stepCost = cellVal === 2 ? 4 : 1;
@@ -208,9 +243,7 @@ export function findPathAStar(
         cameFrom[nIdx] = currentIdx;
         gScore[nIdx] = tentativeG;
         fScore[nIdx] = tentativeG + Math.abs(tx - nx) + Math.abs(ty - ny);
-        if (!openList.includes(nIdx)) {
-          openList.push(nIdx);
-        }
+        if (!openList.includes(nIdx)) openList.push(nIdx);
       }
     }
   }
@@ -237,7 +270,7 @@ export function findPathToFurnitureInteraction(
     { gx: target.gx + spanX, gy: target.gy + spanY },
   ];
   const frontVec = directionToVector(target.rotation);
-  const targetIsOutdoor = target.gy >= nav.size;
+  const targetRegion = getNavRegion(nav, target.gx, target.gy);
 
   for (let dx = 0; dx < spanX; dx++) {
     orthoCandidates.push({ gx: target.gx + dx, gy: target.gy - 1 });
@@ -252,7 +285,7 @@ export function findPathToFurnitureInteraction(
   const centerFy = target.gy + spanY * 0.5;
   const filterSide = (c: GridPos, allowChair: boolean) => {
     if (allowChair ? !isPassableCell(nav, c.gx, c.gy) : !isWalkableCell(nav, c.gx, c.gy)) return false;
-    return (c.gy >= nav.size) === targetIsOutdoor;
+    return getNavRegion(nav, c.gx, c.gy) === targetRegion;
   };
   const sortCands = (list: GridPos[]) =>
     list.sort((a, b) => {
@@ -260,13 +293,11 @@ export function findPathToFurnitureInteraction(
       const bFront = (b.gx + 0.5 - centerFx) * frontVec.gx + (b.gy + 0.5 - centerFy) * frontVec.gy;
       if (Math.abs(bFront - aFront) > 0.25) return bFront - aFront;
       return (
-        Math.abs(a.gx - startGx) +
-        Math.abs(a.gy - startGy) -
+        Math.abs(a.gx - startGx) + Math.abs(a.gy - startGy) -
         (Math.abs(b.gx - startGx) + Math.abs(b.gy - startGy))
       );
     });
 
-  // Ưu tiên 1: ô trống trực giao -> 2: ô trống góc chéo (bếp/quầy sát góc tường (0,0)) -> 3: ô có ghế
   const tiers: GridPos[][] = [
     sortCands(orthoCandidates.filter((c) => filterSide(c, false))),
     sortCands(diagCandidates.filter((c) => filterSide(c, false))),
@@ -285,20 +316,15 @@ export function findPathToFurnitureInteraction(
       if (!res.blocked) return res;
     }
   }
-
   return { path: [], blocked: true };
 }
 
 export function directionToVector(dir: Direction): GridPos {
   switch (dir) {
-    case 0:
-      return { gx: 1, gy: 0 };
-    case 1:
-      return { gx: 0, gy: 1 };
-    case 2:
-      return { gx: -1, gy: 0 };
-    case 3:
-      return { gx: 0, gy: -1 };
+    case 0: return { gx: 1, gy: 0 };
+    case 1: return { gx: 0, gy: 1 };
+    case 2: return { gx: -1, gy: 0 };
+    case 3: return { gx: 0, gy: -1 };
   }
 }
 

@@ -7,10 +7,10 @@ import { CATALOG_MAP } from '../constants/starterData';
 import { checkRecipeUnlocked, RECIPE_MAP } from '../data/recipes';
 import { soundEngine } from '../engine/audio';
 import {
-  applyExpAndLevelUp,
-  computeBatchServings,
-  computeEffectiveCookTimeMs,
-} from '../engine/cookingEngine';
+  computeEffectiveStoveCookCost,
+  computeEffectiveStoveCookTimeWithAurasMs,
+} from '../engine/autoCookEngine';
+import { applyExpAndLevelUp, computeBatchServings } from '../engine/cookingEngine';
 import { findAvailableCounterForRecipe } from '../engine/simTaskRouter';
 import { findAvailableCountersForRecipe } from '../engine/simStaffActions';
 import type { FloatingText } from '../types/game';
@@ -120,18 +120,12 @@ export function createCookingAndStaffActions(
         return;
       }
 
-      // Lẩu Gà Lá É: tiết kiệm 50% tiền vốn nguyên liệu
-      const baseCost =
-        recipe.exclusivePassive === 'chicken_hotpot_50cost'
-          ? Math.max(1, Math.round(recipe.ingredientCost * 0.5))
-          : recipe.ingredientCost;
-
-      // Bếp Lò Rồng Đỏ: hoàn lại ngay 25% tiền vốn mỗi lần bật bếp
+      const hadPrepBuff = Boolean(stove.stoveState?.prepDiscountReady);
+      const baseCost = computeEffectiveStoveCookCost(recipe, stove);
       const isDragonStove = CATALOG_MAP.get(stove.itemId)?.passiveId === 'dragon_stove_40';
       const dragonRefund = isDragonStove ? Math.round(baseCost * 0.25) : 0;
       const netCost = Math.max(1, baseCost - dragonRefund);
 
-      // Cho phép âm tối đa -500 Xu riêng cho tiền vốn nguyên liệu nấu món
       if (!canAffordCookingIngredient(s.coins, netCost)) {
         showToast(
           `Vượt hạn mức nợ tối đa ${MAX_DEBT_COINS} Xu! Hãy chờ thu thêm Xu trước khi đặt nấu.`
@@ -143,7 +137,7 @@ export function createCookingAndStaffActions(
       const isTutorialFirstBatch = s.tutorialStep === 1 && s.stats.totalBatchesCooked === 0;
       const cookMs = isTutorialFirstBatch
         ? 5_000
-        : computeEffectiveCookTimeMs(recipe, stove.itemId, s.staff);
+        : computeEffectiveStoveCookTimeWithAurasMs(recipe, stove, s.furniture, s.staff);
       const servings = computeBatchServings(recipe, s.recipeMastery);
 
       setState({
@@ -160,6 +154,7 @@ export function createCookingAndStaffActions(
                   finishAt: now + cookMs,
                   servingsReady: servings,
                   status: 'cooking',
+                  prepDiscountReady: false,
                 },
               }
             : f
@@ -169,15 +164,21 @@ export function createCookingAndStaffActions(
       pushFloatingText(
         stove.gx,
         stove.gy,
-        dragonRefund > 0 ? `-${netCost} Xu (Hoàn 25%)` : `-${netCost} Xu`,
+        hadPrepBuff
+          ? `-${netCost} Xu (Chuẩn Bị Sẵn!)`
+          : dragonRefund > 0
+            ? `-${netCost} Xu (Hoàn 25%)`
+            : `-${netCost} Xu`,
         '#EA580C'
       );
       showToast(
         isTutorialFirstBatch
           ? `⚡ Tăng tốc hướng dẫn! ${recipe.name} sẽ chín sau 5 giây!`
-          : dragonRefund > 0
-            ? `🐉 Long Hỏa Cấp Tốc! Đang nấu ${recipe.name} (-40% giờ, hoàn ${dragonRefund} Xu)!`
-            : `Đang nấu ${recipe.name} (${servings} đĩa)!`
+          : hadPrepBuff
+            ? `🔪 Chuẩn Bị Sẵn! Đang nấu ${recipe.name} (-30% giờ & -30% vốn)!`
+            : dragonRefund > 0
+              ? `🐉 Long Hỏa Cấp Tốc! Đang nấu ${recipe.name} (-40% giờ, hoàn ${dragonRefund} Xu)!`
+              : `Đang nấu ${recipe.name} (${servings} đĩa)!`
       );
     },
 

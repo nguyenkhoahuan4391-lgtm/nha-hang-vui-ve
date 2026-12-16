@@ -5,6 +5,7 @@ import { GACHA_EXCLUSIVE_STAFF_MAP } from '../data/gachaExclusives';
 import { RECIPE_MAP } from '../data/recipes';
 import { soundEngine } from '../engine/audio';
 import type { GachaSpinResult } from '../types/game';
+import { getInventoryItemSellPrice } from '../utils/inventorySell';
 import {
   applyCoinIncomeWithDebtRepayment,
   canAffordPositivePurchase,
@@ -219,6 +220,38 @@ export function createGachaActions(
         staff: s.staff.map((m) => (m.id === staffId ? { ...m, isReserve: true } : m)),
       });
       showToast(`Đã chuyển ${target.name} vào Danh sách dự bị (tạm ngừng tính lương 15p).`);
+    },
+
+    sellInventoryItem(itemId: string, qty: number): void {
+      const s = getState();
+      const owned = s.inventory[itemId] ?? 0;
+      const sellCount = Math.min(owned, Math.max(0, Math.floor(qty)));
+      const meta = CATALOG_MAP.get(itemId);
+      if (!meta || sellCount <= 0) return;
+
+      const unitPrice = getInventoryItemSellPrice(meta);
+      const totalGain = unitPrice * sellCount;
+      const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, totalGain);
+      const nextInventory = { ...s.inventory };
+      const left = owned - sellCount;
+      if (left <= 0) delete nextInventory[itemId];
+      else nextInventory[itemId] = left;
+
+      soundEngine.playSfx('coin_gain');
+      setState({
+        coins: repaid.coins,
+        unpaidSalaryDebt: repaid.unpaidSalaryDebt,
+        inventory: nextInventory,
+        stats: {
+          ...s.stats,
+          totalCoinsEarned: s.stats.totalCoinsEarned + totalGain,
+        },
+      });
+      const debtNote =
+        repaid.repaidDebt > 0
+          ? ` (tự trừ bù ${repaid.repaidDebt.toLocaleString('vi-VN')} Xu nợ lương)`
+          : '';
+      showToast(`+${totalGain.toLocaleString('vi-VN')} Xu từ việc bán ${meta.name} ×${sellCount}${debtNote}!`);
     },
   };
 }

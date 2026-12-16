@@ -59,6 +59,20 @@ export function drawAgentHeadgear(
     return;
   }
 
+  if (agent.exclusiveSkillId === 'kenji_dual_prep') {
+    // Băng đô trắng viền chỉ vàng của Nghệ Nhân Kenji Kyoto
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(hx - 11.5, hy - 14.5, 23, 4.5, 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.3, '#D97706');
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.arc(hx, hy - 12.2, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
   if (agent.exclusiveSkillId === 'radius_clean_tip') {
     ctx.fillStyle = '#FDE68A';
     ctx.beginPath();
