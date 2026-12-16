@@ -4,11 +4,12 @@ import { GACHA_V222A_FURNITURE, GACHA_V222A_RECIPES, GACHA_V222A_STAFF } from '.
 import { GACHA_V222B_FURNITURE, GACHA_V222B_RECIPES, GACHA_V222B_STAFF } from './gachaExclusivesV222B';
 import { GACHA_V224A_FURNITURE, GACHA_V224A_RECIPES, GACHA_V224A_STAFF } from './gachaExclusivesV224A';
 import { GACHA_V224B_FURNITURE, GACHA_V224B_RECIPES, GACHA_V224B_STAFF } from './gachaExclusivesV224B';
+import { GACHA_V225_FURNITURE, GACHA_V225_RECIPES, GACHA_V225_STAFF } from './gachaExclusivesV225';
 import { GACHA_VENICE_FURNITURE, GACHA_VENICE_RECIPES, GACHA_VENICE_STAFF } from './gachaExclusivesVenice';
 
 // ============================================================================
-// 68 VẬT PHẨM ĐỘC QUYỀN TỪ 17 HÒM KHO BÁU CS2 (KHÔNG BÁN Ở SHOP THƯỜNG)
-// 34 Nội thất (Tím/Đỏ/Vàng/Kim Cương) + 17 Món Ăn Độc Quyền + 17 Nhân Viên Huyền Thoại
+// 72 VẬT PHẨM ĐỘC QUYỀN TỪ 18 HÒM KHO BÁU CS2 (KHÔNG BÁN Ở SHOP THƯỜNG)
+// 36 Nội thất (Tím/Đỏ/Vàng/Xanh Lam) + 18 Món Ăn Độc Quyền + 18 Nhân Viên Huyền Thoại
 // ============================================================================
 
 const CORE_GACHA_FURNITURE: readonly FurnitureCatalogItem[] = [
@@ -111,6 +112,7 @@ export const GACHA_EXCLUSIVE_FURNITURE: readonly FurnitureCatalogItem[] = [
   ...GACHA_VENICE_FURNITURE,
   ...GACHA_V224A_FURNITURE,
   ...GACHA_V224B_FURNITURE,
+  ...GACHA_V225_FURNITURE,
 ];
 
 const CORE_GACHA_RECIPES: readonly RecipeDef[] = [
@@ -164,6 +166,7 @@ export const GACHA_EXCLUSIVE_RECIPES: readonly RecipeDef[] = [
   ...GACHA_VENICE_RECIPES,
   ...GACHA_V224A_RECIPES,
   ...GACHA_V224B_RECIPES,
+  ...GACHA_V225_RECIPES,
 ];
 
 const CORE_GACHA_STAFF: readonly StaffMember[] = [
@@ -222,6 +225,7 @@ export const GACHA_EXCLUSIVE_STAFF: readonly StaffMember[] = [
   ...GACHA_VENICE_STAFF,
   ...GACHA_V224A_STAFF,
   ...GACHA_V224B_STAFF,
+  ...GACHA_V225_STAFF,
 ];
 
 export const GACHA_EXCLUSIVE_STAFF_MAP: ReadonlyMap<string, StaffMember> = new Map(

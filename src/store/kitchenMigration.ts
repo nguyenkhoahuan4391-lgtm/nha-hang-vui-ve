@@ -6,7 +6,7 @@ import {
 } from '../constants/starterData';
 import { getRotatedSpan } from '../engine/isoMath';
 import type { GridSize, PlacedFurniture } from '../types/game';
-import { canPlaceFurnitureAt, rescueDoorwayBlockedFurniture } from './placementHelpers';
+import { canPlaceFurnitureAt } from './placementHelpers';
 
 // ============================================================================
 // TỰ ĐỘNG DI CHUYỂN BẾP TỪ SAVE CŨ SANG PHÒNG NHÀ BẾP & TỊNH TIẾN KHI MỞ RỘNG
@@ -126,26 +126,19 @@ export function migrateLegacyStovesToKitchen(
   };
 }
 
+import { shiftRestaurantLayoutCenteredOnDoor } from '../engine/expansionShift';
+
 export function shiftKitchenAndSidewalkOnResize(
   oldSize: GridSize,
   newSize: GridSize,
   furniture: readonly PlacedFurniture[],
   inventory: Readonly<Record<string, number>>
 ): KitchenMigrationResult {
-  const delta = newSize - oldSize;
-  const shifted: PlacedFurniture[] = furniture.map((item) => {
-    if (item.gy >= oldSize) return { ...item, gy: item.gy + delta };
-    if (item.gx >= oldSize) return { ...item, gx: item.gx + delta };
-    return item;
-  });
-
-  const rescued = rescueDoorwayBlockedFurniture(newSize, shifted, inventory);
-  const kitchenMigrated = migrateLegacyStovesToKitchen(newSize, rescued.furniture, rescued.inventory);
-
+  const shifted = shiftRestaurantLayoutCenteredOnDoor(oldSize, newSize, furniture, inventory, []);
   return {
-    furniture: kitchenMigrated.furniture,
-    inventory: kitchenMigrated.inventory,
-    movedCount: kitchenMigrated.movedCount,
-    rescuedCount: rescued.rescuedCount + kitchenMigrated.rescuedCount,
+    furniture: shifted.furniture,
+    inventory: shifted.inventory,
+    movedCount: shifted.relocatedKitchenStoves,
+    rescuedCount: shifted.rescuedCount,
   };
 }

@@ -229,4 +229,32 @@ l5_p_pot = cyl(0.16, 0.10, segs=12, z0=0.56)
 l5_a_hood = box(0.10, 0.60, 0.16, at=(-0.31, 0, 0.618))
 `,
   },
+  // ---- HÒM #18: ĐÀI THIÊN VĂN TINH TÚ (15.000 XU — KHUNG XANH LAM) ----
+  {
+    variant: 'gacha_stove_celestial_eclipse',
+    spanX: 1,
+    spanY: 1,
+    code: `
+l1_s_plinth = box(0.78, 0.76, 0.08, z0=0) | bevel(top_rim, 0.015, segs=1)
+l2_p_kiln = box(0.70, 0.68, 0.40, z0=0.08) | bevel(vertical, 0.04, segs=1)
+l2_a_star_door = box(0.024, 0.44, 0.24, at=(0.365, 0, 0.27))
+l3_s_rim = box(0.78, 0.76, 0.055, z0=0.48) | bevel(top_rim, 0.016, segs=1)
+l4_a_eclipse = cyl(0.23, 0.026, segs=12, z0=0.535)
+l5_p_cauldron = cyl(0.16, 0.11, segs=12, z0=0.561)
+l6_a_arc_hood = box(0.11, 0.62, 0.19, at=(-0.32, 0, 0.635)) | bevel(top_rim, 0.018, segs=1)
+`,
+  },
+  {
+    variant: 'gacha_decor_celestial_orb',
+    spanX: 1,
+    spanY: 1,
+    code: `
+l1_s_base = cyl(0.34, 0.10, segs=10, z0=0)
+l2_s_pedestal = cone(0.24, 0.15, 0.24, segs=10, z0=0.10)
+l3_a_collar = cyl(0.18, 0.05, segs=10, z0=0.34)
+l4_s_ring_bottom = cone(0.14, 0.27, 0.12, segs=12, z0=0.39)
+l5_p_orb = sphere(0.19, segs=12, at=(0, 0, 0.71))
+l6_a_crown = cone(0.09, 0.02, 0.12, segs=8, z0=0.91)
+`,
+  },
 ];

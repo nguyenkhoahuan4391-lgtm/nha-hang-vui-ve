@@ -8,11 +8,13 @@ import { soundEngine } from '../engine/audio';
 import { runAutoCookCycle } from '../engine/autoCookEngine';
 import { applyExpAndLevelUp, tickStaffStamina, tickStovesByClock } from '../engine/cookingEngine';
 import {
-  pickSeoulNeonSpotlightCounter,
-  resetHappyStreakOnWalkout,
-  tickHardAchievementTrackers,
+  pickSeoulNeonSpotlightCounter, resetHappyStreakOnWalkout, tickHardAchievementTrackers,
 } from '../engine/hardAchievementTracker';
-import type { OrderedDishItem } from '../types/game';
+import {
+  applyEclipseConstellationSync, applyOrionCravingStoveRescue,
+  CELESTIAL_TOTAL_CYCLE_SEC, getCelestialOrbStatus, hasCelestialOrb,
+} from '../engine/v225CelestialMechanics';
+import type { CuisineId, OrderedDishItem } from '../types/game';
 import { createDiningBillingActions } from './diningBillingActions';
 import {
   applyCoinIncomeWithDebtRepayment,
@@ -212,15 +214,28 @@ export function createSimTickActions(
       pushFloatingText(gx, gy, `🎩 +15% thể lực (${target.name})`, '#D97706');
     },
 
+    triggerOrionCravingRescue(waitingCuisines: readonly CuisineId[], gx: number, gy: number): void {
+      const s = getState();
+      const now = Date.now();
+      const res = applyOrionCravingStoveRescue(s.furniture, waitingCuisines, now, s.orionRescueCooldownUntil ?? 0);
+      if (!res.rescuedStoveUid) return;
+      setState({ furniture: res.furniture, orionRescueCooldownUntil: res.nextCooldownUntil }, true);
+      pushFloatingText(gx, gy, `🌙 Orion cứu đơn -45s (${res.rescuedDishName})!`, '#0284C7');
+    },
+
     tickRealtimeOneSecond(): void {
       const s = getState();
       if (s.appScreen !== 'playing' || !s.isPlayerInitialized) return;
       const now = Date.now();
-      const hasStaminaShield = s.furniture.some(
-        (f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'stamina_shield_50'
-      );
-      const stoveTick = tickStovesByClock(s.furniture, now);
-      const nextStaff = tickStaffStamina(s.staff, 1, hasStaminaShield);
+      const hasStaminaShield = s.furniture.some((f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'stamina_shield_50');
+      const rawStoveTick = tickStovesByClock(s.furniture, now);
+      const eclipseSync = applyEclipseConstellationSync(rawStoveTick.furniture, rawStoveTick.finishedStoveUids, now);
+      const syncedFurniture = eclipseSync.furniture;
+      const nextCelestialSec = hasCelestialOrb(syncedFurniture)
+        ? ((s.celestialCycleSec ?? 0) + 1) % CELESTIAL_TOTAL_CYCLE_SEC
+        : 0;
+      const orbStatus = getCelestialOrbStatus(syncedFurniture, nextCelestialSec);
+      const nextStaff = tickStaffStamina(s.staff, 1, hasStaminaShield, orbStatus.mercuryShieldActive);
       const aliveFloats =
         s.floatingTexts.length === 0
           ? s.floatingTexts
@@ -229,11 +244,14 @@ export function createSimTickActions(
               return filtered.length === s.floatingTexts.length ? s.floatingTexts : filtered;
             })();
 
-      if (stoveTick.newlyFinished > 0) soundEngine.playSfx('dish_ready');
-      const hasReadyStove = stoveTick.furniture.some((f) => f.stoveState?.status === 'ready');
+      if (rawStoveTick.newlyFinished > 0) soundEngine.playSfx('dish_ready');
+      if (eclipseSync.boostedCount > 0) {
+        showToast(`✨ Nhịp Chòm Sao: Lò Nguyệt Thực đẩy +20% tiến độ cho ${eclipseSync.boostedCount} bếp khác!`);
+      }
+      const hasReadyStove = syncedFurniture.some((f) => f.stoveState?.status === 'ready');
       const nextTut = s.tutorialStep === 1 && hasReadyStove ? 2 : s.tutorialStep;
 
-      const payrollInfo = computeTotalPayrollPerCycle(nextStaff, stoveTick.furniture);
+      const payrollInfo = computeTotalPayrollPerCycle(nextStaff, syncedFurniture, nextCelestialSec);
       let nextPayrollSec = payrollInfo.activeCount > 0 ? s.payrollElapsedSec + 1 : s.payrollElapsedSec;
       let nextCoins = s.coins;
       let nextDebt = s.unpaidSalaryDebt;
@@ -246,17 +264,13 @@ export function createSimTickActions(
         nextCoins = payRes.coins;
         nextDebt = payRes.unpaidSalaryDebt;
         if (payRes.addedDebt > 0) {
-          showToast(
-            `-${payRes.paidNow.toLocaleString('vi-VN')} Xu lương NV (thiếu ${payRes.addedDebt.toLocaleString('vi-VN')} Xu sẽ tự trừ bù)`
-          );
+          showToast(`-${payRes.paidNow.toLocaleString('vi-VN')} Xu lương NV (thiếu ${payRes.addedDebt.toLocaleString('vi-VN')} Xu sẽ tự trừ bù)`);
         } else if (payRes.paidNow > 0) {
           showToast(`-${payRes.paidNow.toLocaleString('vi-VN')} Xu lương định kỳ nhân viên`);
         }
       }
 
-      const hasGoldenFountain = stoveTick.furniture.some(
-        (f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'golden_fountain_hour'
-      );
+      const hasGoldenFountain = syncedFurniture.some((f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'golden_fountain_hour');
       let nextFountainSec = hasGoldenFountain ? s.goldenFountainElapsedSec + 1 : 0;
       let nextGoldenHourUntil = s.goldenHourUntil;
       if (hasGoldenFountain && nextFountainSec >= GOLDEN_FOUNTAIN_CYCLE_SEC) {
@@ -266,56 +280,29 @@ export function createSimTickActions(
         showToast('🦁 Lễ Hội Hoàng Kim! 30s Giờ Vàng: x2 khách, +20% tốc NV, +20% Xu & +30% EXP!');
       }
 
-      // Biển Hiệu Neon Hẻm Nướng Seoul: mỗi 45s bật Spotlight 30s lên Quầy tồn nhiều đĩa nhất (×2.5 chọn món)
-      const hasSeoulNeon = stoveTick.furniture.some(
-        (f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'seoul_neon_spotlight'
-      );
+      const hasSeoulNeon = syncedFurniture.some((f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'seoul_neon_spotlight');
       let nextSpotSec = hasSeoulNeon ? s.seoulSpotlightElapsedSec + 1 : 0;
       let nextSpotUid = hasSeoulNeon && s.seoulSpotlightUntil > now ? s.seoulSpotlightCounterUid : null;
       let nextSpotUntil = hasSeoulNeon && s.seoulSpotlightUntil > now ? s.seoulSpotlightUntil : 0;
       if (hasSeoulNeon && nextSpotSec >= 45) {
         nextSpotSec = 0;
-        const pickedSpot = pickSeoulNeonSpotlightCounter(stoveTick.furniture);
-        if (pickedSpot) {
-          nextSpotUid = pickedSpot;
-          nextSpotUntil = now + 30_000;
-        }
+        const pickedSpot = pickSeoulNeonSpotlightCounter(syncedFurniture);
+        if (pickedSpot) { nextSpotUid = pickedSpot; nextSpotUntil = now + 30_000; }
       }
 
-      const autoRes = runAutoCookCycle(
-        { ...s, furniture: stoveTick.furniture, staff: nextStaff, coins: nextCoins },
-        now
-      );
-      const finalFurniture = autoRes.changed ? autoRes.furniture : stoveTick.furniture;
-      if (autoRes.changed) {
-        nextCoins = autoRes.coins;
-        soundEngine.playSfx('cook_start');
-      }
+      const autoRes = runAutoCookCycle({ ...s, furniture: syncedFurniture, staff: nextStaff, coins: nextCoins }, now);
+      const finalFurniture = autoRes.changed ? autoRes.furniture : syncedFurniture;
+      if (autoRes.changed) { nextCoins = autoRes.coins; soundEngine.playSfx('cook_start'); }
 
-      const nextTrackers = tickHardAchievementTrackers(
-        s.hardTrackers,
-        finalFurniture,
-        nextStaff,
-        nextCoins,
-        payrollFired,
-        now
-      );
+      const nextTrackers = tickHardAchievementTrackers(s.hardTrackers, finalFurniture, nextStaff, nextCoins, payrollFired, now);
 
       setState(
         {
-          furniture: finalFurniture,
-          staff: nextStaff,
-          floatingTexts: aliveFloats,
-          tutorialStep: nextTut,
-          coins: nextCoins,
-          unpaidSalaryDebt: nextDebt,
-          payrollElapsedSec: nextPayrollSec,
-          goldenFountainElapsedSec: nextFountainSec,
-          goldenHourUntil: nextGoldenHourUntil,
-          seoulSpotlightElapsedSec: nextSpotSec,
-          seoulSpotlightCounterUid: nextSpotUid,
-          seoulSpotlightUntil: nextSpotUntil,
-          hardTrackers: nextTrackers,
+          furniture: finalFurniture, staff: nextStaff, floatingTexts: aliveFloats, tutorialStep: nextTut,
+          coins: nextCoins, unpaidSalaryDebt: nextDebt, payrollElapsedSec: nextPayrollSec,
+          goldenFountainElapsedSec: nextFountainSec, goldenHourUntil: nextGoldenHourUntil,
+          seoulSpotlightElapsedSec: nextSpotSec, seoulSpotlightCounterUid: nextSpotUid,
+          seoulSpotlightUntil: nextSpotUntil, celestialCycleSec: nextCelestialSec, hardTrackers: nextTrackers,
         },
         !payrollFired && !autoRes.changed && nextTut === s.tutorialStep
       );

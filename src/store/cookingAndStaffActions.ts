@@ -147,7 +147,8 @@ export function createCookingAndStaffActions(
         : computeEffectiveStoveCookTimeWithAurasMs(
             recipe, stove, s.furniture, s.staff, s.awakenedDishes
           );
-      const servings = computeBatchServings(recipe, s.recipeMastery, s.awakenedDishes, stove.itemId, hasVeniceChandelier(s.furniture));
+      const hadStarSeal = Boolean(stove.stoveState?.celestialStarSeal);
+      const servings = computeBatchServings(recipe, s.recipeMastery, s.awakenedDishes, stove.itemId, hasVeniceChandelier(s.furniture), hadStarSeal);
 
       setState({
         coins: s.coins - netCost,
@@ -166,6 +167,7 @@ export function createCookingAndStaffActions(
                   comalStreakCount: computeNextComalStreak(stove, now),
                   comalLastIdleAt: null,
                   cookedInSlowMode: recipe.cookTimeSec > 300,
+                  celestialStarSeal: false,
                 },
               }
             : f

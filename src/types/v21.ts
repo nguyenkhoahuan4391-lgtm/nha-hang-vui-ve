@@ -93,7 +93,9 @@ export type ExclusiveItemPassiveId =
   | 'nordic_fjord_stove'
   | 'nordic_lighthouse_lure'
   | 'diamond_prism_counter'
-  | 'diamond_ice_table';
+  | 'diamond_ice_table'
+  | 'celestial_eclipse_sync'
+  | 'celestial_zodiac_cycle';
 
 export type ExclusiveDishPassiveId =
   | 'pho_hot_stone'
@@ -113,7 +115,8 @@ export type ExclusiveDishPassiveId =
   | 'fiesta_lobster_tacos_sweet35'
   | 'morocco_lamb_tagine_slow12'
   | 'nordic_smoked_salmon_restock5'
-  | 'diamond_beluga_wagyu_mastery';
+  | 'diamond_beluga_wagyu_mastery'
+  | 'celestial_brittany_galaxy';
 
 export type ExclusiveStaffSkillId =
   | 'dual_tray_carry'
@@ -133,7 +136,8 @@ export type ExclusiveStaffSkillId =
   | 'mateo_compress_overflow6'
   | 'yasmin_urgent_rescue'
   | 'bjorn_chain_pour_counter'
-  | 'celestine_prism_butler';
+  | 'celestine_prism_butler'
+  | 'orion_orbital_kitchen_balance';
 
 export interface GachaBoxRewardEntry {
   kind: GachaRewardKind;

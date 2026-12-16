@@ -42,6 +42,7 @@ export interface SimulationCallbacks {
   onChefAutoServeStove: (stoveUid: string, staffId?: string, preferredCounterUid?: string) => void;
   onMinJaeDirectServeStove?: (stoveUid: string, staffId: string) => OrderedDishItem | null;
   onHenriHealStaff?: (henriStaffId: string, gx: number, gy: number) => void;
+  onOrionCravingRescue?: (waitingCuisines: readonly CuisineId[], gx: number, gy: number) => void;
   onConsumeMinhChauFastEat?: (tableUid: string) => void;
   onCustomerWalkout?: () => void;
   onCleanFloorHazard: (hazardId: string) => void;

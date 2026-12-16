@@ -89,6 +89,8 @@ const SCULTA_SUPPORTED_VARIANTS: ReadonlySet<FurnitureVisualVariant> = new Set<F
   'gacha_decor_nordic_lighthouse',
   'gacha_counter_diamond_prism',
   'gacha_table_diamond_ice',
+  'gacha_stove_celestial_eclipse',
+  'gacha_decor_celestial_orb',
 ]);
 
 interface BakedScultaEntry {

@@ -10,10 +10,9 @@ import {
 } from '../engine/customerReviews';
 import { applyCustomerPaidToHardTrackers, resetHappyStreakOnWalkout } from '../engine/hardAchievementTracker';
 import {
-  applyBelugaCounterMasteryBoost,
-  applyDiamondTablePayrollRefund,
-  applyPinataComboProgress,
+  applyBelugaCounterMasteryBoost, applyDiamondTablePayrollRefund, applyPinataComboProgress,
 } from '../engine/v224Mechanics';
+import { extendActiveBuffsFromBrittany, getCelestialOrbStatus } from '../engine/v225CelestialMechanics';
 import { applyRisottoMarksOnCounters } from '../engine/veniceMechanics';
 import type { CuisineId, OrderedDishItem, PlacedFurniture } from '../types/game';
 import {
@@ -53,31 +52,16 @@ export function createDiningBillingActions(
     ): OrderedDishItem[] {
       const s = getState();
       const now = Date.now();
-      const targetQty = Math.min(4, Math.max(1, Math.round(wantedCount)));
-      const nextFurniture = s.furniture.map((f) => ({
-        ...f,
-        counterState: f.counterState ? { ...f.counterState } : undefined,
-      }));
+      const baseQty = Math.min(4, Math.max(1, Math.round(wantedCount)));
+      const orbNow = getCelestialOrbStatus(s.furniture, s.celestialCycleSec ?? 0);
+      const targetQty = baseQty === 1 && orbNow.active && orbNow.phase === 'venus' ? 2 : baseQty;
+      const nextFurniture = s.furniture.map((f) => ({ ...f, counterState: f.counterState ? { ...f.counterState } : undefined }));
       const hasPhoenixAura = hasPhoenixBuddhaStocked(nextFurniture);
-
-      const stocked = () =>
-        nextFurniture.filter(
-          (f) =>
-            CATALOG_MAP.get(f.itemId)?.category === 'counter' &&
-            f.counterState?.recipeId &&
-            f.counterState.servingsRemaining > 0
-        );
-
+      const stocked = () => nextFurniture.filter((f) => CATALOG_MAP.get(f.itemId)?.category === 'counter' && f.counterState?.recipeId && f.counterState.servingsRemaining > 0);
       const availableInitial = stocked();
       if (availableInitial.length === 0) return [];
-
-      // Kiểm tra Quầy đang được bật đèn Neon Spotlight (×2.5 trọng số ưu tiên chọn món)
-      const activeSpotUid =
-        s.seoulSpotlightCounterUid && s.seoulSpotlightUntil > now
-          ? s.seoulSpotlightCounterUid
-          : null;
-      const spotCounter = activeSpotUid ? availableInitial.find((c) => c.uid === activeSpotUid) : undefined;
-      const spotRecipeId = spotCounter?.counterState?.recipeId ?? null;
+      const activeSpotUid = s.seoulSpotlightCounterUid && s.seoulSpotlightUntil > now ? s.seoulSpotlightCounterUid : null;
+      const spotRecipeId = activeSpotUid ? (availableInitial.find((c) => c.uid === activeSpotUid)?.counterState?.recipeId ?? null) : null;
 
       const picked: OrderedDishItem[] = [];
       const pickedRecipeIds = new Set<string>();
@@ -227,7 +211,7 @@ export function createDiningBillingActions(
 
       const bill = computeCustomerBillBreakdown(
         table, dishes, s.furniture, s.awakenedDishes, s.goldenHourUntil > now,
-        isNobleCustomer, otherEatingTablesCount, nextServedCount, extras
+        isNobleCustomer, otherEatingTablesCount, nextServedCount, extras, s.celestialCycleSec ?? 0
       );
 
       const isDiamondImmune = table ? CATALOG_MAP.get(table.itemId)?.passiveId === 'diamond_ice_table' : false;
@@ -286,6 +270,11 @@ export function createDiningBillingActions(
           )
         : diamondRef.nextFurniture;
       const risottoRes = applyRisottoMarksOnCounters(baseFurniture, dishes, now);
+      const buffExt = extendActiveBuffsFromBrittany(
+        { goldenHourUntil: s.goldenHourUntil, seoulSpotlightUntil: s.seoulSpotlightUntil, celestialCycleSec: s.celestialCycleSec ?? 0, furniture: risottoRes.furniture },
+        bill.brittanyCount,
+        now
+      );
 
       soundEngine.playSfx(lvRes.leveledUp || bill.koiBonus > 0 || gainedStars > 0 || pinataRes.exploded ? 'fanfare' : 'coin_gain');
       setState(
@@ -294,9 +283,10 @@ export function createDiningBillingActions(
           zingStars: s.zingStars + gainedStars, popularity: nextPopularity, recentReviews: nextReviews,
           customersServedCount: nextServedCount, wellingtonPlatesCounter: nextWellingtonCounter,
           mekongSnakeheadCounter: nextSnakeheadCounter, recipeMastery: nextMastery, hardTrackers: nextTrackers,
-          staff: pinataRes.nextStaff,
+          staff: pinataRes.nextStaff, goldenHourUntil: buffExt.goldenHourUntil,
+          seoulSpotlightUntil: buffExt.seoulSpotlightUntil, celestialCycleSec: buffExt.celestialCycleSec,
           stats: { ...s.stats, totalPlatesSold: s.stats.totalPlatesSold + plateCount, totalCoinsEarned: s.stats.totalCoinsEarned + bonusTotalCoins },
-          furniture: risottoRes.furniture,
+          furniture: buffExt.furniture,
         },
         true
       );

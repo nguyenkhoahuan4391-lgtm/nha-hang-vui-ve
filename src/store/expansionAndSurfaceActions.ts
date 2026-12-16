@@ -1,9 +1,10 @@
 import { EXPANSION_TIERS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
+import { shiftRestaurantLayoutCenteredOnDoor } from '../engine/expansionShift';
 import { getRotatedSpan } from '../engine/isoMath';
+import { invalidateWorldLayerCache } from '../engine/worldLayerCache';
 import type { FurnitureCatalogItem, GridSize } from '../types/game';
 import { canAffordPositivePurchase } from './financeAndPayroll';
-import { shiftKitchenAndSidewalkOnResize } from './kitchenMigration';
 import { computeLuxuryScore } from './placementHelpers';
 import type { GameStoreState } from './useGameStore';
 
@@ -67,23 +68,21 @@ export function createExpansionAndSurfaceActions(
         if (hasOut) return showToast('Hãy cất đồ ở rìa ngoài trước khi thu nhỏ mặt bằng!');
       }
 
-      const delta = targetSize - s.gridSize;
-      const migrated = shiftKitchenAndSidewalkOnResize(
+      const migrated = shiftRestaurantLayoutCenteredOnDoor(
         s.gridSize,
         targetSize,
         s.furniture,
-        s.inventory
+        s.inventory,
+        s.floorHazards
       );
-      const nextHazards = s.floorHazards
-        .map((hz) => (hz.gy >= s.gridSize ? { ...hz, gy: hz.gy + delta } : hz))
-        .filter((hz) => hz.gx >= 0 && hz.gx < targetSize && hz.gy >= 0 && hz.gy < targetSize + 4);
 
+      invalidateWorldLayerCache();
       setState({
         coins: sandboxFree ? s.coins : s.coins - tierInfo.priceCoins,
         gridSize: targetSize,
         furniture: migrated.furniture,
         inventory: migrated.inventory,
-        floorHazards: nextHazards,
+        floorHazards: migrated.floorHazards,
         layoutVersion: s.layoutVersion + 1,
         activeModal: 'none',
       });

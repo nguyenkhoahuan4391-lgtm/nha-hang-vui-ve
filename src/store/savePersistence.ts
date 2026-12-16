@@ -63,6 +63,7 @@ export interface PersistedSavePayload {
   customersServedCount?: number;
   wellingtonPlatesCounter?: number;
   goldenFountainElapsedSec?: number;
+  celestialCycleSec?: number;
   autoCookEnabled?: boolean;
   autoCookFilter?: AutoCookFilterMode;
   lastSavedAt: number;
@@ -104,6 +105,7 @@ export function extractPersistedPayload(state: GameStoreState): PersistedSavePay
     customersServedCount: state.customersServedCount,
     wellingtonPlatesCounter: state.wellingtonPlatesCounter,
     goldenFountainElapsedSec: state.goldenFountainElapsedSec,
+    celestialCycleSec: state.celestialCycleSec,
     autoCookEnabled: state.autoCookEnabled,
     autoCookFilter: state.autoCookFilter,
     lastSavedAt: Date.now(),

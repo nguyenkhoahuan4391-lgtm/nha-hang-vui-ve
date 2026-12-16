@@ -53,6 +53,27 @@ export function drawAgentHeadgear(
     return;
   }
 
+  if (agent.exclusiveSkillId === 'orion_orbital_kitchen_balance') {
+    // Mũ bếp trưởng xanh đêm sao đính trăng lưỡi liềm bạc của Thiên Văn Bếp Trưởng Orion
+    ctx.fillStyle = '#1E3A8A';
+    ctx.beginPath();
+    ctx.roundRect(hx - 10, hy - 18, 20, 7, 2.5);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.4, '#BAE6FD');
+    ctx.fillStyle = '#1D4ED8';
+    ctx.beginPath();
+    ctx.arc(hx - 5, hy - 21, 5.5, 0, Math.PI * 2);
+    ctx.arc(hx, hy - 23.5, 6.2, 0, Math.PI * 2);
+    ctx.arc(hx + 5, hy - 21, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.3, '#E0F2FE');
+    ctx.fillStyle = '#FDE047';
+    ctx.beginPath();
+    ctx.arc(hx, hy - 15, 2.6, 0.4, Math.PI * 1.8);
+    ctx.fill();
+    return;
+  }
+
   if (agent.exclusiveSkillId === 'mateo_compress_overflow6') {
     // Nón Sombrero Fiesta đỏ-vàng gọn của Đầu Bếp Mateo
     ctx.fillStyle = '#DC2626';

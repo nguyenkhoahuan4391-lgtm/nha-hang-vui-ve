@@ -1,29 +1,16 @@
-import {
-  ArrowRight,
-  BookOpen,
-  ChefHat,
-  Clock,
-  Flame,
-  MapPin,
-  Sparkles,
-  Utensils,
-  X,
-} from 'lucide-react';
+import { ArrowRight, BookOpen, ChefHat, Clock, Flame, MapPin, Sparkles, Utensils, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { formatDurationVi } from '../constants/balance';
 import { GACHA_RARITY_META } from '../data/gachaBoxes';
 import { RECIPE_MAP } from '../data/recipes';
 import { AWAKENING_BRANCH_META } from '../engine/dishAwakening';
 import { findAdjacentTable } from '../engine/simTaskRouter';
+import { getCelestialOrbStatus } from '../engine/v225CelestialMechanics';
 import { gameActions, useGameStore } from '../store/useGameStore';
 import type { FurnitureCatalogItem, PlacedFurniture } from '../types/game';
 import {
-  getCategoryLabelVi,
-  getFurnitureOriginBadge,
-  getFurnitureStatChips,
-  getPlacementZoneLabelVi,
-  getRegularItemFunctionSummary,
-  getStatChipClassName,
+  getCategoryLabelVi, getFurnitureOriginBadge, getFurnitureStatChips,
+  getPlacementZoneLabelVi, getRegularItemFunctionSummary, getStatChipClassName,
 } from '../utils/furnitureDetails';
 import { DishArtwork } from './DishArtwork';
 import { FurnitureArtwork } from './FurnitureArtwork';
@@ -42,7 +29,9 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
   const furniture = useGameStore((s) => s.furniture);
   const gridSize = useGameStore((s) => s.gridSize);
   const awakenedDishes = useGameStore((s) => s.awakenedDishes);
+  const celestialCycleSec = useGameStore((s) => s.celestialCycleSec ?? 0);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const celestialOrb = meta.passiveId === 'celestial_zodiac_cycle' ? getCelestialOrbStatus(furniture, celestialCycleSec) : null;
 
   const stoveState = placed.stoveState;
   const isCooking = meta.category === 'stove' && stoveState?.status === 'cooking';
@@ -164,6 +153,15 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
               🔥 Chuỗi Giữ Lửa: {stoveState?.comalStreakCount ?? 0}/5 tầng (+{(stoveState?.comalStreakCount ?? 0) * 4}% tốc nấu)
             </div>
           )}
+          {celestialOrb && (
+            <div data-testid="celestial-orb-phase-box" className="mt-1 rounded-lg bg-[#E0F2FE] border border-[#0284C7]/60 px-2 py-1 text-[10px] font-extrabold text-[#0369A1] space-y-0.5">
+              <div>🌌 {celestialOrb.phaseLabel} — Đổi pha sau {formatDurationVi(celestialOrb.remainingSec)}</div>
+              <div className="font-semibold text-[#0C4A6E]">{celestialOrb.phaseEffectSummary}</div>
+              {celestialOrb.mercuryShieldActive && (
+                <div className="text-[#0284C7]">⚡ Miễn tụt thể lực toàn NV: còn {celestialOrb.mercuryShieldRemainingSec}s</div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <div
@@ -185,6 +183,11 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
               {stoveState?.prepDiscountReady && (
                 <div className="px-2 py-1 rounded-lg bg-[#FEF3C7] border border-[#D97706]/50 text-[11px] font-black text-[#9A3412]">
                   🔪 Chuẩn Bị Sẵn (Kenji): Mẻ nấu kế tiếp giảm -30% giờ nấu & -30% vốn!
+                </div>
+              )}
+              {stoveState?.celestialStarSeal && (
+                <div className="px-2 py-1 rounded-lg bg-[#E0F2FE] border border-[#0284C7]/60 text-[11px] font-black text-[#0369A1]">
+                  ✦ Ấn Tinh Tú (Orion): Mẻ nấu kế tiếp tăng +20% số đĩa thành phẩm (0 tốn thêm vốn)!
                 </div>
               )}
               {isPhoenixStove && (

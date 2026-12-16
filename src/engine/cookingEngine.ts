@@ -62,7 +62,8 @@ export function computeBatchServings(
   masteryMap: Record<string, RecipeMastery>,
   awakenedDishes?: Readonly<Record<string, DishAwakeningBranch>>,
   stoveItemId?: string,
-  hasVeniceAmp = false
+  hasVeniceAmp = false,
+  hasCelestialStarSeal = false
 ): number {
   const star = masteryMap[recipe.id]?.starLevel ?? 1;
   let total = calculateStarServings(recipe.baseServings, star);
@@ -75,7 +76,9 @@ export function computeBatchServings(
   if (stoveMeta?.passiveId === 'bangkok_fast_wok' && recipe.cookTimeSec <= 300) {
     total = Math.round(total * 1.15);
   }
-  return applyAwakeningServings(total, awakenedDishes?.[recipe.id], hasVeniceAmp);
+  total = applyAwakeningServings(total, awakenedDishes?.[recipe.id], hasVeniceAmp);
+  // Ấn Tinh Tú (Thiên Văn Bếp Trưởng Orion): +20% số đĩa thành phẩm không tăng vốn
+  return hasCelestialStarSeal ? Math.round(total * 1.2) : total;
 }
 
 export function applyExpAndLevelUp(
@@ -104,9 +107,10 @@ export function applyExpAndLevelUp(
 export function tickStovesByClock(
   furniture: readonly PlacedFurniture[],
   nowMs: number
-): { furniture: PlacedFurniture[]; newlyFinished: number; changed: boolean } {
+): { furniture: PlacedFurniture[]; newlyFinished: number; finishedStoveUids: string[]; changed: boolean } {
   let changed = false;
   let newlyFinished = 0;
+  const finishedStoveUids: string[] = [];
 
   const updated = furniture.map((item) => {
     const st = item.stoveState;
@@ -132,6 +136,7 @@ export function tickStovesByClock(
 
     if (st.status === 'cooking' && st.finishAt !== null && nowMs >= st.finishAt) {
       newlyFinished++;
+      finishedStoveUids.push(item.uid);
       changed = true;
       return {
         ...item,
@@ -152,6 +157,7 @@ export function tickStovesByClock(
   return {
     furniture: changed ? updated : (furniture as PlacedFurniture[]),
     newlyFinished,
+    finishedStoveUids,
     changed,
   };
 }
@@ -160,7 +166,8 @@ export function tickStovesByClock(
 export function tickStaffStamina(
   staff: readonly StaffMember[],
   elapsedSec: number,
-  hasStaminaShield = false
+  hasStaminaShield = false,
+  zeroStaminaDrain = false
 ): StaffMember[] {
   const mins = elapsedSec / 60;
   if (mins <= 0) return staff as StaffMember[];
@@ -173,7 +180,9 @@ export function tickStaffStamina(
     const drainMult = (member.staminaDrainFactor ?? 1) * shieldFactor;
     const delta = member.isResting
       ? STAFF_REST_RECOVERY_PER_MIN * mins
-      : -STAFF_STAMINA_DRAIN_PER_MIN * drainMult * mins;
+      : zeroStaminaDrain
+        ? 0
+        : -STAFF_STAMINA_DRAIN_PER_MIN * drainMult * mins;
     const nextStamina = Math.min(100, Math.max(0, Number((member.stamina + delta).toFixed(2))));
     if (nextStamina === member.stamina) return member;
     anyChanged = true;

@@ -20,7 +20,8 @@ import {
   ACHIEVEMENT_EXCLUSIVE_STAFF,
 } from '../src/data/achievementExclusives';
 import { ACHIEVEMENT_TABS, ACHIEVEMENTS, getAchievementMetricValue } from '../src/data/achievements';
-import { GACHA_BOXES } from '../src/data/gachaBoxes';
+import { GACHA_BOXES, GACHA_RARITY_META } from '../src/data/gachaBoxes';
+import { buildDynamicGachaTierChips } from '../src/components/gacha/GachaBoxArtThemes';
 import {
   GACHA_EXCLUSIVE_FURNITURE,
   GACHA_EXCLUSIVE_RECIPES,
@@ -55,8 +56,10 @@ import {
   computeBatchServings,
   computeEffectiveCookTimeMs,
   simulateOfflineProgress,
+  tickStaffStamina,
   tickStovesByClock,
 } from '../src/engine/cookingEngine';
+import { shiftRestaurantLayoutCenteredOnDoor } from '../src/engine/expansionShift';
 import { selectOptimalCounterForBatch, selectOptimalCountersForBatch } from '../src/engine/counterRouter';
 import {
   appendReviewBounded,
@@ -92,6 +95,14 @@ import {
 } from '../src/engine/veniceMechanics';
 import { SHOP_TIER5_ITEMS } from '../src/data/shopItemsTier5';
 import { SHOP_TIERED_HIGH_ITEMS } from '../src/data/shopItemsTiered';
+import {
+  applyEclipseConstellationSync,
+  applyOrionCravingStoveRescue,
+  extendActiveBuffsFromBrittany,
+  getBrittanyGalaxyBonusMult,
+  getCelestialOrbStatus,
+} from '../src/engine/v225CelestialMechanics';
+import { computeTotalPayrollPerCycle } from '../src/store/financeAndPayroll';
 import {
   applyBelugaCounterMasteryBoost,
   applyDiamondTablePayrollRefund,
@@ -158,17 +169,17 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v2.2.4', `version releaseNotes phải là v2.2.4, hiện là ${LATEST_RELEASE.version}`);
-  assert(LATEST_RELEASE.date === '16/12/2026', `date releaseNotes phải là 16/12/2026, hiện là ${LATEST_RELEASE.date}`);
+  assert(LATEST_RELEASE.version === 'v2.2.5', `version releaseNotes phải là v2.2.5, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.date === '17/12/2026', `date releaseNotes phải là 17/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
     LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
     'Danh sách changes trong releaseNotes.ts không được rỗng'
   );
 
-  // 2. 230 món cơ bản + 21 mùa + 17 Hòm + 1 Quà Bạch Kim = 269 món
+  // 2. 230 món cơ bản + 21 mùa + 18 Hòm + 1 Quà Bạch Kim = 270 món
   assert(ALL_RECIPES.length === 230, `Cần đúng 230 món cơ bản, hiện có ${ALL_RECIPES.length}`);
   assert(ENDGAME_EXPANSION_RECIPES.length === 30, `Cần đúng 30 món mới endgame`);
-  assert(ALL_EXTENDED_RECIPES.length === 269, `Tổng thực đơn phải là 269 món, hiện có ${ALL_EXTENDED_RECIPES.length}`);
+  assert(ALL_EXTENDED_RECIPES.length === 270, `Tổng thực đơn phải là 270 món, hiện có ${ALL_EXTENDED_RECIPES.length}`);
   assert(RECIPE_MAP.get('vn_01')?.cookTimeSec === 135, 'vn_01 phải giảm 25% từ 180s -> 135s');
   assert(
     RECIPE_MAP.get('vn_01')?.baseServings === 15 && RECIPE_MAP.get('vn_01')?.ingredientCost === 40,
@@ -271,14 +282,14 @@ function runFinalValidation(): void {
     }
   }
 
-  // 5. 17 Hòm Gacha CS2 xếp giá tăng dần (1.5k -> 14k), tổng 100%, 68 độc quyền, 17 boxArtId & 5 tầng Shop
-  assert(GACHA_BOXES.length === 17, `Cần đúng 17 Hòm Kho Báu, hiện có ${GACHA_BOXES.length}`);
-  assert(GACHA_EXCLUSIVE_FURNITURE.length === 34, 'Cần đúng 34 Nội thất độc quyền Gacha');
-  assert(GACHA_EXCLUSIVE_RECIPES.length === 17, 'Cần đúng 17 Món ăn độc quyền Gacha');
-  assert(GACHA_EXCLUSIVE_STAFF.length === 17, 'Cần đúng 17 Nhân viên độc quyền Gacha');
+  // 5. 18 Hòm Gacha CS2 xếp giá tăng dần (1.5k -> 15k), tổng 100%, 72 độc quyền, 18 boxArtId & 5 tầng Shop
+  assert(GACHA_BOXES.length === 18, `Cần đúng 18 Hòm Kho Báu, hiện có ${GACHA_BOXES.length}`);
+  assert(GACHA_EXCLUSIVE_FURNITURE.length === 36, 'Cần đúng 36 Nội thất độc quyền Gacha');
+  assert(GACHA_EXCLUSIVE_RECIPES.length === 18, 'Cần đúng 18 Món ăn độc quyền Gacha');
+  assert(GACHA_EXCLUSIVE_STAFF.length === 18, 'Cần đúng 18 Nhân viên độc quyền Gacha');
   assert(
-    new Set(GACHA_BOXES.map((b) => b.boxArtId)).size === 17,
-    'Mỗi Hòm trong 17 Hòm bắt buộc có boxArtId vẽ tay độc bản không trùng lặp'
+    new Set(GACHA_BOXES.map((b) => b.boxArtId)).size === 18,
+    'Mỗi Hòm trong 18 Hòm bắt buộc có boxArtId vẽ tay độc bản không trùng lặp'
   );
 
   for (let i = 1; i < GACHA_BOXES.length; i++) {
@@ -287,7 +298,7 @@ function runFinalValidation(): void {
       `Hòm phải xếp theo giá tăng dần: ${GACHA_BOXES[i - 1].id} -> ${GACHA_BOXES[i].id}`
     );
   }
-  // Khóa quy chuẩn màu Tier cách 5.000 Xu: Tím <4500 | Đỏ 4500..8999 | Vàng 9000..13999 | Kim Cương 14000..18999
+  // Khóa quy chuẩn màu Tier cách 5.000 Xu: Tím <4500 | Đỏ 4500..8999 | Vàng 9000..13999 | Xanh Lam 14000..18999
   for (const box of GACHA_BOXES) {
     const expectedTier =
       box.priceCoins < 4500 ? 'purple' : box.priceCoins < 9000 ? 'red' : box.priceCoins < 14000 ? 'gold' : 'diamond';
@@ -297,15 +308,28 @@ function runFinalValidation(): void {
     GACHA_BOXES.filter((b) => b.rarityTier === 'purple').length === 4 &&
       GACHA_BOXES.filter((b) => b.rarityTier === 'red').length === 7 &&
       GACHA_BOXES.filter((b) => b.rarityTier === 'gold').length === 5 &&
-      GACHA_BOXES.filter((b) => b.rarityTier === 'diamond').length === 1,
-    'Phân bổ 17 Hòm phải là 4 Tím, 7 Đỏ, 5 Vàng, 1 Kim Cương'
+      GACHA_BOXES.filter((b) => b.rarityTier === 'diamond').length === 2,
+    'Phân bổ 18 Hòm phải là 4 Tím, 7 Đỏ, 5 Vàng, 2 Xanh Lam'
+  );
+  // Kiểm định đồng bộ 100% tên màu Tier & không còn icon 💎 hay chấm vàng sai
+  const tierChips = buildDynamicGachaTierChips(GACHA_BOXES);
+  assert(
+    tierChips.map((c) => `${c.meta.label} (${c.count})`).join('|') === 'Tất cả (18)|Tím (4)|Đỏ (7)|Vàng (5)|Xanh Lam (2)',
+    'Dải nút lọc Tier phải đồng bộ tên màu chuẩn: Tất cả (18)|Tím (4)|Đỏ (7)|Vàng (5)|Xanh Lam (2)'
+  );
+  const blueChip = tierChips.find((c) => c.meta.id === 'diamond')!;
+  assert(
+    GACHA_RARITY_META.diamond.label === 'Khung Xanh Lam' &&
+      !blueChip.meta.label.includes('💎') &&
+      blueChip.meta.activeDotColor !== '#FEF08A',
+    'Tier 4 phải dùng nhãn Khung Xanh Lam / Xanh Lam không có icon kim cương và chấm active không được màu vàng'
   );
   const gachaDishOrder = [
     'gacha_p1_dish', 'gacha_p2_dish', 'gacha_bkk_dish', 'gacha_mekong_dish',
     'gacha_r1_dish', 'gacha_seoul_dish', 'gacha_r2_dish', 'gacha_fiesta_dish',
     'gacha_morocco_dish', 'gacha_santorini_dish', 'gacha_nordic_dish',
     'gacha_g2_dish', 'gacha_g3_dish', 'gacha_phoenix_dish', 'gacha_g1_dish',
-    'gacha_venice_dish', 'gacha_diamond_dish',
+    'gacha_venice_dish', 'gacha_diamond_dish', 'gacha_celestial_dish',
   ].map((id) => RECIPE_MAP.get(id)!);
   for (let i = 1; i < gachaDishOrder.length; i++) {
     assert(
@@ -323,6 +347,7 @@ function runFinalValidation(): void {
   assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_morocco_counter')!) === 3500, 'Đồ Ma-rốc 7.000 phải bán lại 3.500 Xu');
   assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_nordic_stove')!) === 4250, 'Đồ Bắc Âu 8.500 phải bán lại 4.250 Xu');
   assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_diamond_counter')!) === 7000, 'Đồ Kim Cương 14.000 phải bán lại đúng 7.000 Xu');
+  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_celestial_stove')!) === 7500, 'Đồ Đài Thiên Văn 15.000 phải bán lại đúng 7.500 Xu');
   assert(getInventoryItemSellPrice(CATALOG_MAP.get('chair_vn_wood')!) === Math.floor(CATALOG_MAP.get('chair_vn_wood')!.priceCoins * 0.5), 'Đồ Shop phải bán lại đúng 50% giá mua');
   // Kiểm định bậc sức chứa Quầy: Mekong 71 < Đại Dương/Marrakech 72 < Santorini 73 < Paris 74 < Bạch Kim 75 < Murano 78 < Kim Cương 80
   assert(
@@ -385,7 +410,7 @@ function runFinalValidation(): void {
   const regStaffIds = new Set(regularStaff.map((s) => s.id));
   for (const gs of GACHA_EXCLUSIVE_STAFF) {
     assert(!regStaffIds.has(gs.id), `Trùng ID Staff với Gacha: ${gs.id}`);
-    assert([45, 50, 60, 65, 70, 75, 80, 82, 85, 88, 92, 95, 100, 105, 110, 115, 125].includes(gs.salaryPerCycle), `Sai lương NV Gacha ${gs.id}`);
+    assert([45, 50, 60, 65, 70, 75, 80, 82, 85, 88, 92, 95, 100, 105, 110, 115, 125, 130].includes(gs.salaryPerCycle), `Sai lương NV Gacha ${gs.id}`);
   }
   const allGachaTargets = new Set<string>();
   for (const box of GACHA_BOXES) {
@@ -693,7 +718,7 @@ function runFinalValidation(): void {
     'gacha_counter_mekong_sampan', 'gacha_table_mekong_hut', 'gacha_decor_fiesta_pinata',
     'gacha_stove_fiesta_comal', 'gacha_counter_morocco_marrakech', 'gacha_table_morocco_lantern',
     'gacha_stove_nordic_fjord', 'gacha_decor_nordic_lighthouse', 'gacha_counter_diamond_prism',
-    'gacha_table_diamond_ice',
+    'gacha_table_diamond_ice', 'gacha_stove_celestial_eclipse', 'gacha_decor_celestial_orb',
   ];
   let svgCount = 0;
   for (const v of scultaVariants) {
@@ -887,14 +912,86 @@ function runFinalValidation(): void {
   const celAgent = { ...lorenzoTestAgents[0], gx: 1, gy: 1, exclusiveSkillId: 'celestine_prism_butler' as const };
   assert(tryCelestinePrismBlink(celAgent, 10, 1, now) && celAgent.gx === 10 && celAgent.prismBlinkReadyAt === now + 12_000, 'Celestine phải lướt dịch chuyển khi khoảng cách > 6 ô (CD 12s)');
 
+  // 11. Kiểm định V2.2.5: Mở rộng lấy tâm 2 ô Cửa chính (14×14 -> 16×16 -> 18×18) & 4 cơ chế Hòm #18 Đài Thiên Văn Tinh Tú
+  const layout14: PlacedFurniture[] = [
+    { uid: 'koi_l', itemId: 'gacha_r1_koi', gx: 6, gy: 10, rotation: 0 }, // Thẳng trục cửa trái 14×14 (gx=6)
+    { uid: 'koi_r', itemId: 'gacha_r1_koi', gx: 7, gy: 10, rotation: 0 }, // Thẳng trục cửa phải 14×14 (gx=7)
+    { uid: 'back_ct', itemId: 'counter_vn_bamboo', gx: 4, gy: 0, rotation: 0 }, // Sát tường hậu gy=0
+    { uid: 'sw_tbl', itemId: 'table_vn_wood', gx: 5, gy: 14, rotation: 0 }, // Vỉa hè Ô 1 sát trái cửa
+    { uid: 'k_door_hit', itemId: 'gacha_celestial_stove', gx: 14, gy: 8, rotation: 0, stoveState: { recipeId: 'vn_01', startedAt: now - 5000, finishAt: now + 50_000, servingsReady: 15, status: 'cooking' } },
+  ];
+  const exp16 = shiftRestaurantLayoutCenteredOnDoor(14, 16, layout14, {}, []);
+  const m16 = new Map(exp16.furniture.map((f) => [f.uid, f]));
+  assert(
+    m16.get('koi_l')?.gx === 7 && m16.get('koi_r')?.gx === 8 && m16.get('koi_l')?.gy === 10,
+    'Mở rộng 14×14 -> 16×16 phải giữ 2 hồ cá thẳng tắp trục 2 ô Cửa chính mới (gx=7,8)'
+  );
+  assert(m16.get('back_ct')?.gx === 5 && m16.get('back_ct')?.gy === 0, 'Quầy line sát tường hậu phải giữ nguyên gy=0 và dịch +1 gx');
+  assert(m16.get('sw_tbl')?.gx === 6 && m16.get('sw_tbl')?.gy === 16, 'Bàn vỉa hè phải dịch (+1 gx, +2 gy) giữ nguyên trục cửa & Ô 1');
+  const kStove16 = m16.get('k_door_hit')!;
+  assert(
+    Boolean(kStove16) && isKitchenTile(16, kStove16.gx, kStove16.gy) && !(kStove16.gx === 16 && (kStove16.gy === 7 || kStove16.gy === 8)) && kStove16.stoveState?.status === 'cooking',
+    'Bếp Nhà bếp chạm cửa thông mới (16,8) phải tự dịch gọn ô kề và bảo toàn 100% món đang nấu'
+  );
+  const exp18 = shiftRestaurantLayoutCenteredOnDoor(16, 18, exp16.furniture, exp16.inventory, []);
+  const m18 = new Map(exp18.furniture.map((f) => [f.uid, f]));
+  assert(m18.get('koi_l')?.gx === 8 && m18.get('koi_r')?.gx === 9 && m18.get('back_ct')?.gy === 0, 'Mở rộng liên tiếp 16×16 -> 18×18 phải giữ thẳng trục cửa (gx=8,9) và bám tường hậu gy=0');
+
+  // 11b. 4 cơ chế Hòm #18 Đài Thiên Văn Tinh Tú (15.000 Xu)
+  const eclStove: PlacedFurniture = { uid: 'ecl_1', itemId: 'gacha_celestial_stove', gx: 10, gy: 0, rotation: 0, stoveState: { recipeId: 'vn_01', startedAt: now - 60_000, finishAt: now, servingsReady: 15, status: 'ready' } };
+  const cook4: PlacedFurniture[] = [0, 1, 2, 3].map((idx) => ({
+    uid: `ck_${idx}`, itemId: 'stove_vn_clay', gx: 11, gy: idx, rotation: 0,
+    stoveState: { recipeId: 'vn_01', startedAt: now, finishAt: now + 100_000, servingsReady: 15, status: 'cooking' },
+  }));
+  const syncRes = applyEclipseConstellationSync([eclStove, ...cook4], ['ecl_1'], now);
+  const boostedArr = syncRes.furniture.filter((f) => f.uid.startsWith('ck_') && (f.stoveState?.finishAt ?? 0) === now + 80_000);
+  assert(syncRes.boostedCount === 3 && boostedArr.length === 3, 'Lò Tinh Tú Nguyệt Thực phải đẩy +20% tiến độ cho đúng tối đa 3 bếp khác');
+
+  const orbDecor: PlacedFurniture = { uid: 'orb_1', itemId: 'gacha_celestial_orb', gx: 2, gy: 2, rotation: 0 };
+  const orbJup = getCelestialOrbStatus([orbDecor], 10);
+  const orbVen = getCelestialOrbStatus([orbDecor], 650);
+  const orbMer = getCelestialOrbStatus([orbDecor], 1280);
+  const orbMerLate = getCelestialOrbStatus([orbDecor], 1380);
+  assert(orbJup.phase === 'jupiter' && orbVen.phase === 'venus' && orbMer.phase === 'mercury' && orbMer.mercuryShieldActive && !orbMerLate.mercuryShieldActive, 'Thiên Cầu Hoàng Đạo phải xoay đúng 3 pha 630s và khiên Sao Thủy 90s đầu');
+  const orionStaff = GACHA_EXCLUSIVE_STAFF.find((s) => s.id === 'gacha_celestial_staff')!;
+  const payNormal = computeTotalPayrollPerCycle([{ ...orionStaff, hired: true }], [], 10);
+  const payJup = computeTotalPayrollPerCycle([{ ...orionStaff, hired: true }], [orbDecor], 10);
+  assert(payJup.jupiterDiscountApplied && payJup.finalTotal === Math.round(payNormal.finalTotal * 0.82), 'Pha Sao Mộc phải giảm đúng -18% quỹ lương');
+  const jupBill = computeCustomerBillBreakdown(undefined, [{ recipeId: 'vn_01', unitPrice: 100, starLevel: 1 }], [orbDecor], {}, false, false, 0, 1, { reluctantFallback: true }, 10);
+  assert(jupBill.totalCoins === 115, 'Pha Sao Mộc phải tăng +15% doanh thu món cơ bản');
+  const stAfterMerc = tickStaffStamina([{ ...orionStaff, hired: true, stamina: 80 }], 60, false, true);
+  assert(stAfterMerc[0].stamina === 80, 'Pha Sao Thủy 90s đầu phải miễn tụt thể lực 100%');
+
+  const eightCuisinesCounters: PlacedFurniture[] = (
+    ['vietnamese', 'chinese', 'japanese', 'korean', 'western', 'seafood_bbq', 'desserts', 'drinks_legendary'] as const
+  ).map((cui, idx) => {
+    const rec = ALL_RECIPES.find((r) => r.cuisine === cui)!;
+    return {
+      uid: `c8_${idx}`, itemId: 'counter_vn_bamboo', gx: idx, gy: 0, rotation: 0,
+      counterState: { recipeId: rec.id, servingsRemaining: 5, maxServings: 30, starLevel: 1, unitPrice: 20 },
+    };
+  });
+  assert(Math.abs(getBrittanyGalaxyBonusMult(eightCuisinesCounters) - 1.4) < 0.001, 'Tôm Hùm Xanh Brittany đủ 8 nền ẩm thực phải nhận tối đa +40%');
+  const extBuff = extendActiveBuffsFromBrittany({ goldenHourUntil: now + 10_000, seoulSpotlightUntil: now + 5_000, celestialCycleSec: 20, furniture: [orbDecor] }, 2, now);
+  assert(extBuff.goldenHourUntil === now + 14_000 && extBuff.seoulSpotlightUntil === now + 9_000 && extBuff.celestialCycleSec === 16, 'Mỗi đĩa Tôm Hùm Xanh phải kéo dài +2s mọi buff tạm đang bật');
+
+  const orionRescue = applyOrionCravingStoveRescue(cook4, ['vietnamese'], now, 0);
+  assert(orionRescue.rescuedStoveUid === 'ck_0' && orionRescue.furniture[0].stoveState?.finishAt === now + 55_000 && orionRescue.nextCooldownUntil === now + 25_000, 'Orion cứu đơn phải rút ngay 45s cho bếp nấu đúng nền thèm (CD 25s)');
+  const orionSealPlan = computeSplitBatchPlatingPlan(
+    { ...stove15, stoveState: { ...stove15.stoveState!, servingsReady: 10 } },
+    nearFullCounter, vn01, [stove15, nearFullCounter], [{ ...orionStaff, hired: true }], {}, orionStaff.id
+  );
+  assert(orionSealPlan !== null && orionSealPlan.nextStoveState.status === 'idle' && orionSealPlan.nextStoveState.celestialStarSeal === true, 'Orion dọn sạch bếp về idle phải gắn Ấn Tinh Tú');
+  assert(computeBatchServings(vn01, {}, {}, 'stove_vn_clay', false, true) === Math.round(computeBatchServings(vn01, {}, {}, 'stove_vn_clay', false, false) * 1.2), 'Ấn Tinh Tú phải tăng đúng +20% số đĩa thành phẩm');
+
   process.stdout.write(
     [
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
-      `- Mở rộng, Cửa 2 ô & Nhà Bếp 5 ô: 20 mốc (8×8 ➔ 46×46) | Dọn bàn ×111 vỉa hè + Cluster Reach + Smart 2-Way Router PASS`,
-      `- Vỉa hè 4 ô & A*: Ô 1-2 Bàn/Ghế | Ô 3-4 Trang trí | Khóa 2 ô cửa + cột đèn + cửa thông Nhà bếp PASS`,
-      `- Thực đơn: 230 món cơ bản + 21 mùa + 17 Hòm + 1 Bạch Kim = 269 món | Tinh Luyện 3 nhánh + Beluga -20% PASS`,
+      `- Mở rộng tâm 2 ô Cửa chính & Nhà Bếp 5 ô: 20 mốc (8×8 ➔ 46×46) | 14->16->18 giữ thẳng trục cửa + bám tường hậu PASS`,
+      `- Vỉa hè 4 ô & A*: Dọn bàn ×111 vỉa hè + Cluster Reach + Smart 2-Way Router PASS`,
+      `- Thực đơn: 230 món cơ bản + 21 mùa + 18 Hòm + 1 Bạch Kim = 270 món | Tinh Luyện 3 nhánh + Brittany Galaxy PASS`,
       `- Thành tựu & Đánh giá: 70 mốc | 6 Quà Bạch Kim khóa bán | Sở thích 30s -> Ăn tạm 100% Xu -> 2★ PASS`,
-      `- Hòm Kho Báu & Đồ họa: 17 Hòm (4 Tím/7 Đỏ/5 Vàng/1 Kim Cương 14k, 17 boxArtId, 5 tầng Shop) | 68 Độc quyền | ${svgCount} SVG | MP3 PASS`,
+      `- Hòm Kho Báu & Đồ họa: 18 Hòm (4 Tím/7 Đỏ/5 Vàng/2 Xanh Lam 14k–15k, 18 boxArtId, 5 tầng Shop) | 72 Độc quyền | ${svgCount} SVG | MP3 PASS`,
       '',
     ].join('\n')
   );

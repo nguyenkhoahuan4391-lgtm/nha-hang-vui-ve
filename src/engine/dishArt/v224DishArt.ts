@@ -217,6 +217,56 @@ export function drawV224DishArt(
       return true;
     }
 
+    case 'gacha_celestial_dish': {
+      // Tôm Hùm Xanh Brittany Sốt Sâm Panh (đĩa băng sao + thân tôm hùm xanh sapphire uốn cong + bọt sâm panh vàng)
+      ctx.fillStyle = '#E0F2FE';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 2, 27, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      strokeHandDrawn(ctx, 1.8, '#0284C7');
+
+      // Sốt sâm panh vàng nhẹ óng ánh quanh lòng đĩa
+      ctx.fillStyle = '#FEF08A';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 2, 20, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Thân tôm hùm xanh Brittany uốn cong nổi khối 3 đốt + càng xanh lam
+      ctx.fillStyle = '#0369A1';
+      ctx.beginPath();
+      ctx.ellipse(cx - 2, cy + 1, 15, 7.5, -0.22, 0, Math.PI * 2);
+      ctx.fill();
+      strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+      for (const [ox, oy, r] of [[-12, 4, 4.8], [-5, 1, 5.4], [3, -1, 5.6], [11, -3, 4.5]]) {
+        ctx.fillStyle = '#0EA5E9';
+        ctx.beginPath();
+        ctx.ellipse(cx + ox, cy + oy, r, r * 0.65, -0.22, 0, Math.PI * 2);
+        ctx.fill();
+        strokeHandDrawn(ctx, 1.2, '#0F172A');
+      }
+      // Đôi càng xanh lam + đuôi xòe
+      ctx.fillStyle = '#0284C7';
+      ctx.beginPath();
+      ctx.ellipse(cx + 17, cy - 6, 5.5, 3.2, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(cx + 16, cy + 4, 5.2, 3.0, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineDark);
+
+      // Lát chanh vàng + tia ánh sao sâm panh
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.arc(cx - 17, cy - 4, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      strokeHandDrawn(ctx, 1.1, ART_PALETTE.outlineDark);
+      ctx.fillStyle = '#FFFFFF';
+      for (const [sx, sy] of [[-6, -9], [8, -10], [19, -1], [-15, 8]]) {
+        ctx.beginPath();
+        ctx.arc(cx + sx, cy + sy, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return true;
+    }
+
     default:
       return false;
   }

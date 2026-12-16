@@ -80,6 +80,8 @@ export interface GameStoreState {
   seoulSpotlightElapsedSec: number;
   seoulSpotlightCounterUid: string | null;
   seoulSpotlightUntil: number;
+  celestialCycleSec?: number;
+  orionRescueCooldownUntil?: number;
   autoCookEnabled: boolean;
   autoCookFilter: AutoCookFilterMode;
   previewSeasonId: SeasonId | null;

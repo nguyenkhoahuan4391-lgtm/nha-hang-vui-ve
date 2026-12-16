@@ -40,6 +40,7 @@ export const StaffModal: React.FC = () => {
   const consumables = useGameStore((s) => s.consumables);
   const payrollElapsedSec = useGameStore((s) => s.payrollElapsedSec);
   const unpaidSalaryDebt = useGameStore((s) => s.unpaidSalaryDebt);
+  const celestialCycleSec = useGameStore((s) => s.celestialCycleSec ?? 0);
 
   const [tab, setTab] = useState<'active' | 'reserve' | 'hire' | 'owner'>('active');
 
@@ -48,7 +49,7 @@ export const StaffModal: React.FC = () => {
   const activeList = staff.filter((s) => s.hired && !s.isReserve);
   const reserveList = staff.filter((s) => s.hired && s.isReserve);
   const shopCandidates = staff.filter((s) => !s.gachaRarity && !s.isAchievementExclusive);
-  const payroll = computeTotalPayrollPerCycle(staff, furniture);
+  const payroll = computeTotalPayrollPerCycle(staff, furniture, celestialCycleSec);
   const nextPayrollSec = Math.max(0, SALARY_CYCLE_SEC - payrollElapsedSec);
 
   const sidebar = (
@@ -89,6 +90,11 @@ export const StaffModal: React.FC = () => {
         {payroll.discountRatio > 0 && (
           <div className="text-[9px] text-[#15803D]">
             Giảm -{Math.round(payroll.discountRatio * 100)}% từ Bàn Hoàng Gia 24K
+          </div>
+        )}
+        {payroll.jupiterDiscountApplied && (
+          <div className="text-[9px] text-[#0284C7] font-black">
+            ✦ Pha Sao Mộc (Thiên Cầu): Giảm thêm -18% quỹ lương
           </div>
         )}
         <div className="flex items-center justify-between text-[#7C5134]">

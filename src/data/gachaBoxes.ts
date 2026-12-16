@@ -1,8 +1,8 @@
 import type { GachaBoxDef, GachaBoxRewardEntry, GachaRarity } from '../types/game';
 
 // ============================================================================
-// REGISTRY 17 HÒM KHO BÁU CS2 (1.500 -> 14.000 XU | PHÂN TẦNG ĐỒ SHOP 5 CẤP)
-// Quy chuẩn màu Tier cách 5.000 Xu: Tím <4.500 | Đỏ 4.500–8.999 | Vàng 9.000–13.999 | Kim Cương 14.000–18.999
+// REGISTRY 18 HÒM KHO BÁU CS2 (1.500 -> 15.000 XU | PHÂN TẦNG ĐỒ SHOP 5 CẤP)
+// Quy chuẩn tên màu Tier cách 5.000 Xu: Tím <4.500 | Đỏ 4.500–8.999 | Vàng 9.000–13.999 | Xanh Lam 14.000–18.999
 // Thuần nhân phẩm 100% (0 Pity), tổng trọng số mỗi hòm = chính xác 100.0%
 // ============================================================================
 
@@ -10,10 +10,10 @@ export const GACHA_RARITY_META: Readonly<
   Record<GachaRarity, { label: string; border: string; bg: string; badgeBg: string; glow: string }>
 > = {
   common: { label: 'Khung Trắng (Shop)', border: '#CBD5E1', bg: '#FFFFFF', badgeBg: '#64748B', glow: 'rgba(148, 163, 184, 0.45)' },
-  purple: { label: 'Độc Quyền Tím', border: '#9333EA', bg: '#FAF5FF', badgeBg: '#7E22CE', glow: 'rgba(147, 51, 234, 0.65)' },
-  red: { label: 'Độc Quyền Đỏ', border: '#DC2626', bg: '#FEF2F2', badgeBg: '#B91C1C', glow: 'rgba(220, 38, 38, 0.72)' },
-  gold: { label: 'Hoàng Kim Tuyệt Phẩm', border: '#EAB308', bg: '#FEFCE8', badgeBg: '#CA8A04', glow: 'rgba(234, 179, 8, 0.85)' },
-  diamond: { label: 'Kim Cương Lam Băng', border: '#0284C7', bg: '#F0F9FF', badgeBg: '#0369A1', glow: 'rgba(56, 189, 248, 0.90)' },
+  purple: { label: 'Khung Tím', border: '#8B5CF6', bg: '#FAF5FF', badgeBg: '#7E22CE', glow: 'rgba(139, 92, 246, 0.65)' },
+  red: { label: 'Khung Đỏ', border: '#DC2626', bg: '#FEF2F2', badgeBg: '#B91C1C', glow: 'rgba(220, 38, 38, 0.72)' },
+  gold: { label: 'Khung Vàng', border: '#EAB308', bg: '#FEFCE8', badgeBg: '#CA8A04', glow: 'rgba(234, 179, 8, 0.85)' },
+  diamond: { label: 'Khung Xanh Lam', border: '#0284C7', bg: '#F0F9FF', badgeBg: '#0284C7', glow: 'rgba(56, 189, 248, 0.90)' },
 };
 
 export const GACHA_BOXES: readonly GachaBoxDef[] = [
@@ -295,10 +295,10 @@ export const GACHA_BOXES: readonly GachaBoxDef[] = [
     ],
   },
 
-  // ---- TIER 4 KIM CƯƠNG LAM BĂNG (14.000 – 18.999 Xu) — Đồ Shop Tầng 5 (7.800 – 9.800 Xu) ----
+  // ---- TIER 4 XANH LAM (14.000 – 18.999 Xu) — Đồ Shop Tầng 5 (7.800 – 9.800 Xu) ----
   {
     id: 'box_cung_dien_kim_cuong', boxArtId: 'chest_diamond', name: 'Hòm Cung Điện Kim Cương',
-    subtitle: '13% Tuyệt phẩm Kim Cương Lam Băng • 87% Đồ Shop Tầng 5',
+    subtitle: '13% Độc quyền Khung Xanh Lam • 87% Đồ Shop Tầng 5',
     priceCoins: 14_000, rarityTier: 'diamond', accentColor: '#0284C7',
     rewards: [
       { kind: 'furniture', targetId: 'gacha_diamond_counter', rarity: 'diamond', weightPct: 4.0 },
@@ -310,6 +310,23 @@ export const GACHA_BOXES: readonly GachaBoxDef[] = [
       { kind: 'furniture', targetId: 'table_t5_palace_crystal', rarity: 'common', weightPct: 14.5 },
       { kind: 'furniture', targetId: 'counter_t5_crystal_line', rarity: 'common', weightPct: 14.5 },
       { kind: 'furniture', targetId: 'decor_t5_crystal_fountain', rarity: 'common', weightPct: 14.5 },
+      { kind: 'furniture', targetId: 'stove_t5_platinum_range', rarity: 'common', weightPct: 14.5 },
+    ],
+  },
+  {
+    id: 'box_dai_thien_van_tinh_tu', boxArtId: 'chest_celestial', name: 'Hòm Đài Thiên Văn Tinh Tú',
+    subtitle: '12.5% Độc quyền Khung Xanh Lam • 87.5% Đồ Shop Tầng 5',
+    priceCoins: 15_000, rarityTier: 'diamond', accentColor: '#0284C7',
+    rewards: [
+      { kind: 'furniture', targetId: 'gacha_celestial_stove', rarity: 'diamond', weightPct: 3.8 },
+      { kind: 'furniture', targetId: 'gacha_celestial_orb', rarity: 'diamond', weightPct: 3.4 },
+      { kind: 'recipe', targetId: 'gacha_celestial_dish', rarity: 'diamond', weightPct: 3.1 },
+      { kind: 'staff', targetId: 'gacha_celestial_staff', rarity: 'diamond', weightPct: 2.2 },
+      { kind: 'furniture', targetId: 'chair_t5_diamond_velvet', rarity: 'common', weightPct: 14.6 },
+      { kind: 'furniture', targetId: 'decor_t5_ice_sculpture', rarity: 'common', weightPct: 14.6 },
+      { kind: 'furniture', targetId: 'table_t5_palace_crystal', rarity: 'common', weightPct: 14.6 },
+      { kind: 'furniture', targetId: 'counter_t5_crystal_line', rarity: 'common', weightPct: 14.6 },
+      { kind: 'furniture', targetId: 'decor_t5_crystal_fountain', rarity: 'common', weightPct: 14.6 },
       { kind: 'furniture', targetId: 'stove_t5_platinum_range', rarity: 'common', weightPct: 14.5 },
     ],
   },

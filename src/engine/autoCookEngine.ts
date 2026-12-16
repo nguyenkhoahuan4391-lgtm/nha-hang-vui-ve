@@ -298,7 +298,8 @@ export function runAutoCookCycle(
       state.recipeMastery,
       state.awakenedDishes,
       stove.itemId,
-      hasVeniceChandelier(nextFurniture)
+      hasVeniceChandelier(nextFurniture),
+      Boolean(stove.stoveState?.celestialStarSeal)
     );
 
     nextFurniture[i] = {
@@ -317,6 +318,7 @@ export function runAutoCookCycle(
         comalStreakCount: computeNextComalStreak(stove, nowMs),
         comalLastIdleAt: null,
         cookedInSlowMode: state.autoCookFilter === 'slow_only' || chosen.cookTimeSec > 300,
+        celestialStarSeal: false,
       },
     };
     pickedThisTick.add(chosen.id);

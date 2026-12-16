@@ -4,6 +4,11 @@ import { getAwakeningTipBonusChance } from '../engine/dishAwakening';
 import { getActiveRealSeason } from '../engine/seasonEngine';
 import { recordDiamondCounterSaleReplication } from '../engine/v224Mechanics';
 import {
+  getBrittanyGalaxyBonusMult,
+  getCelestialOrbStatus,
+  isBasicMenuRecipe,
+} from '../engine/v225CelestialMechanics';
+import {
   evaluateMuranoPlatesAtCheckout,
   getRoyalCounterExtraBuffForDish,
   hasVeniceChandelier,
@@ -118,6 +123,7 @@ export interface ComputedCustomerBill {
   wellingtonCount: number;
   snakeheadCount: number;
   belugaCount: number;
+  brittanyCount: number;
   distinctCount: number;
   seasonalPlatesCount: number;
   isOceanTable: boolean;
@@ -134,11 +140,15 @@ export function computeCustomerBillBreakdown(
   isNobleCustomer: boolean,
   otherEatingTablesCount: number,
   nextServedCount: number,
-  extras: CustomerPaymentExtras = {}
+  extras: CustomerPaymentExtras = {},
+  celestialCycleSec = 0
 ): ComputedCustomerBill {
   const tableMeta = table ? CATALOG_MAP.get(table.itemId) : undefined;
   const activeRealSeason = getActiveRealSeason(new Date());
   const veniceAmp = hasVeniceChandelier(furniture);
+  const celestialOrb = getCelestialOrbStatus(furniture, celestialCycleSec);
+  const isJupiterPhase = celestialOrb.active && celestialOrb.phase === 'jupiter';
+  const brittanyMult = getBrittanyGalaxyBonusMult(furniture);
 
   let baseCoins = 0;
   let baseExp = 0;
@@ -147,26 +157,32 @@ export function computeCustomerBillBreakdown(
   let wellingtonCount = 0;
   let snakeheadCount = 0;
   let belugaCount = 0;
+  let brittanyCount = 0;
   let royalTowerPlates = 0;
   let seasonalPlatesCount = 0;
   let awakeningTipBonus = 0;
   const distinctOrderIds = new Set<string>();
 
   for (const d of dishes) {
+    const rec = RECIPE_MAP.get(d.recipeId);
     const stampMult = d.goldenStamped ? 1.35 : 1;
     const royalBuff = getRoyalCounterExtraBuffForDish(d, awakenedDishes[d.recipeId]);
-    const effectivePrice = Math.round(d.unitPrice * stampMult * royalBuff.priceMult) + (d.tagineSlowBonus ?? 0);
+    const isBrittany = d.recipeId === 'gacha_celestial_dish';
+    const dishPriceBoost = isBrittany ? brittanyMult : isJupiterPhase && isBasicMenuRecipe(rec) ? 1.15 : 1;
+    const dishExpBoost = isBrittany ? brittanyMult : 1;
+    const effectivePrice =
+      Math.round(d.unitPrice * stampMult * royalBuff.priceMult * dishPriceBoost) + (d.tagineSlowBonus ?? 0);
     baseCoins += effectivePrice + (d.lastPlateBonusCoins ?? 0);
-    baseExp += Math.round(2 * stampMult);
+    baseExp += Math.round(2 * stampMult * dishExpBoost);
     distinctOrderIds.add(d.recipeId);
     if (d.recipeId === 'gacha_r2_dish') hasLobsterFeast = true;
     if (d.recipeId === 'gacha_g1_dish') hasAbalone = true;
     if (d.recipeId === 'gacha_g2_dish') wellingtonCount += 1;
     if (d.recipeId === 'gacha_mekong_dish') snakeheadCount += 1;
     if (d.recipeId === 'gacha_diamond_dish') belugaCount += 1;
+    if (isBrittany) brittanyCount += 1;
     if (d.recipeId === 'ach_royal_seafood_tower') royalTowerPlates += 1;
 
-    const rec = RECIPE_MAP.get(d.recipeId);
     if (rec?.seasonId && rec.seasonId === activeRealSeason) {
       seasonalPlatesCount += 1;
     }
@@ -250,6 +266,7 @@ export function computeCustomerBillBreakdown(
     wellingtonCount,
     snakeheadCount,
     belugaCount,
+    brittanyCount,
     distinctCount: distinctOrderIds.size,
     seasonalPlatesCount,
     isOceanTable,

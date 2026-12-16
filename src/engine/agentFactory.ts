@@ -14,6 +14,7 @@ import type {
   SceneAgent,
   StaffMember,
 } from '../types/game';
+import { shiftCoordinateForCenterDoorResize } from './expansionShift';
 import {
   findNearestWalkableTile,
   findPathAStar,
@@ -248,7 +249,7 @@ export function createCustomerAgent(
   };
 }
 
-// Tịnh tiến mượt khách đang ngồi bàn ngoài trời & nhân viên khi mở rộng mặt bằng (0 kẹt tường, 0 mất đĩa)
+// Tịnh tiến mượt toàn bộ khách & nhân viên theo trục tâm 2 ô Cửa chính khi mở rộng mặt bằng (0 lệch trục, 0 kẹt tường)
 export function migrateAgentsOnGridResize(
   agents: readonly SceneAgent[],
   oldSize: GridSize,
@@ -256,7 +257,6 @@ export function migrateAgentsOnGridResize(
   furniture: readonly PlacedFurniture[],
   navGrid: NavigationGrid
 ): SceneAgent[] {
-  const delta = newSize - oldSize;
   const furnByUid = new Map(furniture.map((f) => [f.uid, f]));
   const door = getDoorSpan(newSize);
   const clampX = (x: number) => Math.max(0, Math.min(newSize - 1, x));
@@ -265,7 +265,7 @@ export function migrateAgentsOnGridResize(
   const nextList: SceneAgent[] = [];
   for (const agent of agents) {
     if (agent.kind === 'pedestrian') continue;
-    const next: SceneAgent = { ...agent };
+    const next: SceneAgent = { ...agent, path: [], pathIndex: 0 };
 
     if (next.kind === 'customer') {
       const chair = next.seatedChairUid ? furnByUid.get(next.seatedChairUid) : undefined;
@@ -275,16 +275,14 @@ export function migrateAgentsOnGridResize(
         next.gy = chair.gy;
         next.targetGx = chair.gx;
         next.targetGy = chair.gy;
-        next.path = [];
-        next.pathIndex = 0;
         nextList.push(next);
         continue;
       }
 
-      const rawGy = next.gy >= oldSize ? next.gy + delta : next.gy;
-      const safe = findNearestWalkableTile(navGrid, clampX(next.gx), clampY(rawGy));
-      next.gx = safe ? safe.gx : clampX(Math.round(next.gx));
-      next.gy = safe ? safe.gy : clampY(Math.round(rawGy));
+      const shifted = shiftCoordinateForCenterDoorResize(oldSize, newSize, next.gx, next.gy);
+      const safe = findNearestWalkableTile(navGrid, clampX(shifted.gx), clampY(shifted.gy));
+      next.gx = safe ? safe.gx : clampX(Math.round(shifted.gx));
+      next.gy = safe ? safe.gy : clampY(Math.round(shifted.gy));
 
       if (chair && !tableMissing && next.state === 'walking') {
         next.targetGx = chair.gx;
@@ -299,7 +297,6 @@ export function migrateAgentsOnGridResize(
           next.targetGx = door.leftGx;
           next.targetGy = newSize + 2;
           next.path = res.path;
-          next.pathIndex = 0;
           nextList.push(next);
         }
         continue;
@@ -309,23 +306,16 @@ export function migrateAgentsOnGridResize(
       next.diningTableUid = undefined;
       next.orderedDishes = undefined;
       next.state = 'idle';
-      next.path = [];
-      next.pathIndex = 0;
       next.waitTimer = 0.1;
       nextList.push(next);
       continue;
     }
 
-    // Chủ quán & nhân viên: tịnh tiến nếu đang phục vụ ngoài vỉa hè hoặc trong Nhà bếp + cập nhật mục tiêu
-    const rawGx = next.gx >= oldSize ? next.gx + delta : next.gx;
-    const rawGy = next.gy >= oldSize ? next.gy + delta : next.gy;
-    const safe = findNearestWalkableTile(
-      navGrid,
-      Math.max(0, Math.min(navGrid.cols - 1, rawGx)),
-      clampY(rawGy)
-    );
-    next.gx = safe ? safe.gx : Math.max(0, Math.min(navGrid.cols - 1, Math.round(rawGx)));
-    next.gy = safe ? safe.gy : clampY(Math.round(rawGy));
+    // Chủ quán & nhân viên: dịch theo tâm 2 ô Cửa chính (Sảnh +halfDelta, Vỉa hè +halfDelta/+delta, Nhà bếp +delta)
+    const shifted = shiftCoordinateForCenterDoorResize(oldSize, newSize, next.gx, next.gy);
+    const safe = findNearestWalkableTile(navGrid, Math.max(0, Math.min(navGrid.cols - 1, shifted.gx)), clampY(shifted.gy));
+    next.gx = safe ? safe.gx : Math.max(0, Math.min(navGrid.cols - 1, Math.round(shifted.gx)));
+    next.gy = safe ? safe.gy : clampY(Math.round(shifted.gy));
 
     if (next.targetFurnitureUid && !furnByUid.has(next.targetFurnitureUid)) {
       next.targetFurnitureUid = undefined;
@@ -335,12 +325,11 @@ export function migrateAgentsOnGridResize(
       next.platingPhase = undefined;
       next.carryingColor = undefined;
       next.state = 'idle';
-      next.path = [];
-      next.pathIndex = 0;
       next.waitTimer = 0.2;
     } else {
-      if (next.targetGx >= oldSize) next.targetGx = Math.min(navGrid.cols - 1, next.targetGx + delta);
-      if (next.targetGy >= oldSize) next.targetGy = clampY(next.targetGy + delta);
+      const tPos = shiftCoordinateForCenterDoorResize(oldSize, newSize, next.targetGx, next.targetGy);
+      next.targetGx = Math.max(0, Math.min(navGrid.cols - 1, Math.round(tPos.gx)));
+      next.targetGy = clampY(Math.round(tPos.gy));
     }
     nextList.push(next);
   }

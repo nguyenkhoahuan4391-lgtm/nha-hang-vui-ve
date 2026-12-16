@@ -42,6 +42,8 @@ const SIM_CALLBACKS: SimulationCallbacks = {
     gameActions.directServeFromStoveToCustomer(stoveUid, staffId),
   onHenriHealStaff: (henriStaffId, gx, gy) =>
     gameActions.healTiredStaffByHenri(henriStaffId, gx, gy),
+  onOrionCravingRescue: (waitingCuisines, gx, gy) =>
+    gameActions.triggerOrionCravingRescue(waitingCuisines, gx, gy),
   onConsumeMinhChauFastEat: (tableUid) => gameActions.consumeMinhChauFastEatFlag(tableUid),
   onCustomerWalkout: () => gameActions.recordCustomerWalkout(),
   onCleanFloorHazard: (hid) => gameActions.cleanOwnFloorHazard(hid, true),

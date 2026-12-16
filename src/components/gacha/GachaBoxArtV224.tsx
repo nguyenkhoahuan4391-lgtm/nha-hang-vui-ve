@@ -27,6 +27,10 @@ export const CHEST_PALETTES_V224: Readonly<Record<string, ChestPalette>> = {
     bodyTop: '#E0F2FE', bodyFront: '#7DD3FC', bodySide: '#0284C7',
     lidTop: '#F0F9FF', lidFront: '#38BDF8', trim: '#E2E8F0', lock: '#FFFFFF', gem: '#0EA5E9',
   },
+  chest_celestial: {
+    bodyTop: '#1E3A8A', bodyFront: '#172554', bodySide: '#0F172A',
+    lidTop: '#1D4ED8', lidFront: '#1E3A8A', trim: '#D97706', lock: '#FDE68A', gem: '#38BDF8',
+  },
 };
 
 export function renderChestCulturalMotifV224(boxArtId: string): React.ReactNode {
@@ -85,6 +89,23 @@ export function renderChestCulturalMotifV224(boxArtId: string): React.ReactNode 
           <polygon points="60,56 65,51 70,56 65,61" fill="#FFFFFF" opacity="0.85" stroke="#0284C7" strokeWidth="1.2" />
           <path d="M24 18 L26 14 L28 18 L26 22 Z" fill="#7DD3FC" />
           <path d="M68 18 L70 14 L72 18 L70 22 Z" fill="#E0F2FE" />
+        </>
+      );
+    case 'chest_celestial':
+      // Rương gỗ mun xanh đêm sao viền đồng ánh trăng, vòng tinh cầu hoàng đạo & chòm sao phát sáng
+      return (
+        <>
+          <circle cx="48" cy="21" r="11" fill="none" stroke="#FDE68A" strokeWidth="1.9" />
+          <ellipse cx="48" cy="21" rx="14.5" ry="5" fill="none" stroke="#38BDF8" strokeWidth="1.6" transform="rotate(-18 48 21)" />
+          <circle cx="48" cy="21" r="4.6" fill="#0EA5E9" stroke="#E0F2FE" strokeWidth="1.5" />
+          <circle cx="46.5" cy="19.5" r="1.4" fill="#FFFFFF" />
+          <path d="M25 57 L31 53 L36 58 M60 58 L65 53 L71 57" fill="none" stroke="#BAE6FD" strokeWidth="1.3" strokeLinecap="round" />
+          <circle cx="25" cy="57" r="1.7" fill="#FEF08A" />
+          <circle cx="31" cy="53" r="1.9" fill="#FFFFFF" />
+          <circle cx="36" cy="58" r="1.5" fill="#7DD3FC" />
+          <circle cx="60" cy="58" r="1.5" fill="#7DD3FC" />
+          <circle cx="65" cy="53" r="1.9" fill="#FFFFFF" />
+          <circle cx="71" cy="57" r="1.7" fill="#FEF08A" />
         </>
       );
     default:

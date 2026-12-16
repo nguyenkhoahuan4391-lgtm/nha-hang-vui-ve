@@ -6,6 +6,7 @@ import {
   formatDurationVi,
   getStarThresholds,
 } from '../../constants/balance';
+import { GACHA_RARITY_META } from '../../data/gachaBoxes';
 import type { RecipeUnlockCheck } from '../../data/recipes';
 import {
   applyAwakeningCookTimeSec,
@@ -133,8 +134,8 @@ export const CookbookRecipeCard: React.FC<CookbookRecipeCardProps> = ({
               ? '❖ Bạch Kim'
               : recipe.seasonId
                 ? 'Mùa lễ hội'
-                : recipe.gachaRarity
-                  ? 'Hòm báu'
+                : recipe.gachaRarity && recipe.gachaRarity !== 'common'
+                  ? GACHA_RARITY_META[recipe.gachaRarity].label
                   : `Lv.${recipe.unlockLevel}`}
           </span>
           {branchMeta && (

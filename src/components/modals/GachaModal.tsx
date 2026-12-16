@@ -87,23 +87,17 @@ export const GachaModal: React.FC = () => {
         Lọc theo Tier ({GACHA_BOXES.length} Hòm)
       </div>
       {/* Thanh lọc màu Tier tự động thích ứng theo GACHA_BOXES */}
-      <div
-        data-testid="gacha-tier-filter-bar"
-        className="flex flex-wrap gap-1 pb-1 border-b border-[#5C3A21]/20"
-      >
+      <div data-testid="gacha-tier-filter-bar" className="flex flex-wrap gap-1 pb-1 border-b border-[#5C3A21]/20">
         {tierChips.map(({ meta, count }) => {
           const active = tierFilter === meta.id;
           return (
             <button
-              key={meta.id}
-              type="button"
-              data-testid={`gacha-tier-chip-${meta.id}`}
-              disabled={isSpinning}
+              key={meta.id} type="button" data-testid={`gacha-tier-chip-${meta.id}`} disabled={isSpinning}
               onClick={() => handleSelectTier(meta.id)}
-              style={{ borderColor: active ? '#4A2E1B' : meta.border, backgroundColor: active ? meta.activeBg : '#FFFFFF', color: active ? '#FFFFFF' : '#4A2E1B' }}
+              style={{ borderColor: active ? meta.activeBg : meta.border, backgroundColor: active ? meta.activeBg : '#FFFFFF', color: active ? '#FFFFFF' : '#4A2E1B' }}
               className="px-2 py-1 rounded-lg border-[1.5px] text-[10px] font-black flex items-center gap-1 cursor-pointer transition-colors focus:ring-2 focus:ring-[#EA580C]"
             >
-              <span style={{ backgroundColor: active ? '#FEF08A' : meta.dotColor }} className="w-2 h-2 rounded-full shrink-0" />
+              <span data-testid={`gacha-tier-dot-${meta.id}`} style={{ backgroundColor: active ? meta.activeDotColor : meta.dotColor }} className="w-2 h-2 rounded-full shrink-0" />
               <span>{meta.label} ({count})</span>
             </button>
           );

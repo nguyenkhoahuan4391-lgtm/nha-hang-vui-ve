@@ -179,6 +179,7 @@ export function computeSplitBatchPlatingPlan(
 
   const chefMember = byStaffId ? staff.find((m) => m.id === byStaffId) : undefined;
   const isKenjiPrep = chefMember?.exclusiveSkillId === 'kenji_dual_prep';
+  const isOrionSeal = chefMember?.exclusiveSkillId === 'orion_orbital_kitchen_balance';
   const isPhoenixStove = CATALOG_MAP.get(stove.itemId)?.passiveId === 'phoenix_free_4th_batch';
   const nextPhoenixCounter = isPhoenixStove
     ? Math.min(3, (st.phoenixBatchCounter ?? 0) + (isInitialServe ? 1 : 0))
@@ -211,6 +212,7 @@ export function computeSplitBatchPlatingPlan(
           leftoverSince: null,
           comalStreakCount: st.comalStreakCount ?? 0,
           comalLastIdleAt: Date.now(),
+          celestialStarSeal: isOrionSeal,
         };
 
   const nextCounterState: CounterSlotState = {

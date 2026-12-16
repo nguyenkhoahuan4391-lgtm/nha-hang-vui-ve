@@ -95,6 +95,7 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     seoulSpotlightElapsedSec: 0,
     seoulSpotlightCounterUid: null,
     seoulSpotlightUntil: 0,
+    celestialCycleSec: 0,
     autoCookEnabled: false,
     autoCookFilter: 'random_all',
     previewSeasonId: null,
@@ -248,6 +249,7 @@ export function applyPersistedPayloadToState(
     seoulSpotlightElapsedSec: 0,
     seoulSpotlightCounterUid: null,
     seoulSpotlightUntil: 0,
+    celestialCycleSec: typeof parsed.celestialCycleSec === 'number' ? Math.max(0, Math.floor(parsed.celestialCycleSec)) : 0,
     autoCookEnabled: Boolean(parsed.autoCookEnabled),
     autoCookFilter:
       parsed.autoCookFilter === 'high_profit' ||

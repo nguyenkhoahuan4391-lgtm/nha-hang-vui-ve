@@ -13,6 +13,7 @@ export interface GachaTierChipMeta {
   id: GachaTierFilterId;
   label: string;
   dotColor: string;
+  activeDotColor: string;
   activeBg: string;
   border: string;
 }
@@ -20,10 +21,10 @@ export interface GachaTierChipMeta {
 const TIER_DISPLAY_MAP: Readonly<
   Record<GachaBoxDef['rarityTier'], Omit<GachaTierChipMeta, 'id'>>
 > = {
-  purple: { label: 'Tím', dotColor: '#9333EA', activeBg: '#7E22CE', border: '#9333EA' },
-  red: { label: 'Đỏ', dotColor: '#DC2626', activeBg: '#B91C1C', border: '#DC2626' },
-  gold: { label: 'Vàng', dotColor: '#EAB308', activeBg: '#CA8A04', border: '#EAB308' },
-  diamond: { label: '💎 Kim Cương', dotColor: '#38BDF8', activeBg: '#0284C7', border: '#0284C7' },
+  purple: { label: 'Tím', dotColor: '#8B5CF6', activeDotColor: '#EDE9FE', activeBg: '#7E22CE', border: '#8B5CF6' },
+  red: { label: 'Đỏ', dotColor: '#DC2626', activeDotColor: '#FEE2E2', activeBg: '#B91C1C', border: '#DC2626' },
+  gold: { label: 'Vàng', dotColor: '#EAB308', activeDotColor: '#FEF9C3', activeBg: '#CA8A04', border: '#EAB308' },
+  diamond: { label: 'Xanh Lam', dotColor: '#0284C7', activeDotColor: '#E0F2FE', activeBg: '#0284C7', border: '#0284C7' },
 };
 
 export function buildDynamicGachaTierChips(
@@ -41,6 +42,7 @@ export function buildDynamicGachaTierChips(
         id: 'all',
         label: 'Tất cả',
         dotColor: '#EA580C',
+        activeDotColor: '#FDBA74',
         activeBg: '#4A2E1B',
         border: '#5C3A21',
       },

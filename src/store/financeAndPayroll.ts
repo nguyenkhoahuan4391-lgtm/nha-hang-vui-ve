@@ -2,6 +2,7 @@ import { MAX_DEBT_COINS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import { GACHA_EXCLUSIVE_STAFF_MAP } from '../data/gachaExclusives';
 import { createInitialStaffRoster } from '../data/staffCandidates';
+import { getCelestialOrbStatus } from '../engine/v225CelestialMechanics';
 import type { PlacedFurniture, StaffMember } from '../types/game';
 
 // ============================================================================
@@ -21,13 +22,23 @@ export function computeRoyalTablePayrollDiscount(furniture: readonly PlacedFurni
 
 export function computeTotalPayrollPerCycle(
   staff: readonly StaffMember[],
-  furniture: readonly PlacedFurniture[]
-): { rawTotal: number; discountRatio: number; finalTotal: number; activeCount: number } {
+  furniture: readonly PlacedFurniture[],
+  celestialCycleSec = 0
+): {
+  rawTotal: number;
+  discountRatio: number;
+  jupiterDiscountApplied: boolean;
+  finalTotal: number;
+  activeCount: number;
+} {
   const active = staff.filter((m) => m.hired && !m.isReserve && !m.isResting);
   const rawTotal = active.reduce((sum, m) => sum + (m.salaryPerCycle ?? 15), 0);
   const discountRatio = computeRoyalTablePayrollDiscount(furniture);
-  const finalTotal = Math.max(0, Math.round(rawTotal * (1 - discountRatio)));
-  return { rawTotal, discountRatio, finalTotal, activeCount: active.length };
+  const orb = getCelestialOrbStatus(furniture, celestialCycleSec);
+  const jupiterDiscountApplied = orb.active && orb.phase === 'jupiter';
+  const afterRoyal = rawTotal * (1 - discountRatio);
+  const finalTotal = Math.max(0, Math.round(jupiterDiscountApplied ? afterRoyal * 0.82 : afterRoyal));
+  return { rawTotal, discountRatio, jupiterDiscountApplied, finalTotal, activeCount: active.length };
 }
 
 export function applyPayrollCycleDeduction(

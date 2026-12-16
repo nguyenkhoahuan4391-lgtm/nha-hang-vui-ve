@@ -9,6 +9,7 @@ import {
 } from './seoulMechanics';
 import { findAvailableCountersForRecipe } from './simStaffActions';
 import { tryCelestinePrismBlink } from './v224Mechanics';
+import { collectWaitingCravingCuisinesFromAgents } from './v225CelestialMechanics';
 
 // ============================================================================
 // HÀM HỖ TRỢ SKILL HÒM V2.2: QUẢN GIA HENRI, NGHỆ NHÂN KENJI (2 BẾP), PARIS & KYOTO
@@ -294,6 +295,10 @@ export function handleChefOrKenjiPlatingArrival(
 
   if (finalCounter) {
     cb.onChefAutoServeStove(stove.uid, agent.staffId, finalCounter.uid);
+    if (agent.exclusiveSkillId === 'orion_orbital_kitchen_balance') {
+      const waitingCuisines = collectWaitingCravingCuisinesFromAgents(allAgents);
+      if (waitingCuisines.length > 0) cb.onOrionCravingRescue?.(waitingCuisines, agent.gx, agent.gy);
+    }
     if (agent.exclusiveSkillId === 'henri_multitask_heal' && agent.staffId) {
       cb.onHenriHealStaff?.(agent.staffId, agent.gx, agent.gy);
     }

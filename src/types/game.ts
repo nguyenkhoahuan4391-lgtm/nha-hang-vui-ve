@@ -138,6 +138,8 @@ export type FurnitureVisualVariant =
   | 'gacha_decor_nordic_lighthouse'
   | 'gacha_counter_diamond_prism'
   | 'gacha_table_diamond_ice'
+  | 'gacha_stove_celestial_eclipse'
+  | 'gacha_decor_celestial_orb'
   | 'gacha_booth'
   | 'seasonal_decor';
 
@@ -182,6 +184,7 @@ export interface StoveSlotState {
   comalStreakCount?: number;
   comalLastIdleAt?: number | null;
   cookedInSlowMode?: boolean;
+  celestialStarSeal?: boolean;
 }
 
 export interface OrderedDishItem {
