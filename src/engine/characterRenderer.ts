@@ -1,3 +1,7 @@
+import {
+  drawExclusiveStaffLuxuryAura,
+  resolveLuxuryAuraTier,
+} from '../canvas/luxuryAuraRenderer';
 import type { SceneAgent, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, shadeHex, strokeHandDrawn } from './artPalette';
 import {
@@ -107,38 +111,21 @@ export function renderSceneAgent(
 
   ctx.save();
 
-  // Lớp 2 nhận diện NV: Vòng chân Isometric bán trong suốt dịu (chỉ Chủ quán & Nhân viên)
-  drawSubtleStaffFootRing(ctx, agent, baseX, world.wy + 4);
+  const staffAuraTier =
+    agent.kind !== 'customer' && agent.kind !== 'pedestrian'
+      ? resolveLuxuryAuraTier(agent.gachaRarity, agent.isAchievementExclusive)
+      : null;
 
-  if (agent.kind === 'owner') {
-    drawRadialSprite(ctx, getRarityAuraSprite('owner'), baseX, world.wy + 4, 19, 9.5);
-  }
-
-  if (agent.gachaRarity || agent.isNobleCustomer) {
-    const auraKey =
-      agent.gachaRarity === 'gold'
-        ? 'gold'
-        : agent.gachaRarity === 'red'
-          ? 'red'
-          : agent.gachaRarity === 'purple'
-            ? 'purple'
-            : 'blue';
-    const dotCol =
-      auraKey === 'gold'
-        ? '#FACC15'
-        : auraKey === 'red'
-          ? '#EF4444'
-          : auraKey === 'purple'
-            ? '#A855F7'
-            : '#38BDF8';
-    drawRadialSprite(ctx, getRarityAuraSprite(auraKey), baseX, world.wy + 4, 21, 10.5);
-
-    ctx.fillStyle = dotCol;
-    for (let k = 0; k < 2; k++) {
-      const ang = timeSec * 2.4 + k * Math.PI;
-      ctx.beginPath();
-      ctx.arc(baseX + Math.cos(ang) * 16, world.wy - 22 + Math.sin(ang * 1.5) * 9, 1.9, 0, Math.PI * 2);
-      ctx.fill();
+  if (staffAuraTier) {
+    // Nhân viên Độc quyền (17 Hòm & Thành tựu): Vòng hào quang xoay Luxury kiểu Hàng Rong
+    drawExclusiveStaffLuxuryAura(ctx, staffAuraTier, baseX, world.wy + 4, timeSec);
+  } else {
+    // Nhân viên Shop thường & Chủ quán: Vòng chân Isometric bán trong suốt dịu (0 vẽ cho khách)
+    drawSubtleStaffFootRing(ctx, agent, baseX, world.wy + 4);
+    if (agent.kind === 'owner') {
+      drawRadialSprite(ctx, getRarityAuraSprite('owner'), baseX, world.wy + 4, 19, 9.5);
+    } else if (agent.isNobleCustomer) {
+      drawRadialSprite(ctx, getRarityAuraSprite('blue'), baseX, world.wy + 4, 21, 10.5);
     }
   }
 

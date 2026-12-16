@@ -19,6 +19,7 @@ import {
   clearMinJaeDirectPhase,
 } from './seoulMechanics';
 import { handleChefOrKenjiPlatingArrival } from './simExclusiveHelpers';
+import { findUtHauNextDirtyTable, tryCelestinePrismBlink } from './v224Mechanics';
 
 // ============================================================================
 // TÁC VỤ ĐẾN ĐÍCH CỦA NHÂN VIÊN V2.1.2 (ĐẦU BẾP BƯNG 2 CHẶNG BẾP -> QUẦY, 0 KẸT !)
@@ -118,14 +119,20 @@ export function routeStaffToFurnitureList(
   navGrid: NavigationGrid,
   agent: SceneAgent,
   targets: readonly PlacedFurniture[],
-  markBlockedOnFail = false
+  markBlockedOnFail = false,
+  preserveOrder = false
 ): boolean {
   if (targets.length === 0) {
     agent.waitTimer = 0.9;
     return false;
   }
-  const pool = targets.filter((t) => t.uid !== agent.targetFurnitureUid);
-  const ordered = pool.length > 0 ? [...pool, ...targets.filter((t) => t.uid === agent.targetFurnitureUid)] : [...targets];
+  const pool = preserveOrder ? targets : targets.filter((t) => t.uid !== agent.targetFurnitureUid);
+  const ordered =
+    preserveOrder
+      ? [...targets]
+      : pool.length > 0
+        ? [...pool, ...targets.filter((t) => t.uid === agent.targetFurnitureUid)]
+        : [...targets];
   // Thử lần lượt từng mục tiêu khả dụng thay vì dừng ngay nếu 1 đồ sát góc bị chặn
   for (const chosen of ordered) {
     const meta = CATALOG_MAP.get(chosen.itemId);
@@ -148,6 +155,7 @@ export function routeStaffToFurnitureList(
       agent.targetGy = last.gy;
       agent.path = res.path;
       agent.pathIndex = 0;
+      tryCelestinePrismBlink(agent, last.gx, last.gy, Date.now());
       agent.state = 'walking';
       agent.bubble =
         agent.platingPhase === 'to_counter' || (agent.carryingDishes && agent.carryingDishes.length > 0)
@@ -178,7 +186,9 @@ export function handleStaffArrivalAtTarget(
   tutorialStep: TutorialStep
 ): void {
   if (
-    (agent.kind === 'chef' || agent.exclusiveSkillId === 'henri_multitask_heal') &&
+    (agent.kind === 'chef' ||
+      agent.exclusiveSkillId === 'henri_multitask_heal' ||
+      agent.exclusiveSkillId === 'celestine_prism_butler') &&
     agent.platingStoveUid &&
     agent.platingPhase !== 'to_direct_table'
   ) {
@@ -208,16 +218,30 @@ export function handleStaffArrivalAtTarget(
     tutorialStep !== 3 &&
     targetFurn &&
     (targetFurn.dirtyPlates ?? 0) > 0 &&
-    (agent.kind === 'janitor' || agent.kind === 'waiter')
+    (agent.kind === 'janitor' ||
+      agent.kind === 'waiter' ||
+      agent.exclusiveSkillId === 'henri_multitask_heal' ||
+      agent.exclusiveSkillId === 'celestine_prism_butler')
   ) {
     cb.onCleanTablePlates(targetFurn.uid, targetFurn.gx, targetFurn.gy, agent.staffId);
     if (agent.exclusiveSkillId === 'henri_multitask_heal' && agent.staffId) {
       cb.onHenriHealStaff?.(agent.staffId, agent.gx, agent.gy);
     }
+    // Út Hậu Ghe Bầu: nối chuyến dọn liền bàn bẩn thứ 2 trong bán kính 5 ô không cần quay đầu nghỉ
+    if (agent.exclusiveSkillId === 'ut_hau_chain_recycle' && !agent.chainCleanUsed) {
+      const nextDirty = findUtHauNextDirtyTable(furniture, targetFurn);
+      if (nextDirty && routeStaffToFurnitureList(navGrid, agent, [nextDirty], false, true)) {
+        agent.chainCleanUsed = true;
+        agent.bubble = 'cleaning';
+        agent.bubbleTimer = 1.4;
+        return;
+      }
+    }
+    agent.chainCleanUsed = false;
     agent.bubble = 'cleaning';
     agent.bubbleTimer = 1.0;
     agent.state = 'working';
-    agent.waitTimer = agent.kind === 'janitor' ? 0.55 : 1.0;
+    agent.waitTimer = agent.kind === 'janitor' ? 0.5 : 0.9;
     return;
   }
 
@@ -275,6 +299,7 @@ export function handleStaffArrivalAtTarget(
     agent.carryingDishes = undefined;
     agent.carryingColor = undefined;
     agent.targetCustomerAgentId = undefined;
+    agent.urgentSprintBonus = false;
     agent.bubble = null;
   }
 

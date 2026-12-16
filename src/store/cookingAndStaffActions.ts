@@ -12,6 +12,7 @@ import {
   isPhoenixFreeBatchReady,
 } from '../engine/autoCookEngine';
 import { applyExpAndLevelUp, computeBatchServings } from '../engine/cookingEngine';
+import { computeNextComalStreak } from '../engine/v224Mechanics';
 import { hasVeniceChandelier } from '../engine/veniceMechanics';
 import { findAvailableCounterForRecipe } from '../engine/simTaskRouter';
 import { findAvailableCountersForRecipe } from '../engine/simStaffActions';
@@ -150,6 +151,7 @@ export function createCookingAndStaffActions(
 
       setState({
         coins: s.coins - netCost,
+        belugaCookedInSession: s.belugaCookedInSession || recipe.id === 'gacha_diamond_dish',
         activeModal: 'none',
         selectedStoveUid: null,
         furniture: s.furniture.map((f) =>
@@ -157,15 +159,13 @@ export function createCookingAndStaffActions(
             ? {
                 ...f,
                 stoveState: {
-                  recipeId: recipe.id,
-                  startedAt: now,
-                  finishAt: now + cookMs,
-                  servingsReady: servings,
-                  status: 'cooking',
-                  prepDiscountReady: false,
-                  queuedRecipeId: stove.stoveState?.queuedRecipeId ?? null,
+                  recipeId: recipe.id, startedAt: now, finishAt: now + cookMs, servingsReady: servings, status: 'cooking',
+                  prepDiscountReady: false, queuedRecipeId: stove.stoveState?.queuedRecipeId ?? null,
                   phoenixBatchCounter: freePhoenix ? 0 : (stove.stoveState?.phoenixBatchCounter ?? 0),
                   leftoverSince: null,
+                  comalStreakCount: computeNextComalStreak(stove, now),
+                  comalLastIdleAt: null,
+                  cookedInSlowMode: recipe.cookTimeSec > 300,
                 },
               }
             : f

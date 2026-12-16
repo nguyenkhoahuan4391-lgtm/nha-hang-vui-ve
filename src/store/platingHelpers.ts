@@ -7,6 +7,7 @@ import {
 } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import { applyAwakeningUnitPrice } from '../engine/dishAwakening';
+import { computeNordicFjordAgingMult, getMateoOverflowAllowance } from '../engine/v224Mechanics';
 import { hasVeniceChandelier } from '../engine/veniceMechanics';
 import type {
   CounterSlotState,
@@ -148,7 +149,11 @@ export function computeSplitBatchPlatingPlan(
       (hitFiveStarFirstTime ? FIVE_STAR_ZING_STAR_REWARD : 0);
   }
 
-  const movedNow = Math.min(freeSpace, totalAvailable);
+  // Đầu Bếp Mateo Fiesta: nén vượt trần tối đa +6 đĩa để dọn sạch bếp về idle ngay
+  const mateoBonus = getMateoOverflowAllowance(byStaffId, staff);
+  const compressedByMateo =
+    mateoBonus > 0 && totalAvailable > freeSpace && totalAvailable - freeSpace <= mateoBonus;
+  const movedNow = compressedByMateo ? totalAvailable : Math.min(freeSpace, totalAvailable);
   const leftover = totalAvailable - movedNow;
 
   const baseUnitPrice = applyAwakeningUnitPrice(
@@ -156,10 +161,17 @@ export function computeSplitBatchPlatingPlan(
     awakenedDishes?.[recipe.id],
     hasVeniceChandelier(furniture)
   );
+  const fjordMult = computeNordicFjordAgingMult(stove, Date.now());
+  const agedBasePrice = Math.round(baseUnitPrice * fjordMult);
   const unitPrice =
     counterMeta?.passiveId === 'coral_counter_20'
-      ? Math.round(baseUnitPrice * 1.2)
-      : baseUnitPrice;
+      ? Math.round(agedBasePrice * 1.2)
+      : agedBasePrice;
+  const tagineSlowBonus =
+    recipe.exclusivePassive === 'morocco_lamb_tagine_slow12' &&
+    (st.cookedInSlowMode || recipe.cookTimeSec > 300)
+      ? Math.max(1, Math.round((unitPrice - recipe.ingredientCost / Math.max(1, recipe.baseServings)) * 0.12))
+      : 0;
   const keepCounterGolden =
     goldenStamped ||
     (targetCounter.counterState?.recipeId === recipe.id &&
@@ -197,6 +209,8 @@ export function computeSplitBatchPlatingPlan(
           queuedRecipeId: st.queuedRecipeId ?? null,
           phoenixBatchCounter: nextPhoenixCounter,
           leftoverSince: null,
+          comalStreakCount: st.comalStreakCount ?? 0,
+          comalLastIdleAt: Date.now(),
         };
 
   const nextCounterState: CounterSlotState = {
@@ -208,6 +222,9 @@ export function computeSplitBatchPlatingPlan(
     goldenStamped: keepCounterGolden,
     risottoMarks: targetCounter.counterState?.risottoMarks ?? 0,
     royalBuffUntil: targetCounter.counterState?.royalBuffUntil,
+    diamondSoldCounter: targetCounter.counterState?.diamondSoldCounter ?? 0,
+    marrakechChargeReadyAt: targetCounter.counterState?.marrakechChargeReadyAt,
+    tagineSlowBonus: tagineSlowBonus || targetCounter.counterState?.tagineSlowBonus || 0,
   };
 
   return {

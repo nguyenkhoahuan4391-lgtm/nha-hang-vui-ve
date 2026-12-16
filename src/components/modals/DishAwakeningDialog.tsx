@@ -5,6 +5,7 @@ import {
   AWAKENING_BRANCHES,
   getDishAwakeningCost,
 } from '../../engine/dishAwakening';
+import { useGameStore } from '../../store/useGameStore';
 import { canAffordPositivePurchase } from '../../store/financeAndPayroll';
 import type { DishAwakeningBranch, RecipeDef } from '../../types/game';
 import { DishArtwork } from '../DishArtwork';
@@ -29,7 +30,8 @@ export const DishAwakeningDialog: React.FC<DishAwakeningDialogProps> = ({
   const [picked, setPicked] = useState<DishAwakeningBranch>('speed');
   const [confirmStep, setConfirmStep] = useState(false);
 
-  const cost = getDishAwakeningCost(recipe);
+  const belugaCooked = useGameStore((s) => Boolean(s.belugaCookedInSession));
+  const cost = getDishAwakeningCost(recipe, belugaCooked);
   const canAfford = canAffordPositivePurchase(coins, cost);
   const pickedMeta = AWAKENING_BRANCH_META[picked];
 

@@ -2,6 +2,7 @@ import { CATALOG_MAP } from '../constants/starterData';
 import { RECIPE_MAP } from '../data/recipes';
 import { getAwakeningTipBonusChance } from '../engine/dishAwakening';
 import { getActiveRealSeason } from '../engine/seasonEngine';
+import { recordDiamondCounterSaleReplication } from '../engine/v224Mechanics';
 import {
   evaluateMuranoPlatesAtCheckout,
   getRoyalCounterExtraBuffForDish,
@@ -70,10 +71,12 @@ export function pullSinglePlateFromCounter(
     sourceCounterUid: counter.uid,
     fromMuranoCounter: meta?.passiveId === 'venice_murano_mask',
     fromRoyalCounter: Boolean(cs.royalBuffUntil && cs.royalBuffUntil > nowMs),
+    tagineSlowBonus: cs.tagineSlowBonus ?? 0,
   };
 
   if (!shouldPreserveSashimiServing(cs.recipeId)) {
     cs.servingsRemaining -= 1;
+    recordDiamondCounterSaleReplication(counter);
     if (cs.servingsRemaining <= 0) {
       cs.recipeId = null;
       cs.goldenStamped = false;
@@ -113,6 +116,8 @@ export interface ComputedCustomerBill {
   extraStars: number;
   muranoMask: MuranoMaskKind | null;
   wellingtonCount: number;
+  snakeheadCount: number;
+  belugaCount: number;
   distinctCount: number;
   seasonalPlatesCount: number;
   isOceanTable: boolean;
@@ -140,6 +145,8 @@ export function computeCustomerBillBreakdown(
   let hasLobsterFeast = false;
   let hasAbalone = false;
   let wellingtonCount = 0;
+  let snakeheadCount = 0;
+  let belugaCount = 0;
   let royalTowerPlates = 0;
   let seasonalPlatesCount = 0;
   let awakeningTipBonus = 0;
@@ -148,13 +155,15 @@ export function computeCustomerBillBreakdown(
   for (const d of dishes) {
     const stampMult = d.goldenStamped ? 1.35 : 1;
     const royalBuff = getRoyalCounterExtraBuffForDish(d, awakenedDishes[d.recipeId]);
-    const effectivePrice = Math.round(d.unitPrice * stampMult * royalBuff.priceMult);
+    const effectivePrice = Math.round(d.unitPrice * stampMult * royalBuff.priceMult) + (d.tagineSlowBonus ?? 0);
     baseCoins += effectivePrice + (d.lastPlateBonusCoins ?? 0);
     baseExp += Math.round(2 * stampMult);
     distinctOrderIds.add(d.recipeId);
     if (d.recipeId === 'gacha_r2_dish') hasLobsterFeast = true;
     if (d.recipeId === 'gacha_g1_dish') hasAbalone = true;
     if (d.recipeId === 'gacha_g2_dish') wellingtonCount += 1;
+    if (d.recipeId === 'gacha_mekong_dish') snakeheadCount += 1;
+    if (d.recipeId === 'gacha_diamond_dish') belugaCount += 1;
     if (d.recipeId === 'ach_royal_seafood_tower') royalTowerPlates += 1;
 
     const rec = RECIPE_MAP.get(d.recipeId);
@@ -239,6 +248,8 @@ export function computeCustomerBillBreakdown(
     extraStars,
     muranoMask: murano.triggeredMask,
     wellingtonCount,
+    snakeheadCount,
+    belugaCount,
     distinctCount: distinctOrderIds.size,
     seasonalPlatesCount,
     isOceanTable,

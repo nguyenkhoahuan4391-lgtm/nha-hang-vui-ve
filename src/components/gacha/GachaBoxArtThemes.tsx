@@ -1,5 +1,6 @@
 import React from 'react';
 import type { GachaBoxDef } from '../../types/game';
+import { CHEST_PALETTES_V224, renderChestCulturalMotifV224 } from './GachaBoxArtV224';
 
 // ============================================================================
 // BẢNG MÀU & HỌA TIẾT ĐỘC BẢN CHO 12 CHIẾC RƯƠNG KHO BÁU (SVG 2.5D VẼ TAY)
@@ -22,6 +23,7 @@ const TIER_DISPLAY_MAP: Readonly<
   purple: { label: 'Tím', dotColor: '#9333EA', activeBg: '#7E22CE', border: '#9333EA' },
   red: { label: 'Đỏ', dotColor: '#DC2626', activeBg: '#B91C1C', border: '#DC2626' },
   gold: { label: 'Vàng', dotColor: '#EAB308', activeBg: '#CA8A04', border: '#EAB308' },
+  diamond: { label: '💎 Kim Cương', dotColor: '#38BDF8', activeBg: '#0284C7', border: '#0284C7' },
 };
 
 export function buildDynamicGachaTierChips(
@@ -115,6 +117,7 @@ export const CHEST_PALETTES: Readonly<Record<string, ChestPalette>> = {
     bodyTop: '#1E3A8A', bodyFront: '#172554', bodySide: '#0F172A',
     lidTop: '#2563EB', lidFront: '#1D4ED8', trim: '#FACC15', lock: '#FEF08A', gem: '#38BDF8',
   },
+  ...CHEST_PALETTES_V224,
 };
 
 export function renderChestCulturalMotif(boxArtId: string): React.ReactNode {
@@ -228,6 +231,6 @@ export function renderChestCulturalMotif(boxArtId: string): React.ReactNode {
         </>
       );
     default:
-      return null;
+      return renderChestCulturalMotifV224(boxArtId);
   }
 }

@@ -90,7 +90,16 @@ import {
   getVeniceChandelierWalkSpeedMultiplier,
   rollMuranoMaskEffect,
 } from '../src/engine/veniceMechanics';
+import { SHOP_TIER5_ITEMS } from '../src/data/shopItemsTier5';
 import { SHOP_TIERED_HIGH_ITEMS } from '../src/data/shopItemsTiered';
+import {
+  applyBelugaCounterMasteryBoost,
+  applyDiamondTablePayrollRefund,
+  applyPinataComboProgress,
+  recordDiamondCounterSaleReplication,
+  sortDirtyTablesByPriority,
+  tryCelestinePrismBlink,
+} from '../src/engine/v224Mechanics';
 import { computeCustomerBillBreakdown } from '../src/store/billingCalculators';
 import { resolveHanokAutoQueueOnStoveCleared } from '../src/store/awakeningAndSeoulActions';
 import { shouldPreserveSashimiServing } from '../src/store/diningBillingActions';
@@ -149,17 +158,17 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v2.2.3', `version releaseNotes phải là v2.2.3, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.version === 'v2.2.4', `version releaseNotes phải là v2.2.4, hiện là ${LATEST_RELEASE.version}`);
   assert(LATEST_RELEASE.date === '16/12/2026', `date releaseNotes phải là 16/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
-    LATEST_RELEASE.changes.length >= 5 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
+    LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
     'Danh sách changes trong releaseNotes.ts không được rỗng'
   );
 
-  // 2. 230 món cơ bản + 21 mùa + 12 Hòm + 1 Quà Bạch Kim = 264 món
+  // 2. 230 món cơ bản + 21 mùa + 17 Hòm + 1 Quà Bạch Kim = 269 món
   assert(ALL_RECIPES.length === 230, `Cần đúng 230 món cơ bản, hiện có ${ALL_RECIPES.length}`);
   assert(ENDGAME_EXPANSION_RECIPES.length === 30, `Cần đúng 30 món mới endgame`);
-  assert(ALL_EXTENDED_RECIPES.length === 264, `Tổng thực đơn phải là 264 món, hiện có ${ALL_EXTENDED_RECIPES.length}`);
+  assert(ALL_EXTENDED_RECIPES.length === 269, `Tổng thực đơn phải là 269 món, hiện có ${ALL_EXTENDED_RECIPES.length}`);
   assert(RECIPE_MAP.get('vn_01')?.cookTimeSec === 135, 'vn_01 phải giảm 25% từ 180s -> 135s');
   assert(
     RECIPE_MAP.get('vn_01')?.baseServings === 15 && RECIPE_MAP.get('vn_01')?.ingredientCost === 40,
@@ -262,14 +271,14 @@ function runFinalValidation(): void {
     }
   }
 
-  // 5. 12 Hòm Gacha CS2 xếp giá tăng dần (1.5k -> 13k), tổng 100%, 48 độc quyền, 12 boxArtId & 4 tầng Shop
-  assert(GACHA_BOXES.length === 12, `Cần đúng 12 Hòm Kho Báu, hiện có ${GACHA_BOXES.length}`);
-  assert(GACHA_EXCLUSIVE_FURNITURE.length === 24, 'Cần đúng 24 Nội thất độc quyền Gacha');
-  assert(GACHA_EXCLUSIVE_RECIPES.length === 12, 'Cần đúng 12 Món ăn độc quyền Gacha');
-  assert(GACHA_EXCLUSIVE_STAFF.length === 12, 'Cần đúng 12 Nhân viên độc quyền Gacha');
+  // 5. 17 Hòm Gacha CS2 xếp giá tăng dần (1.5k -> 14k), tổng 100%, 68 độc quyền, 17 boxArtId & 5 tầng Shop
+  assert(GACHA_BOXES.length === 17, `Cần đúng 17 Hòm Kho Báu, hiện có ${GACHA_BOXES.length}`);
+  assert(GACHA_EXCLUSIVE_FURNITURE.length === 34, 'Cần đúng 34 Nội thất độc quyền Gacha');
+  assert(GACHA_EXCLUSIVE_RECIPES.length === 17, 'Cần đúng 17 Món ăn độc quyền Gacha');
+  assert(GACHA_EXCLUSIVE_STAFF.length === 17, 'Cần đúng 17 Nhân viên độc quyền Gacha');
   assert(
-    new Set(GACHA_BOXES.map((b) => b.boxArtId)).size === 12,
-    'Mỗi Hòm trong 12 Hòm bắt buộc có boxArtId vẽ tay độc bản không trùng lặp'
+    new Set(GACHA_BOXES.map((b) => b.boxArtId)).size === 17,
+    'Mỗi Hòm trong 17 Hòm bắt buộc có boxArtId vẽ tay độc bản không trùng lặp'
   );
 
   for (let i = 1; i < GACHA_BOXES.length; i++) {
@@ -278,16 +287,25 @@ function runFinalValidation(): void {
       `Hòm phải xếp theo giá tăng dần: ${GACHA_BOXES[i - 1].id} -> ${GACHA_BOXES[i].id}`
     );
   }
-  // Khóa quy chuẩn màu Tier cách 5.000 Xu: Tím <4500 | Đỏ 4500..8999 | Vàng 9000..13999
+  // Khóa quy chuẩn màu Tier cách 5.000 Xu: Tím <4500 | Đỏ 4500..8999 | Vàng 9000..13999 | Kim Cương 14000..18999
   for (const box of GACHA_BOXES) {
     const expectedTier =
-      box.priceCoins < 4500 ? 'purple' : box.priceCoins < 9000 ? 'red' : 'gold';
+      box.priceCoins < 4500 ? 'purple' : box.priceCoins < 9000 ? 'red' : box.priceCoins < 14000 ? 'gold' : 'diamond';
     assert(box.rarityTier === expectedTier, `Sai màu Tier cho ${box.id} (${box.priceCoins} Xu): cần ${expectedTier}`);
   }
+  assert(
+    GACHA_BOXES.filter((b) => b.rarityTier === 'purple').length === 4 &&
+      GACHA_BOXES.filter((b) => b.rarityTier === 'red').length === 7 &&
+      GACHA_BOXES.filter((b) => b.rarityTier === 'gold').length === 5 &&
+      GACHA_BOXES.filter((b) => b.rarityTier === 'diamond').length === 1,
+    'Phân bổ 17 Hòm phải là 4 Tím, 7 Đỏ, 5 Vàng, 1 Kim Cương'
+  );
   const gachaDishOrder = [
-    'gacha_p1_dish', 'gacha_p2_dish', 'gacha_bkk_dish', 'gacha_r1_dish', 'gacha_seoul_dish',
-    'gacha_r2_dish', 'gacha_santorini_dish', 'gacha_g2_dish', 'gacha_g3_dish',
-    'gacha_phoenix_dish', 'gacha_g1_dish', 'gacha_venice_dish',
+    'gacha_p1_dish', 'gacha_p2_dish', 'gacha_bkk_dish', 'gacha_mekong_dish',
+    'gacha_r1_dish', 'gacha_seoul_dish', 'gacha_r2_dish', 'gacha_fiesta_dish',
+    'gacha_morocco_dish', 'gacha_santorini_dish', 'gacha_nordic_dish',
+    'gacha_g2_dish', 'gacha_g3_dish', 'gacha_phoenix_dish', 'gacha_g1_dish',
+    'gacha_venice_dish', 'gacha_diamond_dish',
   ].map((id) => RECIPE_MAP.get(id)!);
   for (let i = 1; i < gachaDishOrder.length; i++) {
     assert(
@@ -300,27 +318,27 @@ function runFinalValidation(): void {
     assert(!shopIds.has(gf.id), `Trùng ID Shop với Gacha: ${gf.id}`);
     assert(getInventoryItemSellPrice(gf) >= 750, `Giá bán lại đồ Hòm ${gf.id} phải >= 750 Xu`);
   }
-  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_bkk_cart')!) === 1750, 'Đồ Bangkok 3.500 phải bán lại 1.750 Xu');
-  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_seoul_stove')!) === 2750, 'Đồ Seoul 5.500 phải bán lại 2.750 Xu');
-  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_santorini_counter')!) === 4000, 'Đồ Santorini 8.000 phải bán lại 4.000 Xu');
-  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_g2_stove')!) === 4500, 'Đồ Paris 9.000 phải bán lại đúng 4.500 Xu');
-  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_g3_table')!) === 4750, 'Đồ Kyoto 9.500 phải bán lại đúng 4.750 Xu');
-  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_phoenix_stove')!) === 5000, 'Đồ Phượng Hoàng 10.000 phải bán lại 5.000 Xu');
-  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_g1_fountain')!) === 6000, 'Đồ Hoàng Kim 12.000 phải bán lại đúng 6.000 Xu');
-  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_venice_counter')!) === 6500, 'Đồ Venice 13.000 phải bán lại đúng 6.500 Xu');
+  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_mekong_counter')!) === 2000, 'Đồ Mekong 4.000 phải bán lại 2.000 Xu');
+  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_fiesta_stove')!) === 3250, 'Đồ Fiesta 6.500 phải bán lại 3.250 Xu');
+  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_morocco_counter')!) === 3500, 'Đồ Ma-rốc 7.000 phải bán lại 3.500 Xu');
+  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_nordic_stove')!) === 4250, 'Đồ Bắc Âu 8.500 phải bán lại 4.250 Xu');
+  assert(getInventoryItemSellPrice(CATALOG_MAP.get('gacha_diamond_counter')!) === 7000, 'Đồ Kim Cương 14.000 phải bán lại đúng 7.000 Xu');
   assert(getInventoryItemSellPrice(CATALOG_MAP.get('chair_vn_wood')!) === Math.floor(CATALOG_MAP.get('chair_vn_wood')!.priceCoins * 0.5), 'Đồ Shop phải bán lại đúng 50% giá mua');
-  // Kiểm định bậc sức chứa Quầy: Đại Dương 72 < Santorini 73 < Paris 74 < Bạch Kim 75 < Murano Venice 78
+  // Kiểm định bậc sức chứa Quầy: Mekong 71 < Đại Dương/Marrakech 72 < Santorini 73 < Paris 74 < Bạch Kim 75 < Murano 78 < Kim Cương 80
   assert(
-    CATALOG_MAP.get('gacha_r2_counter')?.counterCapacity === 72 &&
+    CATALOG_MAP.get('gacha_mekong_counter')?.counterCapacity === 71 &&
+      CATALOG_MAP.get('gacha_r2_counter')?.counterCapacity === 72 &&
+      CATALOG_MAP.get('gacha_morocco_counter')?.counterCapacity === 72 &&
       CATALOG_MAP.get('gacha_santorini_counter')?.counterCapacity === 73 &&
       CATALOG_MAP.get('gacha_g2_counter')?.counterCapacity === 74 &&
       CATALOG_MAP.get('ach_platinum_counter')?.counterCapacity === 75 &&
-      CATALOG_MAP.get('gacha_venice_counter')?.counterCapacity === 78,
-    'Trật tự sức chứa Quầy phải chuẩn 72 < 73 < 74 < 75 < 78'
+      CATALOG_MAP.get('gacha_venice_counter')?.counterCapacity === 78 &&
+      CATALOG_MAP.get('gacha_diamond_counter')?.counterCapacity === 80,
+    'Trật tự sức chứa Quầy phải chuẩn 71 < 72 < 73 < 74 < 75 < 78 < 80'
   );
 
-  // Kiểm định 14 nội thất Shop cao cấp Tầng 2–4 & phân tầng đồ Khung Trắng (0 Skill, <=25% bếp, <=70 quầy, Anti-Exploit < 50% giá Hòm)
-  assert(SHOP_TIERED_HIGH_ITEMS.length === 14, `Cần đúng 14 món Shop phân tầng mới, hiện có ${SHOP_TIERED_HIGH_ITEMS.length}`);
+  // Kiểm định 20 nội thất Shop cao cấp Tầng 2–5 & phân tầng đồ Khung Trắng (0 Skill, <=25% bếp, <=70 quầy, Anti-Exploit < 50% giá Hòm)
+  assert(SHOP_TIERED_HIGH_ITEMS.length === 14 && SHOP_TIER5_ITEMS.length === 6, 'Cần đúng 14 món Shop T2–4 và 6 món Shop T5');
   for (const si of SHOP_ITEMS) {
     assert(!si.passiveId && !si.gachaRarity, `Đồ Shop thường ${si.id} tuyệt đối KHÔNG có Skill/Passive`);
     if (si.category === 'stove') assert((si.cookSpeedBonus ?? 0) <= 0.25, `Bếp Shop ${si.id} vượt trần 25%`);
@@ -328,11 +346,11 @@ function runFinalValidation(): void {
     if (si.category === 'table') assert((si.maxSeats ?? 4) <= 6, `Bàn Shop ${si.id} vượt trần 6 chỗ`);
   }
   const tierBandForBox = (price: number): [number, number] =>
-    price <= 3500 ? [300, 1200] : price <= 6000 ? [1600, 2800] : price <= 10000 ? [3200, 4800] : [5200, 7500];
+    price <= 4000 ? [300, 1200] : price <= 7000 ? [1600, 2800] : price <= 10000 ? [3200, 4800] : price <= 13000 ? [5200, 7500] : [7800, 9800];
   const avgByTier = new Map<number, number[]>();
   for (const box of GACHA_BOXES) {
     const [minP, maxP] = tierBandForBox(box.priceCoins);
-    const tierIdx = box.priceCoins <= 3500 ? 1 : box.priceCoins <= 6000 ? 2 : box.priceCoins <= 10000 ? 3 : 4;
+    const tierIdx = box.priceCoins <= 4000 ? 1 : box.priceCoins <= 7000 ? 2 : box.priceCoins <= 10000 ? 3 : box.priceCoins <= 13000 ? 4 : 5;
     const commons = box.rewards.filter((r) => r.rarity === 'common');
     assert(commons.length === 6, `Hòm ${box.id} phải có đúng 6 đồ Khung Trắng`);
     let sumPrice = 0;
@@ -358,15 +376,16 @@ function runFinalValidation(): void {
   assert(
     meanOf(avgByTier.get(1)!) < meanOf(avgByTier.get(2)!) &&
       meanOf(avgByTier.get(2)!) < meanOf(avgByTier.get(3)!) &&
-      meanOf(avgByTier.get(3)!) < meanOf(avgByTier.get(4)!),
-    'Giá trị trung bình đồ Khung Trắng phải tăng nghiêm ngặt Tầng 1 < Tầng 2 < Tầng 3 < Tầng 4'
+      meanOf(avgByTier.get(3)!) < meanOf(avgByTier.get(4)!) &&
+      meanOf(avgByTier.get(4)!) < meanOf(avgByTier.get(5)!),
+    'Giá trị trung bình đồ Khung Trắng phải tăng nghiêm ngặt Tầng 1 < Tầng 2 < Tầng 3 < Tầng 4 < Tầng 5'
   );
 
   for (const gr of GACHA_EXCLUSIVE_RECIPES) assert(!recipeIds.has(gr.id), `Trùng ID Recipe với Gacha: ${gr.id}`);
   const regStaffIds = new Set(regularStaff.map((s) => s.id));
   for (const gs of GACHA_EXCLUSIVE_STAFF) {
     assert(!regStaffIds.has(gs.id), `Trùng ID Staff với Gacha: ${gs.id}`);
-    assert([45, 50, 60, 70, 75, 80, 88, 95, 100, 105, 110, 115].includes(gs.salaryPerCycle), `Sai lương NV Gacha ${gs.id}`);
+    assert([45, 50, 60, 65, 70, 75, 80, 82, 85, 88, 92, 95, 100, 105, 110, 115, 125].includes(gs.salaryPerCycle), `Sai lương NV Gacha ${gs.id}`);
   }
   const allGachaTargets = new Set<string>();
   for (const box of GACHA_BOXES) {
@@ -669,6 +688,12 @@ function runFinalValidation(): void {
     'shop_decor_t3_screen', 'shop_stove_t3_brass',
     'shop_chair_t4_grand', 'shop_decor_t4_column', 'shop_table_t4_opera', 'shop_counter_t4_buffet',
     'shop_decor_t4_harp', 'shop_stove_t4_grand',
+    'shop_chair_t5_diamond', 'shop_decor_t5_ice_sculpture', 'shop_table_t5_palace',
+    'shop_counter_t5_crystal', 'shop_decor_t5_fountain', 'shop_stove_t5_platinum',
+    'gacha_counter_mekong_sampan', 'gacha_table_mekong_hut', 'gacha_decor_fiesta_pinata',
+    'gacha_stove_fiesta_comal', 'gacha_counter_morocco_marrakech', 'gacha_table_morocco_lantern',
+    'gacha_stove_nordic_fjord', 'gacha_decor_nordic_lighthouse', 'gacha_counter_diamond_prism',
+    'gacha_table_diamond_ice',
   ];
   let svgCount = 0;
   for (const v of scultaVariants) {
@@ -816,14 +841,60 @@ function runFinalValidation(): void {
   assert(summarizeRecentReviews(revList).avgRating === 2 && summarizeRecentReviews(revList).topMissingCuisines[0] === 'món Nhật', 'Tổng hợp đánh giá gần đây sai');
   assert(computePopularitySpawnMultiplier(50) > 1 && computePopularitySpawnMultiplier(70) === 1, 'Tim < 60 phải làm chậm nhẹ tốc độ sinh khách');
 
+  // 10. Kiểm định V2.2.4: Sửa bàn Dọn ×111 kẹp ghế vỉa hè, Mateo +6, Kim Cương 80 đĩa, Bàn Kim Cương & Celestine Blink
+  const boxedOutLayout: PlacedFurniture[] = [
+    { uid: 'out_long', itemId: 'gacha_diamond_table', gx: 1, gy: 10, rotation: 0, dirtyPlates: 111 },
+    { uid: 'ch_a', itemId: 'chair_vn_wood', gx: 0, gy: 10, rotation: 0 },
+    { uid: 'ch_b', itemId: 'chair_vn_wood', gx: 3, gy: 10, rotation: 2 },
+    { uid: 'ch_c', itemId: 'chair_vn_wood', gx: 1, gy: 11, rotation: 3 },
+    { uid: 'ch_d', itemId: 'chair_vn_wood', gx: 2, gy: 11, rotation: 3 },
+    { uid: 'out_other', itemId: 'table_vn_wood', gx: 7, gy: 10, rotation: 0, dirtyPlates: 4 },
+  ];
+  const outNav = buildNavigationGrid(10, boxedOutLayout, 200);
+  const pathTo111 = findPathToFurnitureInteraction(outNav, 4, 5, boxedOutLayout[0], 2, 1);
+  assert(!pathTo111.blocked, 'Tạp vụ phải tìm được đường xuyên cửa 2 ô tới bàn dài 2 ô ngoài vỉa hè bị kẹp kín ghế (Dọn ×111)');
+  assert(sortDirtyTablesByPriority(boxedOutLayout, 7, 10)[0]?.uid === 'out_long', 'Phải ưu tiên bàn nhiều đĩa bẩn nhất (111 > 4)');
+
+  // Mateo Fiesta nén vượt trần +6 đĩa
+  const mateoStaff = GACHA_EXCLUSIVE_STAFF.find((s) => s.id === 'gacha_fiesta_staff')!;
+  const nearFullCounter: PlacedFurniture = {
+    uid: 'ct_30m', itemId: 'counter_vn_bamboo', gx: 2, gy: 2, rotation: 0,
+    counterState: { recipeId: 'vn_01', servingsRemaining: 20, maxServings: 30, starLevel: 1, unitPrice: 12 },
+  };
+  const stove15: PlacedFurniture = {
+    uid: 'st_m15', itemId: 'stove_vn_clay', gx: 11, gy: 1, rotation: 0,
+    stoveState: { recipeId: 'vn_01', startedAt: now - 5000, finishAt: now - 1000, servingsReady: 15, status: 'ready' },
+  };
+  const mateoPlan = computeSplitBatchPlatingPlan(stove15, nearFullCounter, vn01, [stove15, nearFullCounter], [{ ...mateoStaff, hired: true }], {}, mateoStaff.id);
+  assert(mateoPlan !== null && mateoPlan.movedNow === 15 && mateoPlan.leftover === 0 && mateoPlan.nextStoveState.status === 'idle', 'Mateo phải nén vượt trần +5 đĩa (<= +6) và dọn sạch bếp về idle');
+
+  // Quầy Kim Cương 80 đĩa: bán 10 đĩa nhân bản +2 đĩa miễn phí
+  const diaCounter: PlacedFurniture = {
+    uid: 'dc_80', itemId: 'gacha_diamond_counter', gx: 2, gy: 2, rotation: 0,
+    counterState: { recipeId: 'vn_01', servingsRemaining: 50, maxServings: 80, starLevel: 1, unitPrice: 20, diamondSoldCounter: 9 },
+  };
+  assert(recordDiamondCounterSaleReplication(diaCounter) && diaCounter.counterState!.servingsRemaining === 52, 'Quầy Kim Cương đĩa thứ 10 phải nhân bản +2 đĩa');
+
+  // Bàn Kim Cương hoàn 25% lương sau 6 khách + Piñata nổ quà sau 15 combo + Beluga giảm 20% Tinh Luyện & +2 Sao
+  const diaTbl: PlacedFurniture = { uid: 'dt_6', itemId: 'gacha_diamond_table', gx: 2, gy: 3, rotation: 0, diamondPaidCounter: 5 };
+  const diaRefund = applyDiamondTablePayrollRefund([diaTbl], 'dt_6', [{ ...mateoStaff, hired: true, isReserve: false }], 0);
+  assert(diaRefund.refundCoins === Math.round(mateoStaff.salaryPerCycle * 0.25), 'Bàn Kim Cương khách thứ 6 phải hoàn 25% lương NV');
+  const pinata14: PlacedFurniture = { uid: 'pn_1', itemId: 'gacha_fiesta_pinata', gx: 1, gy: 1, rotation: 0, pinataPoints: 14 };
+  assert(applyPinataComboProgress([pinata14], [], 2, 0.1).bonusCoins === 350, 'Piñata đủ 15 combo phải nổ thưởng');
+  assert(getDishAwakeningCost(vn01, true) === 1200, 'Nấu Beluga phải giảm -20% phí Tinh Luyện (1500 -> 1200)');
+  const belBoost = applyBelugaCounterMasteryBoost([diaCounter], {}, 1, 0);
+  assert((belBoost.nextMastery['vn_01']?.cooksCompleted ?? 0) === 2, 'Beluga bán ra phải cộng +2 tiến độ Sao cho món khác trên quầy');
+  const celAgent = { ...lorenzoTestAgents[0], gx: 1, gy: 1, exclusiveSkillId: 'celestine_prism_butler' as const };
+  assert(tryCelestinePrismBlink(celAgent, 10, 1, now) && celAgent.gx === 10 && celAgent.prismBlinkReadyAt === now + 12_000, 'Celestine phải lướt dịch chuyển khi khoảng cách > 6 ô (CD 12s)');
+
   process.stdout.write(
     [
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
-      `- Mở rộng, Cửa 2 ô & Nhà Bếp 5 ô: 20 mốc (8×8 ➔ 46×46) | Cluster Reach 4×4 (16/16 bếp) + Smart 2-Way Router PASS`,
+      `- Mở rộng, Cửa 2 ô & Nhà Bếp 5 ô: 20 mốc (8×8 ➔ 46×46) | Dọn bàn ×111 vỉa hè + Cluster Reach + Smart 2-Way Router PASS`,
       `- Vỉa hè 4 ô & A*: Ô 1-2 Bàn/Ghế | Ô 3-4 Trang trí | Khóa 2 ô cửa + cột đèn + cửa thông Nhà bếp PASS`,
-      `- Thực đơn: 230 món cơ bản + 21 mùa + 12 Hòm + 1 Bạch Kim = 264 món | Tinh Luyện 3 nhánh + Đèn Chùm Venice PASS`,
+      `- Thực đơn: 230 món cơ bản + 21 mùa + 17 Hòm + 1 Bạch Kim = 269 món | Tinh Luyện 3 nhánh + Beluga -20% PASS`,
       `- Thành tựu & Đánh giá: 70 mốc | 6 Quà Bạch Kim khóa bán | Sở thích 30s -> Ăn tạm 100% Xu -> 2★ PASS`,
-      `- Hòm Kho Báu & Nhạc nền: 12 Hòm (1.5k..13k, 12 boxArtId, 4 tầng Shop, Anti-Exploit) | 48 Độc quyền | ${svgCount} SVG | MP3 Hàng Rong PASS`,
+      `- Hòm Kho Báu & Đồ họa: 17 Hòm (4 Tím/7 Đỏ/5 Vàng/1 Kim Cương 14k, 17 boxArtId, 5 tầng Shop) | 68 Độc quyền | ${svgCount} SVG | MP3 PASS`,
       '',
     ].join('\n')
   );

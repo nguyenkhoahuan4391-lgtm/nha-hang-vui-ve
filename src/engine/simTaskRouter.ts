@@ -18,6 +18,7 @@ import {
 import { findPathAStar, type NavigationGrid } from './pathfinding';
 import type { SimulationCallbacks } from './sceneSimulation';
 import { assignChefOrHenriPlatingTask, getTableAdjustedWantedCount } from './simExclusiveHelpers';
+import { sortDirtyTablesByPriority } from './v224Mechanics';
 import {
   applyEatDurationWithTablePassive,
   findAvailableCounterForRecipe,
@@ -63,14 +64,7 @@ export function sendCustomerToExit(
   ];
 
   for (const exit of exitCandidates) {
-    const res = findPathAStar(
-      navGrid,
-      Math.round(agent.gx),
-      Math.round(agent.gy),
-      exit.gx,
-      exit.gy,
-      true
-    );
+    const res = findPathAStar(navGrid, Math.round(agent.gx), Math.round(agent.gy), exit.gx, exit.gy, true);
     if (!res.blocked) {
       agent.path = res.path;
       agent.pathIndex = 0;
@@ -121,7 +115,24 @@ function tryAssignServeCustomerTask(
   if (waitingList.length === 0 || !hasAnyStock) return false;
 
   const hasComboArch = furniture.some((f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'combo_boost_25');
-  const firstCust = waitingList[0];
+  // Yasmin Marrakech: ưu tiên nhảy cóc chạy nhanh +35% cứu khách chờ món thèm hoặc chờ quá 15s
+  let firstCust = waitingList[0];
+  agent.urgentSprintBonus = false;
+  if (agent.exclusiveSkillId === 'yasmin_urgent_rescue') {
+    const urgent = waitingList.find(
+      (c) =>
+        (c.cravingCuisineId && stockedCuisines.has(c.cravingCuisineId)) ||
+        (c.waitingSeatedSec ?? 0) >= 15
+    );
+    if (urgent) {
+      firstCust = urgent;
+      agent.urgentSprintBonus = true;
+      urgent.satisfactionPct = Math.min(100, (urgent.satisfactionPct ?? 80) + 20);
+      urgent.waitTimer = Math.max(urgent.waitTimer, 14.0);
+      agent.emoteKind = 'skill_flash';
+      agent.emoteUntil = Date.now() + 1800;
+    }
+  }
   const chair1 = furniture.find((f) => f.uid === firstCust.seatedChairUid);
   if (!chair1) return false;
 
@@ -180,7 +191,7 @@ function tryAssignServeCustomerTask(
     }
   }
 
-  routeStaffToFurnitureList(navGrid, agent, [chair1]);
+  routeStaffToFurnitureList(navGrid, agent, [chair1], false, true);
   return true;
 }
 
@@ -198,7 +209,15 @@ export function assignAgentNextTask(
   const doorGx = getDoorSpan(gridSize).leftGx;
 
   if (agent.kind === 'customer') {
-    const freeChairs = collectFairFreeChairs(allAgents, furniture, gridSize);
+    let freeChairs = collectFairFreeChairs(allAgents, furniture, gridSize);
+    if (agent.preferredTableUid && freeChairs.length > 1) {
+      const prefChairs = freeChairs.filter(
+        (c) => findAdjacentTable(furniture, c.gx, c.gy, gridSize)?.uid === agent.preferredTableUid
+      );
+      if (prefChairs.length > 0) {
+        freeChairs = [...prefChairs, ...freeChairs.filter((c) => !prefChairs.includes(c))];
+      }
+    }
     if (freeChairs.length === 0) {
       agent.bubble = 'angry';
       cb.onPopularityDelta(-1);
@@ -241,19 +260,22 @@ export function assignAgentNextTask(
       }
     }
     if (tutorialStep !== 3) {
-      const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
+      const dirtyTables = sortDirtyTablesByPriority(furniture, agent.gx, agent.gy);
       if (dirtyTables.length > 0) {
-        routeStaffToFurnitureList(navGrid, agent, dirtyTables);
+        routeStaffToFurnitureList(navGrid, agent, dirtyTables, false, true);
         return;
       }
     }
   }
 
-  if (agent.exclusiveSkillId === 'henri_multitask_heal') {
-    // Quản Gia Henri Paris (Đa nhiệm 3 ưu tiên): 1. Dọn bàn bẩn -> 2. Phục vụ khách -> 3. Bưng món Nhà bếp
+  if (
+    agent.exclusiveSkillId === 'henri_multitask_heal' ||
+    agent.exclusiveSkillId === 'celestine_prism_butler'
+  ) {
+    // Quản Gia Đa Nhiệm (Henri Paris & Nữ Công Tước Celestine): 1. Dọn bàn (ưu tiên nhiều đĩa) -> 2. Phục vụ -> 3. Bưng món Nhà bếp
     if (tutorialStep !== 3) {
-      const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
-      if (dirtyTables.length > 0 && routeStaffToFurnitureList(navGrid, agent, dirtyTables)) return;
+      const dirtyTables = sortDirtyTablesByPriority(furniture, agent.gx, agent.gy);
+      if (dirtyTables.length > 0 && routeStaffToFurnitureList(navGrid, agent, dirtyTables, false, true)) return;
     }
     if (tryAssignServeCustomerTask(navGrid, agent, allAgents, furniture, cb, tutorialStep)) return;
     if (assignChefOrHenriPlatingTask(navGrid, agent, allAgents, furniture, false)) return;
@@ -268,9 +290,9 @@ export function assignAgentNextTask(
   if (agent.kind === 'waiter') {
     if (tryAssignServeCustomerTask(navGrid, agent, allAgents, furniture, cb, tutorialStep)) return;
     if (tutorialStep !== 3) {
-      const dirtyTables = furniture.filter((f) => (f.dirtyPlates ?? 0) > 0);
+      const dirtyTables = sortDirtyTablesByPriority(furniture, agent.gx, agent.gy);
       if (dirtyTables.length > 0) {
-        routeStaffToFurnitureList(navGrid, agent, dirtyTables);
+        routeStaffToFurnitureList(navGrid, agent, dirtyTables, false, true);
         return;
       }
     }

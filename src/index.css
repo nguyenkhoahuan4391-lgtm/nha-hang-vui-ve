@@ -102,6 +102,48 @@ html.ios-compact-hud .hud-bar-pill {
   background: rgba(146, 64, 14, 0.72);
 }
 
+@keyframes luxurySheenSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.luxury-dish-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.luxury-dish-sheen::before {
+  content: "";
+  position: absolute;
+  inset: -120%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--sheen-col, rgba(250, 204, 21, 0.55)) 42deg,
+    transparent 96deg,
+    transparent 180deg,
+    var(--sheen-col, rgba(250, 204, 21, 0.45)) 222deg,
+    transparent 276deg
+  );
+  animation: luxurySheenSpin 5.5s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.42;
+}
+
+.luxury-dish-sheen > * {
+  position: relative;
+  z-index: 1;
+}
+
+.luxury-sheen-purple { --sheen-col: rgba(168, 85, 247, 0.55); }
+.luxury-sheen-red { --sheen-col: rgba(239, 68, 68, 0.55); }
+.luxury-sheen-gold { --sheen-col: rgba(234, 179, 8, 0.65); }
+.luxury-sheen-diamond { --sheen-col: rgba(56, 189, 248, 0.72); }
+.luxury-sheen-platinum { --sheen-col: rgba(16, 185, 129, 0.62); }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

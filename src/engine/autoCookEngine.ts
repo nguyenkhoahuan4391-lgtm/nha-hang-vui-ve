@@ -16,6 +16,7 @@ import type {
   StaffMember,
 } from '../types/game';
 import { computeBatchServings, computeEffectiveCookTimeMs } from './cookingEngine';
+import { computeNextComalStreak, getComalStreakSpeedBonus } from './v224Mechanics';
 import { hasVeniceChandelier } from './veniceMechanics';
 
 // ============================================================================
@@ -79,11 +80,25 @@ export function computeEffectiveStoveCookTimeWithAurasMs(
     hasVeniceChandelier(furniture)
   );
   const adjacentBonus = computeParisClockAdjacentAura(stove, furniture);
-  if (adjacentBonus > 0) {
-    ms = Math.round(ms * (1 - adjacentBonus));
+  const comalBonus = getComalStreakSpeedBonus(stove, Date.now());
+  const extraSpeed = Math.min(0.4, adjacentBonus + comalBonus);
+  if (extraSpeed > 0) {
+    ms = Math.round(ms * (1 - extraSpeed));
   }
   if (stove.stoveState?.prepDiscountReady) {
     ms = Math.round(ms * 0.7);
+  }
+  // Cá Hồi Na Uy Xông Khói: khi quầy còn <= 5 đĩa, tự động nấu được ưu đãi -15% giờ nấu
+  if (
+    recipe.exclusivePassive === 'nordic_smoked_salmon_restock5' &&
+    furniture.some(
+      (f) =>
+        f.counterState?.recipeId === recipe.id &&
+        f.counterState.servingsRemaining > 0 &&
+        f.counterState.servingsRemaining <= 5
+    )
+  ) {
+    ms = Math.round(ms * 0.85);
   }
   return Math.max(10_000, ms);
 }
@@ -95,9 +110,11 @@ export function collectPlatinumRestockPriorityIds(
 ): string[] {
   const priority: string[] = [];
   for (const f of furniture) {
-    if (CATALOG_MAP.get(f.itemId)?.passiveId !== 'ach_platinum_restock') continue;
     const cs = f.counterState;
-    if (!cs?.recipeId || cs.servingsRemaining <= 0 || cs.servingsRemaining >= 10) continue;
+    if (!cs?.recipeId || cs.servingsRemaining <= 0) continue;
+    const isPlatLow = CATALOG_MAP.get(f.itemId)?.passiveId === 'ach_platinum_restock' && cs.servingsRemaining < 10;
+    const isSalmonLow = cs.recipeId === 'gacha_nordic_dish' && cs.servingsRemaining <= 5;
+    if (!isPlatLow && !isSalmonLow) continue;
     if (onStoveIds.has(cs.recipeId) || extraExcludedIds.has(cs.recipeId)) continue;
     if (!priority.includes(cs.recipeId)) priority.push(cs.recipeId);
   }
@@ -297,6 +314,9 @@ export function runAutoCookCycle(
         queuedRecipeId: stove.stoveState?.queuedRecipeId ?? null,
         phoenixBatchCounter: freePhoenix ? 0 : (stove.stoveState?.phoenixBatchCounter ?? 0),
         leftoverSince: null,
+        comalStreakCount: computeNextComalStreak(stove, nowMs),
+        comalLastIdleAt: null,
+        cookedInSlowMode: state.autoCookFilter === 'slow_only' || chosen.cookTimeSec > 300,
       },
     };
     pickedThisTick.add(chosen.id);

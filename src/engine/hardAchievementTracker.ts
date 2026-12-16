@@ -24,6 +24,7 @@ export function hasAnyStoveLeftoverOverLimit(
   nowMs: number
 ): boolean {
   for (let i = 0; i < furniture.length; i++) {
+    if (CATALOG_MAP.get(furniture[i].itemId)?.passiveId === 'nordic_fjord_stove') continue;
     const st = furniture[i].stoveState;
     if (st?.status === 'leftover' && st.leftoverSince && nowMs - st.leftoverSince > LEFTOVER_STUCK_LIMIT_MS) {
       return true;

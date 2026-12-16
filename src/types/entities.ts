@@ -110,6 +110,14 @@ export interface SceneAgent {
   cravingWaitTotalSec?: number;
   reluctantFallback?: boolean;
   serenadeFreezeUntil?: number;
+  urgentSprintBonus?: boolean;
+  midMealOrdered?: boolean;
+  nonPickyRegular?: boolean;
+  preferredTableUid?: string;
+  chainCleanUsed?: boolean;
+  prismBlinkReadyAt?: number;
+  exclusiveSpeedBoostUntil?: number;
+  waitingSeatedSec?: number;
   platingStoveUid?: string;
   platingSecondStoveUid?: string;
   platingCounterUid?: string;

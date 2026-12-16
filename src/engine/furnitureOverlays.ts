@@ -1,3 +1,7 @@
+import {
+  drawExclusiveDishCounterSparkles,
+  resolveLuxuryAuraTier,
+} from '../canvas/luxuryAuraRenderer';
 import { formatDurationVi } from '../constants/balance';
 import { RECIPE_MAP } from '../data/recipes';
 import type { FloatingText, FurnitureCatalogItem, PlacedFurniture } from '../types/game';
@@ -39,7 +43,7 @@ export function renderFurnitureGameplayOverlay(
   }
 
   if (catalog.category === 'counter') {
-    renderCounterOverlay(ctx, topOrigin.wx, topOrigin.wy, placed, isHovered, isSeoulSpotlight);
+    renderCounterOverlay(ctx, topOrigin.wx, topOrigin.wy, placed, timeSec, isHovered, isSeoulSpotlight);
     return;
   }
 
@@ -117,6 +121,7 @@ function renderCounterOverlay(
   wx: number,
   wy: number,
   placed: PlacedFurniture,
+  timeSec: number,
   isHovered: boolean,
   isSeoulSpotlight = false
 ): void {
@@ -131,6 +136,10 @@ function renderCounterOverlay(
   if (!recipe) return;
 
   drawDishOnWorldSurface(ctx, recipe, wx, wy - 11, 32, false);
+  const dishAura = resolveLuxuryAuraTier(recipe.gachaRarity, recipe.isAchievementExclusive);
+  if (dishAura) {
+    drawExclusiveDishCounterSparkles(ctx, dishAura, wx, wy, timeSec);
+  }
 
   // Lớp phản chiếu kính trong suốt nhẹ lên mặt quầy trưng bày thức ăn
   ctx.save();

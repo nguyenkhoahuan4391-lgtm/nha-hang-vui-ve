@@ -51,8 +51,9 @@ export const AWAKENING_BRANCH_META: Readonly<Record<DishAwakeningBranch, Awakeni
   },
 };
 
-export function getDishAwakeningCost(recipe: RecipeDef): number {
-  return Math.round(Math.max(1500, recipe.ingredientCost * 2.5));
+export function getDishAwakeningCost(recipe: RecipeDef, hasBelugaDiscount = false): number {
+  const base = Math.round(Math.max(1500, recipe.ingredientCost * 2.5));
+  return hasBelugaDiscount && recipe.id !== 'gacha_diamond_dish' ? Math.round(base * 0.8) : base;
 }
 
 export function isDishEligibleForAwakening(

@@ -8,6 +8,7 @@ import {
   tryDispatchMinJaeDirectFromStove,
 } from './seoulMechanics';
 import { findAvailableCountersForRecipe } from './simStaffActions';
+import { tryCelestinePrismBlink } from './v224Mechanics';
 
 // ============================================================================
 // HÀM HỖ TRỢ SKILL HÒM V2.2: QUẢN GIA HENRI, NGHỆ NHÂN KENJI (2 BẾP), PARIS & KYOTO
@@ -77,36 +78,19 @@ export function assignChefOrHenriPlatingTask(
       const aLeft = a.stoveState?.status === 'leftover' ? 0 : 1;
       const bLeft = b.stoveState?.status === 'leftover' ? 0 : 1;
       if (aLeft !== bLeft) return aLeft - bLeft;
-      return (
-        Math.abs(a.gx - agent.gx) +
-        Math.abs(a.gy - agent.gy) -
-        (Math.abs(b.gx - agent.gx) + Math.abs(b.gy - agent.gy))
-      );
+      return Math.abs(a.gx - agent.gx) + Math.abs(a.gy - agent.gy) - (Math.abs(b.gx - agent.gx) + Math.abs(b.gy - agent.gy));
     });
 
   let anyHasAvailableCounter = false;
   for (const stove of readyStoves) {
     const recId = stove.stoveState!.recipeId!;
     const portionsToPlate = Math.max(1, stove.stoveState?.servingsReady ?? 1);
-    const counters = findAvailableCountersForRecipe(
-      furniture,
-      recId,
-      portionsToPlate,
-      stove.gx,
-      stove.gy
-    );
+    const counters = findAvailableCountersForRecipe(furniture, recId, portionsToPlate, stove.gx, stove.gy);
     if (counters.length === 0) continue;
     anyHasAvailableCounter = true;
     const stoveMeta = CATALOG_MAP.get(stove.itemId);
     if (!stoveMeta) continue;
-    const toStove = findPathToFurnitureInteraction(
-      navGrid,
-      Math.round(agent.gx),
-      Math.round(agent.gy),
-      stove,
-      stoveMeta.width,
-      stoveMeta.depth
-    );
+    const toStove = findPathToFurnitureInteraction(navGrid, Math.round(agent.gx), Math.round(agent.gy), stove, stoveMeta.width, stoveMeta.depth);
     if (toStove.blocked) continue;
 
     const stoveStand = toStove.path[toStove.path.length - 1] ?? {
@@ -146,6 +130,7 @@ export function assignChefOrHenriPlatingTask(
     agent.targetGy = stoveStand.gy;
     agent.path = toStove.path;
     agent.pathIndex = 0;
+    tryCelestinePrismBlink(agent, stoveStand.gx, stoveStand.gy, Date.now());
     agent.state = 'walking';
     agent.bubble = null;
     return true;
@@ -220,6 +205,7 @@ function routeToCounterForStove(
       agent.targetGy = last.gy;
       agent.path = res.path;
       agent.pathIndex = 0;
+      tryCelestinePrismBlink(agent, last.gx, last.gy, Date.now());
       agent.state = 'walking';
       agent.bubble = 'serving';
       agent.bubbleTimer = 3.0;
@@ -310,6 +296,20 @@ export function handleChefOrKenjiPlatingArrival(
     cb.onChefAutoServeStove(stove.uid, agent.staffId, finalCounter.uid);
     if (agent.exclusiveSkillId === 'henri_multitask_heal' && agent.staffId) {
       cb.onHenriHealStaff?.(agent.staffId, agent.gx, agent.gy);
+    }
+    // Bếp Trưởng Bjorn Bắc Âu: đổ nối chuyến đĩa dư sang quầy trống kế cận ngay trong 1 lượt đi!
+    if (agent.exclusiveSkillId === 'bjorn_chain_pour_counter') {
+      const latestFurn = cb.getLatestFurniture?.() ?? furniture;
+      const updatedStove = latestFurn.find((f) => f.uid === stove.uid);
+      const rem = updatedStove?.stoveState?.servingsReady ?? 0;
+      if (updatedStove?.stoveState?.status === 'leftover' && rem > 0) {
+        agent.platingCounterUid = undefined;
+        if (routeToCounterForStove(navGrid, agent, latestFurn, recipeId, rem, 'to_counter_2')) {
+          agent.emoteKind = 'skill_flash';
+          agent.emoteUntil = Date.now() + 1600;
+          return;
+        }
+      }
     }
     if (secondUid) {
       const s2 = furniture.find((f) => f.uid === secondUid);

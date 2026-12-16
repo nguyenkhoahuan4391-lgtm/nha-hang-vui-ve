@@ -9,6 +9,11 @@ import {
   MIN_POPULARITY_FLOOR,
 } from '../engine/customerReviews';
 import { applyCustomerPaidToHardTrackers, resetHappyStreakOnWalkout } from '../engine/hardAchievementTracker';
+import {
+  applyBelugaCounterMasteryBoost,
+  applyDiamondTablePayrollRefund,
+  applyPinataComboProgress,
+} from '../engine/v224Mechanics';
 import { applyRisottoMarksOnCounters } from '../engine/veniceMechanics';
 import type { CuisineId, OrderedDishItem, PlacedFurniture } from '../types/game';
 import {
@@ -138,9 +143,52 @@ export function createDiningBillingActions(
           tryPull(unusedDistinct[Math.floor(Math.random() * unusedDistinct.length)]);
         }
       }
+      // Tacos Tôm Hùm Sốt Bơ Cay: 35% gọi kèm +1 đĩa Tráng miệng hoặc Đồ uống (<= 4 món, 0 trùng)
+      if (pickedRecipeIds.has('gacha_fiesta_dish') && picked.length < 4 && Math.random() < 0.35) {
+        const sweetPool = stocked().filter((c) => {
+          const rid = c.counterState?.recipeId;
+          if (!rid || pickedRecipeIds.has(rid)) return false;
+          const cui = RECIPE_MAP.get(rid)?.cuisine;
+          return cui === 'desserts' || cui === 'drinks_legendary';
+        });
+        if (sweetPool.length > 0) tryPull(sweetPool[Math.floor(Math.random() * sweetPool.length)]);
+      }
 
       if (picked.length > 0) setState({ furniture: nextFurniture }, true);
       return picked;
+    },
+
+    consumeExtraDistinctDish(excludeRecipeIds: readonly string[]): OrderedDishItem | null {
+      const s = getState();
+      const exSet = new Set(excludeRecipeIds);
+      const nextFurniture = s.furniture.map((f) => ({
+        ...f,
+        counterState: f.counterState ? { ...f.counterState } : undefined,
+      }));
+      const pool = nextFurniture.filter(
+        (f) =>
+          CATALOG_MAP.get(f.itemId)?.category === 'counter' &&
+          f.counterState?.recipeId &&
+          f.counterState.servingsRemaining > 0 &&
+          !exSet.has(f.counterState.recipeId)
+      );
+      if (pool.length === 0) return null;
+      const pulled = pullSinglePlateFromCounter(pool[Math.floor(Math.random() * pool.length)], hasPhoenixBuddhaStocked(nextFurniture), Date.now());
+      if (!pulled) return null;
+      setState({ furniture: nextFurniture }, true);
+      return pulled;
+    },
+
+    consumeMarrakechWildcardCharge(counterUid: string): void {
+      const s = getState();
+      const readyAt = Date.now() + 60_000;
+      setState({
+        furniture: s.furniture.map((f) =>
+          f.uid === counterUid && f.counterState
+            ? { ...f, counterState: { ...f.counterState, marrakechChargeReadyAt: readyAt } }
+            : f
+        ),
+      }, true);
     },
 
     pullSpecificDishFromCounter(recipeId: string): OrderedDishItem | null {
@@ -178,19 +226,19 @@ export function createDiningBillingActions(
       const nextServedCount = s.customersServedCount + 1;
 
       const bill = computeCustomerBillBreakdown(
-        table,
-        dishes,
-        s.furniture,
-        s.awakenedDishes,
-        s.goldenHourUntil > now,
-        isNobleCustomer,
-        otherEatingTablesCount,
-        nextServedCount,
-        extras
+        table, dishes, s.furniture, s.awakenedDishes, s.goldenHourUntil > now,
+        isNobleCustomer, otherEatingTablesCount, nextServedCount, extras
       );
 
-      const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, bill.totalCoins);
-      const lvRes = applyExpAndLevelUp(s.level, s.exp, bill.baseExp);
+      const isDiamondImmune = table ? CATALOG_MAP.get(table.itemId)?.passiveId === 'diamond_ice_table' : false;
+      const isReluctant = Boolean(extras.reluctantFallback) && !isDiamondImmune;
+      const pinataRes = applyPinataComboProgress(s.furniture, s.staff, bill.distinctCount);
+      const diamondRef = applyDiamondTablePayrollRefund(pinataRes.nextFurniture, tableUid, pinataRes.nextStaff);
+      const bonusTotalCoins = bill.totalCoins + pinataRes.bonusCoins + diamondRef.refundCoins;
+      const bonusTotalExp = bill.baseExp + pinataRes.bonusExp;
+
+      const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, bonusTotalCoins);
+      const lvRes = applyExpAndLevelUp(s.level, s.exp, bonusTotalExp);
 
       let nextMastery = s.recipeMastery;
       if (bill.isOceanTable && dishes.length > 0) {
@@ -198,39 +246,35 @@ export function createDiningBillingActions(
         for (const d of dishes) {
           const rec = RECIPE_MAP.get(d.recipeId);
           if (!rec) continue;
-          const prev = nextMastery[d.recipeId]?.cooksCompleted ?? 0;
-          nextMastery[d.recipeId] = evaluateMasteryProgress(rec.cookTimeSec, prev + 0.35);
+          nextMastery[d.recipeId] = evaluateMasteryProgress(rec.cookTimeSec, (nextMastery[d.recipeId]?.cooksCompleted ?? 0) + 0.35);
         }
+      }
+      if (bill.belugaCount > 0) {
+        nextMastery = applyBelugaCounterMasteryBoost(diamondRef.nextFurniture, nextMastery, bill.belugaCount).nextMastery;
       }
 
       const totalWellington = (s.wellingtonPlatesCounter ?? 0) + bill.wellingtonCount;
       const wellingtonStars = Math.floor(totalWellington / 5);
       const nextWellingtonCounter = totalWellington % 5;
+      const totalSnakehead = (s.mekongSnakeheadCounter ?? 0) + bill.snakeheadCount;
+      const snakeheadHearts = Math.floor(totalSnakehead / 8);
+      const nextSnakeheadCounter = totalSnakehead % 8;
       const gainedStars = wellingtonStars + bill.extraStars;
 
-      const isReluctant = Boolean(extras.reluctantFallback);
       const isOutdoor = Boolean(table && table.gy >= s.gridSize);
       const nextTrackers = applyCustomerPaidToHardTrackers(s.hardTrackers, {
-        isOutdoor,
-        distinctDishCount: bill.distinctCount,
-        seasonalPlatesCount: bill.seasonalPlatesCount,
-        hadTip: bill.hadTip,
-        satisfactionPct: isReluctant ? 50 : (extras.satisfactionPct ?? 90),
+        isOutdoor, distinctDishCount: bill.distinctCount, seasonalPlatesCount: bill.seasonalPlatesCount,
+        hadTip: bill.hadTip, satisfactionPct: isReluctant ? 50 : (extras.satisfactionPct ?? 90),
       });
 
       const nextPopularity = isReluctant
         ? Math.max(MIN_POPULARITY_FLOOR, s.popularity - 2)
-        : Math.min(100, s.popularity + 1 + wellingtonStars);
-      const reviewEntry = createCustomerReviewEntry(
-        isReluctant ? 2 : 5,
-        isReluctant ? extras.missingCuisineId : null,
-        false,
-        now
-      );
+        : Math.min(100, s.popularity + 1 + wellingtonStars + snakeheadHearts);
+      const reviewEntry = createCustomerReviewEntry(isReluctant ? 2 : 5, isReluctant ? extras.missingCuisineId : null, false, now);
       const nextReviews = appendReviewBounded(s.recentReviews, reviewEntry);
 
       const baseFurniture = tableUid
-        ? s.furniture.map((f) =>
+        ? diamondRef.nextFurniture.map((f) =>
             f.uid === tableUid
               ? {
                   ...f,
@@ -240,34 +284,28 @@ export function createDiningBillingActions(
                 }
               : f
           )
-        : s.furniture;
+        : diamondRef.nextFurniture;
       const risottoRes = applyRisottoMarksOnCounters(baseFurniture, dishes, now);
 
-      soundEngine.playSfx(lvRes.leveledUp || bill.koiBonus > 0 || gainedStars > 0 ? 'fanfare' : 'coin_gain');
+      soundEngine.playSfx(lvRes.leveledUp || bill.koiBonus > 0 || gainedStars > 0 || pinataRes.exploded ? 'fanfare' : 'coin_gain');
       setState(
         {
-          coins: repaid.coins,
-          unpaidSalaryDebt: repaid.unpaidSalaryDebt,
-          level: lvRes.level,
-          exp: lvRes.exp,
-          zingStars: s.zingStars + gainedStars,
-          popularity: nextPopularity,
-          recentReviews: nextReviews,
-          customersServedCount: nextServedCount,
-          wellingtonPlatesCounter: nextWellingtonCounter,
-          recipeMastery: nextMastery,
-          hardTrackers: nextTrackers,
-          stats: {
-            ...s.stats,
-            totalPlatesSold: s.stats.totalPlatesSold + plateCount,
-            totalCoinsEarned: s.stats.totalCoinsEarned + bill.totalCoins,
-          },
+          coins: repaid.coins, unpaidSalaryDebt: repaid.unpaidSalaryDebt, level: lvRes.level, exp: lvRes.exp,
+          zingStars: s.zingStars + gainedStars, popularity: nextPopularity, recentReviews: nextReviews,
+          customersServedCount: nextServedCount, wellingtonPlatesCounter: nextWellingtonCounter,
+          mekongSnakeheadCounter: nextSnakeheadCounter, recipeMastery: nextMastery, hardTrackers: nextTrackers,
+          staff: pinataRes.nextStaff,
+          stats: { ...s.stats, totalPlatesSold: s.stats.totalPlatesSold + plateCount, totalCoinsEarned: s.stats.totalCoinsEarned + bonusTotalCoins },
           furniture: risottoRes.furniture,
         },
         true
       );
-
-      if (risottoRes.activatedRoyalCount > 0) {
+      if (pinataRes.exploded) {
+        const rewardMsg = pinataRes.bonusCoins > 0 ? '+350 Xu' : pinataRes.bonusExp > 0 ? '+120 EXP' : `hồi +30% thể lực (${pinataRes.healedStaffNames.join(', ')})`;
+        showToast(`🎉 Vỡ Piñata Nhận Lộc (15/15)! Nhận ngay ${rewardMsg}!`);
+      } else if (diamondRef.refundCoins > 0) {
+        showToast(`💎 Bàn Tiệc Kim Cương hoàn +${diamondRef.refundCoins} Xu (25% lương ${diamondRef.refundedStaffName ?? 'NV'})!`);
+      } else if (risottoRes.activatedRoyalCount > 0) {
         showToast('👑 Dấu Ấn Đại Tiệc (20/20)! Quầy đã biến thành Quầy Hoàng Gia trong 2 phút!');
       } else if (repaid.repaidDebt > 0) {
         showToast(`Đã tự động trả bù ${repaid.repaidDebt.toLocaleString('vi-VN')} Xu lương nhân viên còn thiếu`);

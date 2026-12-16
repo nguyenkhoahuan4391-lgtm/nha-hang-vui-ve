@@ -136,7 +136,7 @@ export function createAwakeningAndSeoulActions(
         return false;
       }
 
-      const cost = getDishAwakeningCost(recipe);
+      const cost = getDishAwakeningCost(recipe, Boolean(s.belugaCookedInSession));
       if (!canAffordPositivePurchase(s.coins, cost)) {
         showToast(
           s.coins < 0

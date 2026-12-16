@@ -167,19 +167,21 @@ export function findPathAStar(
   return res;
 }
 
-// Tìm ô sàn đi bộ gần nhất trong Nhà bếp tiếp giáp với cụm bếp chứa chiếc bếp nằm sâu phía trong
-function findKitchenClusterStandingTiles(
+// Tìm ô sàn đi bộ gần nhất cùng vùng (Nhà bếp: r<=5, Bàn trong quán/vỉa hè bị kẹp ghế-tường: r<=3)
+function findClusterRangedStandingTiles(
   nav: NavigationGrid,
   target: PlacedFurniture,
   spanX: number,
   spanY: number,
   startGx: number,
-  startGy: number
+  startGy: number,
+  targetRegion: NavRegion,
+  maxRadius: number
 ): GridPos[] {
   const visited = new Set<number>();
   const queue: { gx: number; gy: number; dist: number }[] = [];
-  const nearEdge: { gx: number; gy: number; dist: number }[] = [];
-  const farEdge: { gx: number; gy: number; dist: number }[] = [];
+  const nearEdge: { gx: number; gy: number; dist: number; isChair: number }[] = [];
+  const farEdge: { gx: number; gy: number; dist: number; isChair: number }[] = [];
 
   for (let dx = 0; dx < spanX; dx++) {
     for (let dy = 0; dy < spanY; dy++) {
@@ -192,24 +194,25 @@ function findKitchenClusterStandingTiles(
 
   let head = 0;
   let expanded = 0;
-  while (head < queue.length && expanded < 160) {
+  while (head < queue.length && expanded < 180) {
     const cur = queue[head++];
     expanded += 1;
+    if (cur.dist >= maxRadius + 2) continue;
     for (let d = 0; d < 4; d++) {
       const nx = cur.gx + ORTHO_DX[d];
       const ny = cur.gy + ORTHO_DY[d];
-      if (!isInsideNav(nav, nx, ny) || getNavRegion(nav, nx, ny) !== 'kitchen') continue;
+      if (!isInsideNav(nav, nx, ny) || getNavRegion(nav, nx, ny) !== targetRegion) continue;
       const nIdx = ny * nav.cols + nx;
       if (visited.has(nIdx)) continue;
       visited.add(nIdx);
       const nextDist = cur.dist + 1;
-      if (isWalkableCell(nav, nx, ny)) {
-        if (nextDist <= KITCHEN_CLUSTER_REACH_RADIUS) {
-          nearEdge.push({ gx: nx, gy: ny, dist: nextDist });
-        } else {
-          farEdge.push({ gx: nx, gy: ny, dist: nextDist });
-        }
-      } else if (nav.cells[nIdx] === 1) {
+      const cellVal = nav.cells[nIdx];
+      if (cellVal === 0 || (targetRegion !== 'kitchen' && cellVal === 2)) {
+        const entry = { gx: nx, gy: ny, dist: nextDist, isChair: cellVal === 2 ? 1 : 0 };
+        if (nextDist <= maxRadius) nearEdge.push(entry);
+        else farEdge.push(entry);
+        if (cellVal === 2) queue.push({ gx: nx, gy: ny, dist: nextDist });
+      } else if (cellVal === 1) {
         queue.push({ gx: nx, gy: ny, dist: nextDist });
       }
     }
@@ -217,6 +220,7 @@ function findKitchenClusterStandingTiles(
 
   const chosen = nearEdge.length > 0 ? nearEdge : farEdge;
   chosen.sort((a, b) => {
+    if (a.isChair !== b.isChair) return a.isChair - b.isChair;
     if (a.dist !== b.dist) return a.dist - b.dist;
     return (
       Math.abs(a.gx - startGx) + Math.abs(a.gy - startGy) -
@@ -290,13 +294,21 @@ export function findPathToFurnitureInteraction(
     }
   }
 
-  // Cluster / Ranged Kitchen Reach: bếp xếp kín sâu phía trong Nhà bếp vẫn với tới qua mép cụm bếp
-  if (targetRegion === 'kitchen') {
-    const clusterEdges = findKitchenClusterStandingTiles(nav, target, spanX, spanY, effStart.gx, effStart.gy);
-    for (const goal of clusterEdges) {
-      const res = findPathAStar(nav, effStart.gx, effStart.gy, goal.gx, goal.gy, false);
-      if (!res.blocked) return res;
-    }
+  // Cluster / Ranged Reach: áp dụng cho CẢ cụm bếp Nhà bếp (r<=5) lẫn bàn đa ô / vỉa hè kẹp ghế-tường (r<=3)
+  const rangedRadius = targetRegion === 'kitchen' ? KITCHEN_CLUSTER_REACH_RADIUS : 3;
+  const clusterEdges = findClusterRangedStandingTiles(
+    nav,
+    target,
+    spanX,
+    spanY,
+    effStart.gx,
+    effStart.gy,
+    targetRegion,
+    rangedRadius
+  );
+  for (const goal of clusterEdges) {
+    const res = findPathAStar(nav, effStart.gx, effStart.gy, goal.gx, goal.gy, false);
+    if (!res.blocked) return res;
   }
   return { path: [], blocked: true };
 }

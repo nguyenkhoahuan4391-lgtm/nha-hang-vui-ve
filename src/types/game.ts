@@ -122,6 +122,22 @@ export type FurnitureVisualVariant =
   | 'shop_counter_t4_buffet'
   | 'shop_decor_t4_harp'
   | 'shop_stove_t4_grand'
+  | 'shop_chair_t5_diamond'
+  | 'shop_decor_t5_ice_sculpture'
+  | 'shop_table_t5_palace'
+  | 'shop_counter_t5_crystal'
+  | 'shop_decor_t5_fountain'
+  | 'shop_stove_t5_platinum'
+  | 'gacha_counter_mekong_sampan'
+  | 'gacha_table_mekong_hut'
+  | 'gacha_decor_fiesta_pinata'
+  | 'gacha_stove_fiesta_comal'
+  | 'gacha_counter_morocco_marrakech'
+  | 'gacha_table_morocco_lantern'
+  | 'gacha_stove_nordic_fjord'
+  | 'gacha_decor_nordic_lighthouse'
+  | 'gacha_counter_diamond_prism'
+  | 'gacha_table_diamond_ice'
   | 'gacha_booth'
   | 'seasonal_decor';
 
@@ -163,6 +179,9 @@ export interface StoveSlotState {
   queuedRecipeId?: string | null;
   phoenixBatchCounter?: number;
   leftoverSince?: number | null;
+  comalStreakCount?: number;
+  comalLastIdleAt?: number | null;
+  cookedInSlowMode?: boolean;
 }
 
 export interface OrderedDishItem {
@@ -174,6 +193,7 @@ export interface OrderedDishItem {
   sourceCounterUid?: string;
   fromMuranoCounter?: boolean;
   fromRoyalCounter?: boolean;
+  tagineSlowBonus?: number;
 }
 
 export interface CounterSlotState {
@@ -185,6 +205,9 @@ export interface CounterSlotState {
   goldenStamped?: boolean;
   risottoMarks?: number;
   royalBuffUntil?: number;
+  diamondSoldCounter?: number;
+  marrakechChargeReadyAt?: number;
+  tagineSlowBonus?: number;
 }
 
 export interface PlacedFurniture {
@@ -200,6 +223,8 @@ export interface PlacedFurniture {
   maiExpBoostNext?: boolean;
   minhChauFastEatNext?: boolean;
   lastBillCoins?: number;
+  pinataPoints?: number;
+  diamondPaidCounter?: number;
 }
 
 // 8 nền ẩm thực chuẩn Sổ Thực Đơn 200 món

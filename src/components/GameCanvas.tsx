@@ -27,6 +27,9 @@ const SIM_CALLBACKS: SimulationCallbacks = {
   onConsumeCustomerOrder: (wanted, preferExpensive, preferredCuisineId) =>
     gameActions.consumeRandomCustomerOrder(wanted, preferExpensive, preferredCuisineId),
   onPullSpecificDishFromCounter: (recipeId) => gameActions.pullSpecificDishFromCounter(recipeId),
+  onConsumeExtraDistinctDish: (excludeIds) => gameActions.consumeExtraDistinctDish(excludeIds),
+  onConsumeMarrakechCharge: (counterUid) => gameActions.consumeMarrakechWildcardCharge(counterUid),
+  getLatestFurniture: () => getGameState().furniture,
   onSetTableActiveDishes: (uid, dishes) => gameActions.setTableActiveDishes(uid, dishes),
   onCustomerPaid: (uid, dishes, gx, gy, isNoble, otherEating, extras) =>
     gameActions.recordCustomerPayment(uid, dishes, gx, gy, isNoble, otherEating, extras),

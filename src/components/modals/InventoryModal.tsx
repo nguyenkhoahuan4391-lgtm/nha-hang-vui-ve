@@ -195,7 +195,11 @@ export const InventoryModal: React.FC = () => {
                         : undefined
                   }
                   className={`rounded-2xl p-2.5 border-2 border-[#5C3A21]/35 bg-white flex flex-col justify-between gap-2 ${
-                    rm || isLockedSale ? 'ring-1 ring-inset ring-white/75' : ''
+                    isLockedSale
+                      ? 'ring-1 ring-inset ring-white/75 luxury-dish-sheen luxury-sheen-platinum'
+                      : rm && meta.gachaRarity && meta.gachaRarity !== 'common'
+                        ? `ring-1 ring-inset ring-white/75 luxury-dish-sheen luxury-sheen-${meta.gachaRarity}`
+                        : ''
                   }`}
                 >
                   <div className="flex items-start gap-2.5">

@@ -1,5 +1,6 @@
 import { SCULTA_V222_MODELS } from './scultaGachaModelsV222.mjs';
 import { SCULTA_V223_MODELS } from './scultaTieredModelsV223.mjs';
+import { SCULTA_V224_MODELS } from './scultaV224Models.mjs';
 
 // ============================================================================
 // 27 BỘ MÔ HÌNH SCULTA-3D ĐỘC BẢN CHO GIAN HÀNG QUAY HÒM, 11 HÒM & 4 QUÀ BẠCH KIM
@@ -232,4 +233,5 @@ l6_s_teapot = sphere(0.06, segs=8, at=(0, 0, 0.549))
   },
   ...SCULTA_V222_MODELS,
   ...SCULTA_V223_MODELS,
+  ...SCULTA_V224_MODELS,
 ];

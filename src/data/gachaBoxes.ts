@@ -1,8 +1,8 @@
 import type { GachaBoxDef, GachaBoxRewardEntry, GachaRarity } from '../types/game';
 
 // ============================================================================
-// REGISTRY 12 HÒM KHO BÁU CS2 (1.500 -> 13.000 XU | PHÂN TẦNG ĐỒ SHOP 4 CẤP)
-// Quy chuẩn màu Tier cách 5.000 Xu: Tím <4.500 | Đỏ 4.500–8.999 | Vàng 9.000–13.999
+// REGISTRY 17 HÒM KHO BÁU CS2 (1.500 -> 14.000 XU | PHÂN TẦNG ĐỒ SHOP 5 CẤP)
+// Quy chuẩn màu Tier cách 5.000 Xu: Tím <4.500 | Đỏ 4.500–8.999 | Vàng 9.000–13.999 | Kim Cương 14.000–18.999
 // Thuần nhân phẩm 100% (0 Pity), tổng trọng số mỗi hòm = chính xác 100.0%
 // ============================================================================
 
@@ -13,6 +13,7 @@ export const GACHA_RARITY_META: Readonly<
   purple: { label: 'Độc Quyền Tím', border: '#9333EA', bg: '#FAF5FF', badgeBg: '#7E22CE', glow: 'rgba(147, 51, 234, 0.65)' },
   red: { label: 'Độc Quyền Đỏ', border: '#DC2626', bg: '#FEF2F2', badgeBg: '#B91C1C', glow: 'rgba(220, 38, 38, 0.72)' },
   gold: { label: 'Hoàng Kim Tuyệt Phẩm', border: '#EAB308', bg: '#FEFCE8', badgeBg: '#CA8A04', glow: 'rgba(234, 179, 8, 0.85)' },
+  diamond: { label: 'Kim Cương Lam Băng', border: '#0284C7', bg: '#F0F9FF', badgeBg: '#0369A1', glow: 'rgba(56, 189, 248, 0.90)' },
 };
 
 export const GACHA_BOXES: readonly GachaBoxDef[] = [
@@ -66,6 +67,23 @@ export const GACHA_BOXES: readonly GachaBoxDef[] = [
       { kind: 'furniture', targetId: 'stove_sea_grill', rarity: 'common', weightPct: 13.0 },
       { kind: 'furniture', targetId: 'decor_sea_lighthouse', rarity: 'common', weightPct: 13.0 },
       { kind: 'furniture', targetId: 'stove_iron_pro', rarity: 'common', weightPct: 13.0 },
+    ],
+  },
+  {
+    id: 'box_cho_noi_mekong', boxArtId: 'chest_mekong', name: 'Hòm Chợ Nổi Mekong',
+    subtitle: '21% Độc quyền Khung Tím • 79% Đồ Shop Tầng 1',
+    priceCoins: 4_000, rarityTier: 'purple', accentColor: '#9333EA',
+    rewards: [
+      { kind: 'furniture', targetId: 'gacha_mekong_counter', rarity: 'purple', weightPct: 7.0 },
+      { kind: 'furniture', targetId: 'gacha_mekong_table', rarity: 'purple', weightPct: 5.8 },
+      { kind: 'recipe', targetId: 'gacha_mekong_dish', rarity: 'purple', weightPct: 4.7 },
+      { kind: 'staff', targetId: 'gacha_mekong_staff', rarity: 'purple', weightPct: 3.5 },
+      { kind: 'furniture', targetId: 'table_vn_rattan', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'decor_vn_lotus', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'counter_sea_tiki', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'stove_sea_grill', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'decor_sea_lighthouse', rarity: 'common', weightPct: 12.5 },
+      { kind: 'furniture', targetId: 'stove_iron_pro', rarity: 'common', weightPct: 12.5 },
     ],
   },
 
@@ -122,6 +140,40 @@ export const GACHA_BOXES: readonly GachaBoxDef[] = [
     ],
   },
   {
+    id: 'box_fiesta_mexico', boxArtId: 'chest_fiesta', name: 'Hòm Lễ Hội Fiesta Mexico',
+    subtitle: '19.5% Độc quyền Khung Đỏ • 80.5% Đồ Shop Tầng 2',
+    priceCoins: 6_500, rarityTier: 'red', accentColor: '#DC2626',
+    rewards: [
+      { kind: 'furniture', targetId: 'gacha_fiesta_pinata', rarity: 'red', weightPct: 6.0 },
+      { kind: 'furniture', targetId: 'gacha_fiesta_stove', rarity: 'red', weightPct: 5.5 },
+      { kind: 'recipe', targetId: 'gacha_fiesta_dish', rarity: 'red', weightPct: 4.8 },
+      { kind: 'staff', targetId: 'gacha_fiesta_staff', rarity: 'red', weightPct: 3.2 },
+      { kind: 'furniture', targetId: 'chair_t2_mahogany', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'decor_t2_porcelain_vase', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'counter_sakura_lacquer', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'table_sea_yacht', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'stove_sea_steam', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'table_festive_gala', rarity: 'common', weightPct: 13.0 },
+    ],
+  },
+  {
+    id: 'box_cho_gia_vi_maroc', boxArtId: 'chest_morocco', name: 'Hòm Chợ Gia Vị Ma-rốc',
+    subtitle: '19.2% Độc quyền Khung Đỏ • 80.8% Đồ Shop Tầng 2',
+    priceCoins: 7_000, rarityTier: 'red', accentColor: '#B91C1C',
+    rewards: [
+      { kind: 'furniture', targetId: 'gacha_morocco_counter', rarity: 'red', weightPct: 6.0 },
+      { kind: 'furniture', targetId: 'gacha_morocco_table', rarity: 'red', weightPct: 5.4 },
+      { kind: 'recipe', targetId: 'gacha_morocco_dish', rarity: 'red', weightPct: 4.6 },
+      { kind: 'staff', targetId: 'gacha_morocco_staff', rarity: 'red', weightPct: 3.2 },
+      { kind: 'furniture', targetId: 'decor_china_peony', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'decor_t2_porcelain_vase', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'counter_china_jade', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'table_sakura_omakase', rarity: 'common', weightPct: 13.5 },
+      { kind: 'furniture', targetId: 'stove_sakura_ramen', rarity: 'common', weightPct: 13.4 },
+      { kind: 'furniture', targetId: 'decor_euro_olive', rarity: 'common', weightPct: 13.4 },
+    ],
+  },
+  {
     id: 'box_hoang_hon_santorini', boxArtId: 'chest_santorini', name: 'Hòm Hoàng Hôn Santorini',
     subtitle: '19% Độc quyền Khung Đỏ • 81% Đồ Shop Tầng 3',
     priceCoins: 8_000, rarityTier: 'red', accentColor: '#0284C7',
@@ -136,6 +188,23 @@ export const GACHA_BOXES: readonly GachaBoxDef[] = [
       { kind: 'furniture', targetId: 'counter_t3_marble_display', rarity: 'common', weightPct: 13.0 },
       { kind: 'furniture', targetId: 'decor_t3_golden_screen', rarity: 'common', weightPct: 13.0 },
       { kind: 'furniture', targetId: 'stove_t3_brass_range', rarity: 'common', weightPct: 13.0 },
+    ],
+  },
+  {
+    id: 'box_ben_cang_bac_au', boxArtId: 'chest_nordic', name: 'Hòm Bến Cảng Bắc Âu',
+    subtitle: '18.5% Độc quyền Khung Đỏ • 81.5% Đồ Shop Tầng 3',
+    priceCoins: 8_500, rarityTier: 'red', accentColor: '#991B1B',
+    rewards: [
+      { kind: 'furniture', targetId: 'gacha_nordic_stove', rarity: 'red', weightPct: 5.8 },
+      { kind: 'furniture', targetId: 'gacha_nordic_lighthouse', rarity: 'red', weightPct: 5.2 },
+      { kind: 'recipe', targetId: 'gacha_nordic_dish', rarity: 'red', weightPct: 4.5 },
+      { kind: 'staff', targetId: 'gacha_nordic_staff', rarity: 'red', weightPct: 3.0 },
+      { kind: 'furniture', targetId: 'chair_t3_alabaster', rarity: 'common', weightPct: 13.6 },
+      { kind: 'furniture', targetId: 'decor_t3_marble_urn', rarity: 'common', weightPct: 13.6 },
+      { kind: 'furniture', targetId: 'table_t3_salon_banquet', rarity: 'common', weightPct: 13.6 },
+      { kind: 'furniture', targetId: 'counter_t3_marble_display', rarity: 'common', weightPct: 13.6 },
+      { kind: 'furniture', targetId: 'decor_t3_golden_screen', rarity: 'common', weightPct: 13.6 },
+      { kind: 'furniture', targetId: 'stove_t3_brass_range', rarity: 'common', weightPct: 13.5 },
     ],
   },
 
@@ -223,6 +292,25 @@ export const GACHA_BOXES: readonly GachaBoxDef[] = [
       { kind: 'furniture', targetId: 'counter_t4_grand_buffet', rarity: 'common', weightPct: 14.5 },
       { kind: 'furniture', targetId: 'decor_t4_velvet_harp', rarity: 'common', weightPct: 14.0 },
       { kind: 'furniture', targetId: 'stove_t4_grand_chef', rarity: 'common', weightPct: 14.0 },
+    ],
+  },
+
+  // ---- TIER 4 KIM CƯƠNG LAM BĂNG (14.000 – 18.999 Xu) — Đồ Shop Tầng 5 (7.800 – 9.800 Xu) ----
+  {
+    id: 'box_cung_dien_kim_cuong', boxArtId: 'chest_diamond', name: 'Hòm Cung Điện Kim Cương',
+    subtitle: '13% Tuyệt phẩm Kim Cương Lam Băng • 87% Đồ Shop Tầng 5',
+    priceCoins: 14_000, rarityTier: 'diamond', accentColor: '#0284C7',
+    rewards: [
+      { kind: 'furniture', targetId: 'gacha_diamond_counter', rarity: 'diamond', weightPct: 4.0 },
+      { kind: 'furniture', targetId: 'gacha_diamond_table', rarity: 'diamond', weightPct: 3.6 },
+      { kind: 'recipe', targetId: 'gacha_diamond_dish', rarity: 'diamond', weightPct: 3.2 },
+      { kind: 'staff', targetId: 'gacha_diamond_staff', rarity: 'diamond', weightPct: 2.2 },
+      { kind: 'furniture', targetId: 'chair_t5_diamond_velvet', rarity: 'common', weightPct: 14.5 },
+      { kind: 'furniture', targetId: 'decor_t5_ice_sculpture', rarity: 'common', weightPct: 14.5 },
+      { kind: 'furniture', targetId: 'table_t5_palace_crystal', rarity: 'common', weightPct: 14.5 },
+      { kind: 'furniture', targetId: 'counter_t5_crystal_line', rarity: 'common', weightPct: 14.5 },
+      { kind: 'furniture', targetId: 'decor_t5_crystal_fountain', rarity: 'common', weightPct: 14.5 },
+      { kind: 'furniture', targetId: 'stove_t5_platinum_range', rarity: 'common', weightPct: 14.5 },
     ],
   },
 ];

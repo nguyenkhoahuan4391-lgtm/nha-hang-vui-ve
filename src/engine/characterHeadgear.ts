@@ -29,6 +29,61 @@ export function drawAgentHeadgear(
     return;
   }
 
+  if (agent.exclusiveSkillId === 'celestine_prism_butler') {
+    // Vương miện trâm Kim Cương Lam Băng của Nữ Công Tước Celestine
+    ctx.fillStyle = '#E0F2FE';
+    ctx.beginPath();
+    ctx.moveTo(hx - 10, hy - 13);
+    ctx.lineTo(hx - 6, hy - 22);
+    ctx.lineTo(hx, hy - 26);
+    ctx.lineTo(hx + 6, hy - 22);
+    ctx.lineTo(hx + 10, hy - 13);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.5, '#0284C7');
+    ctx.fillStyle = '#38BDF8';
+    ctx.beginPath();
+    ctx.moveTo(hx, hy - 23.5);
+    ctx.lineTo(hx + 3.2, hy - 18.5);
+    ctx.lineTo(hx, hy - 14.5);
+    ctx.lineTo(hx - 3.2, hy - 18.5);
+    ctx.closePath();
+    ctx.fill();
+    drawGlossHighlight(ctx, hx - 2, hy - 20, 2.2, 1, -0.3, 0.8);
+    return;
+  }
+
+  if (agent.exclusiveSkillId === 'mateo_compress_overflow6') {
+    // Nón Sombrero Fiesta đỏ-vàng gọn của Đầu Bếp Mateo
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.ellipse(hx, hy - 13, 15, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.4, '#FACC15');
+    ctx.fillStyle = '#F59E0B';
+    ctx.beginPath();
+    ctx.arc(hx, hy - 15.5, 6.5, Math.PI, Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.3, ART_PALETTE.outlineDark);
+    return;
+  }
+
+  if (agent.exclusiveSkillId === 'yasmin_urgent_rescue' || agent.exclusiveSkillId === 'ut_hau_chain_recycle' || agent.exclusiveSkillId === 'bjorn_chain_pour_counter') {
+    const bandFill = agent.exclusiveSkillId === 'ut_hau_chain_recycle' ? '#9333EA' : '#991B1B';
+    const trimCol = agent.exclusiveSkillId === 'ut_hau_chain_recycle' ? '#FFFFFF' : '#FACC15';
+    ctx.fillStyle = bandFill;
+    ctx.beginPath();
+    ctx.roundRect(hx - 11.5, hy - 15.5, 23, 5.2, 2.4);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.4, trimCol);
+    ctx.fillStyle = trimCol;
+    ctx.beginPath();
+    ctx.arc(hx, hy - 13, 2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
   if (agent.exclusiveSkillId === 'lorenzo_table_serenade') {
     // Mũ dạ hội lông vũ vàng & mặt nạ đỏ viền kim tuyến của Nhạc Công Lorenzo Venice
     ctx.fillStyle = '#991B1B';

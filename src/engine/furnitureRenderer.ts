@@ -1,3 +1,7 @@
+import {
+  drawExclusiveFurnitureLuxuryAura,
+  resolveLuxuryAuraTier,
+} from '../canvas/luxuryAuraRenderer';
 import type { Direction, FurnitureCatalogItem, PlacedFurniture } from '../types/game';
 import { ART_PALETTE, getCachedSprite, strokeHandDrawn } from './artPalette';
 import {
@@ -97,6 +101,12 @@ export function renderPlacedFurniture(
   const drawOrigin = gridToWorld(placed.gx + offGx, placed.gy + offGy);
   const footCx = drawOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
   const footCy = drawOrigin.wy + (spanX + spanY) * (HALF_H * 0.5);
+
+  // Vòng hào quang xoay dịu ôm chân đế nội thất Độc quyền (alpha ~0.40-0.46, 0 che hình)
+  const furnAuraTier = resolveLuxuryAuraTier(catalog.gachaRarity, catalog.isAchievementExclusive);
+  if (furnAuraTier) {
+    drawExclusiveFurnitureLuxuryAura(ctx, furnAuraTier, footCx, footCy, spanX, spanY, timeSec);
+  }
 
   const drawX = drawOrigin.wx - FURN_ANCHOR_X;
   const drawY = drawOrigin.wy - FURN_ANCHOR_Y;

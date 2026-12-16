@@ -6,6 +6,7 @@ import { drawEndgameDishArtC } from './endgameDishArtC';
 import { drawDishGarnishes } from './garnishes';
 import { drawDishMainSculpture } from './mains';
 import { drawV222DishArt } from './v222DishArt';
+import { drawV224DishArt } from './v224DishArt';
 import { drawDishVesselBase, drawTallGlassOverlay } from './vessels';
 
 // ============================================================================
@@ -26,13 +27,15 @@ export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasE
     if (!isSpoiled && (recipe.isAchievementExclusive || recipe.gachaRarity || recipe.seasonId)) {
       const auraRgb = recipe.isAchievementExclusive
         ? '16, 185, 129'
-        : recipe.gachaRarity === 'gold'
-          ? '250, 204, 21'
-          : recipe.gachaRarity === 'red'
-            ? '239, 68, 68'
-            : recipe.gachaRarity === 'purple'
-              ? '168, 85, 247'
-              : '245, 158, 11';
+        : recipe.gachaRarity === 'diamond'
+          ? '56, 189, 248'
+          : recipe.gachaRarity === 'gold'
+            ? '250, 204, 21'
+            : recipe.gachaRarity === 'red'
+              ? '239, 68, 68'
+              : recipe.gachaRarity === 'purple'
+                ? '168, 85, 247'
+                : '245, 158, 11';
       const glow = ctx.createRadialGradient(64, 68, 12, 64, 68, 54);
       glow.addColorStop(0, `rgba(${auraRgb}, 0.28)`);
       glow.addColorStop(1, `rgba(${auraRgb}, 0)`);
@@ -47,12 +50,13 @@ export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasE
       ctx,
       visual.vessel,
       isSpoiled,
-      Boolean(visual.isLegendaryGlow || recipe.isLegendary || recipe.gachaRarity === 'gold')
+      Boolean(visual.isLegendaryGlow || recipe.isLegendary || recipe.gachaRarity === 'gold' || recipe.gachaRarity === 'diamond')
     );
 
     const drewBespoke =
       !isSpoiled &&
-      (drawV222DishArt(ctx, recipe.id, foodCx, foodCy) ||
+      (drawV224DishArt(ctx, recipe.id, foodCx, foodCy) ||
+        drawV222DishArt(ctx, recipe.id, foodCx, foodCy) ||
         drawEndgameDishArtA(ctx, recipe.id, foodCx, foodCy) ||
         drawEndgameDishArtB(ctx, recipe.id, foodCx, foodCy) ||
         drawEndgameDishArtC(ctx, recipe.id, foodCx, foodCy));

@@ -72,10 +72,7 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
   }, [isVisible, placed?.uid, meta?.category, cameraActionRef]);
 
   if (!isVisible || !placed || !meta) return null;
-
-  if (meta.category !== 'table' && meta.category !== 'counter') {
-    return <FloorItemInspectCard placed={placed} meta={meta} />;
-  }
+  if (meta.category !== 'table' && meta.category !== 'counter') return <FloorItemInspectCard placed={placed} meta={meta} />;
 
   const origin = getFurnitureOriginBadge(meta);
   const rm = meta.gachaRarity && meta.gachaRarity !== 'common' ? GACHA_RARITY_META[meta.gachaRarity] : null;
@@ -96,9 +93,7 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
   const maxCap = meta.counterCapacity ?? cs?.maxServings ?? 30;
   const servings = cs?.servingsRemaining ?? 0;
   const counterRecipe = cs?.recipeId ? RECIPE_MAP.get(cs.recipeId) : null;
-  const counterBranch = counterRecipe && awakenedDishes[counterRecipe.id]
-    ? AWAKENING_BRANCH_META[awakenedDishes[counterRecipe.id]]
-    : null;
+  const counterBranch = counterRecipe && awakenedDishes[counterRecipe.id] ? AWAKENING_BRANCH_META[awakenedDishes[counterRecipe.id]] : null;
 
   const subBadge = isTable
     ? tableStatus === 'eating'
@@ -270,7 +265,14 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
         </>
       ) : counterRecipe && servings > 0 && cs ? (
         <div className="space-y-2">
-          <div className="rounded-xl bg-white border border-[#5C3A21]/25 p-2 flex items-center gap-2.5">
+          <div
+            className={`rounded-xl bg-white border border-[#5C3A21]/25 p-2 flex items-center gap-2.5 ${
+              counterRecipe.isAchievementExclusive
+                ? 'luxury-dish-sheen luxury-sheen-platinum border-[#10B981]'
+                : counterRecipe.gachaRarity && counterRecipe.gachaRarity !== 'common'
+                  ? `luxury-dish-sheen luxury-sheen-${counterRecipe.gachaRarity}` : ''
+            }`}
+          >
             <DishArtwork recipe={counterRecipe} size={46} />
             <div className="min-w-0 flex-1 space-y-0.5">
               <div className="flex items-center justify-between gap-1">
@@ -307,18 +309,8 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
               </button>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDiscard(false)}
-                  className="min-h-8 px-2.5 rounded-xl bg-[#F5F5F4] border border-[#5C3A21]/40 text-[11px] font-bold text-[#5C3A21] cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => gameActions.clearCounterDish(placed.uid)}
-                  className="min-h-8 px-3 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white border border-[#4A2E1B] text-[11px] font-extrabold cursor-pointer"
-                >
+                <button type="button" onClick={() => setConfirmDiscard(false)} className="min-h-8 px-2.5 rounded-xl bg-[#F5F5F4] border border-[#5C3A21]/40 text-[11px] font-bold text-[#5C3A21] cursor-pointer">Hủy</button>
+                <button type="button" onClick={() => gameActions.clearCounterDish(placed.uid)} className="min-h-8 px-3 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white border border-[#4A2E1B] text-[11px] font-extrabold cursor-pointer">
                   Xác nhận bỏ ×{servings} đĩa?
                 </button>
               </>

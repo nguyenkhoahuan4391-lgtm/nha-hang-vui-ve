@@ -10,7 +10,7 @@ import { type CachedCanvas, createOffscreenOrCanvas } from './fxSpriteCache';
 // Lớp 3: Huy hiệu micro vai trò (11px) góc đầu + Thanh thể lực siêu mảnh khi < 40%
 // ============================================================================
 
-type RoleRingKey = 'owner' | 'chef' | 'waiter' | 'janitor' | 'henri';
+type RoleRingKey = 'owner' | 'chef' | 'waiter' | 'janitor' | 'henri' | 'celestine';
 
 const ROLE_RING_STYLE: Readonly<Record<RoleRingKey, { stroke: string; fill: string; badge: string }>> = {
   owner: { stroke: 'rgba(217, 119, 6, 0.56)', fill: 'rgba(250, 204, 21, 0.14)', badge: '#D97706' },
@@ -18,6 +18,7 @@ const ROLE_RING_STYLE: Readonly<Record<RoleRingKey, { stroke: string; fill: stri
   waiter: { stroke: 'rgba(2, 132, 199, 0.46)', fill: 'rgba(56, 189, 248, 0.12)', badge: '#0284C7' },
   janitor: { stroke: 'rgba(5, 150, 105, 0.46)', fill: 'rgba(52, 211, 153, 0.12)', badge: '#059669' },
   henri: { stroke: 'rgba(124, 58, 237, 0.48)', fill: 'rgba(167, 139, 250, 0.13)', badge: '#7C3AED' },
+  celestine: { stroke: 'rgba(14, 165, 233, 0.62)', fill: 'rgba(56, 189, 248, 0.16)', badge: '#0284C7' },
 };
 
 const footRingCache = new Map<RoleRingKey, CachedCanvas>();
@@ -25,6 +26,7 @@ const microBadgeCache = new Map<RoleRingKey, CachedCanvas>();
 
 function resolveStaffRingKey(agent: SceneAgent): RoleRingKey | null {
   if (agent.kind === 'customer' || agent.kind === 'pedestrian') return null;
+  if (agent.exclusiveSkillId === 'celestine_prism_butler') return 'celestine';
   if (agent.exclusiveSkillId === 'henri_multitask_heal') return 'henri';
   if (agent.kind === 'owner') return 'owner';
   if (agent.kind === 'chef') return 'chef';

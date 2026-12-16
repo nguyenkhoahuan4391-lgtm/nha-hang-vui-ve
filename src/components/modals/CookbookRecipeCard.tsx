@@ -71,26 +71,40 @@ export const CookbookRecipeCard: React.FC<CookbookRecipeCardProps> = ({
   const nextStarTarget = star < 5 ? thresholds[star - 1] : thresholds[4];
   const canAfford = isHanokQueueMode || canAffordCookingIngredient(coins, effectiveCost);
 
+  const sheenCls = recipe.isAchievementExclusive
+    ? 'luxury-dish-sheen luxury-sheen-platinum'
+    : recipe.gachaRarity === 'diamond'
+      ? 'luxury-dish-sheen luxury-sheen-diamond'
+      : recipe.gachaRarity === 'gold'
+        ? 'luxury-dish-sheen luxury-sheen-gold'
+        : recipe.gachaRarity === 'red'
+          ? 'luxury-dish-sheen luxury-sheen-red'
+          : recipe.gachaRarity === 'purple'
+            ? 'luxury-dish-sheen luxury-sheen-purple'
+            : '';
+
   const cardTheme = recipe.isAchievementExclusive
     ? 'bg-gradient-to-br from-[#ECFDF5] to-[#F8FAFC] border-[#10B981]'
-    : recipe.gachaRarity === 'gold'
-      ? 'bg-[#FEFCE8] border-[#EAB308]'
-      : recipe.gachaRarity === 'red'
-        ? 'bg-[#FEF2F2] border-[#DC2626]'
-        : recipe.gachaRarity === 'purple'
-          ? 'bg-[#FAF5FF] border-[#9333EA]'
-          : recipe.isLegendary
-            ? 'bg-gradient-to-br from-[#FFFBEB] to-[#FEF3C7] border-[#D97706]'
-            : unlock.unlocked
-              ? 'bg-white border-[#5C3A21]/35'
-              : 'bg-[#F5F5F4] border-[#A8A29E]/70 opacity-88';
+    : recipe.gachaRarity === 'diamond'
+      ? 'bg-gradient-to-br from-[#F0F9FF] to-[#E0F2FE] border-[#0284C7]'
+      : recipe.gachaRarity === 'gold'
+        ? 'bg-[#FEFCE8] border-[#EAB308]'
+        : recipe.gachaRarity === 'red'
+          ? 'bg-[#FEF2F2] border-[#DC2626]'
+          : recipe.gachaRarity === 'purple'
+            ? 'bg-[#FAF5FF] border-[#9333EA]'
+            : recipe.isLegendary
+              ? 'bg-gradient-to-br from-[#FFFBEB] to-[#FEF3C7] border-[#D97706]'
+              : unlock.unlocked
+                ? 'bg-white border-[#5C3A21]/35'
+                : 'bg-[#F5F5F4] border-[#A8A29E]/70 opacity-88';
 
   return (
     <div
       data-recipe-id={recipe.id}
       data-recipe-unlocked={unlock.unlocked ? '1' : '0'}
       data-awakened={branch ?? ''}
-      className={`rounded-2xl p-2.5 border-2 flex items-center gap-2.5 shadow-sm hover:shadow-md transition-shadow ${cardTheme}`}
+      className={`rounded-2xl p-2.5 border-2 flex items-center gap-2.5 shadow-sm hover:shadow-md transition-shadow ${cardTheme} ${sheenCls}`}
     >
       <div className="relative shrink-0 bg-[#FFF8EC] border border-[#5C3A21]/25 rounded-2xl p-1">
         <DishArtwork recipe={recipe} size={54} />

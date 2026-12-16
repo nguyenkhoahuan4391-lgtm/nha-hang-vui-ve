@@ -73,6 +73,8 @@ export interface GameStoreState {
   unpaidSalaryDebt: number;
   customersServedCount: number;
   wellingtonPlatesCounter: number;
+  mekongSnakeheadCounter?: number;
+  belugaCookedInSession?: boolean;
   goldenFountainElapsedSec: number;
   goldenHourUntil: number;
   seoulSpotlightElapsedSec: number;

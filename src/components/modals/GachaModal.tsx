@@ -296,7 +296,7 @@ export const GachaModal: React.FC = () => {
                   onClick={() => setInspectedEntry(entry)}
                   style={{ borderColor: rm.border, backgroundColor: rm.bg }}
                   className={`rounded-xl border-2 p-1.5 flex flex-col items-center text-center gap-1 cursor-pointer transition-transform hover:scale-[1.02] focus:ring-2 focus:ring-[#EA580C] ${
-                    entry.rarity !== 'common' ? 'ring-1 ring-inset ring-white/75' : ''
+                    entry.rarity !== 'common' ? `ring-1 ring-inset ring-white/75 luxury-dish-sheen luxury-sheen-${entry.rarity}` : ''
                   } ${isPicked ? 'ring-2 ring-[#4A2E1B]' : ''}`}
                 >
                   <span

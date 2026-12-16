@@ -154,6 +154,16 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
           <p className="text-[11px] font-semibold text-[#581C87] leading-snug">
             {meta.passiveDescription}
           </p>
+          {meta.passiveId === 'fiesta_pinata_lamp' && (
+            <div className="text-[10px] font-black text-[#DC2626] pt-0.5">
+              🎉 Tiến độ Piñata: {placed.pinataPoints ?? 0}/15 lượt combo ≥2 món
+            </div>
+          )}
+          {meta.passiveId === 'fiesta_comal_streak' && (
+            <div className="text-[10px] font-black text-[#EA580C] pt-0.5">
+              🔥 Chuỗi Giữ Lửa: {stoveState?.comalStreakCount ?? 0}/5 tầng (+{(stoveState?.comalStreakCount ?? 0) * 4}% tốc nấu)
+            </div>
+          )}
         </div>
       ) : (
         <div
@@ -202,7 +212,15 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
 
           {stoveState?.status === 'cooking' && stoveRecipe && (
             <div className="space-y-2">
-              <div className="flex items-center gap-2.5">
+              <div
+                className={`flex items-center gap-2.5 rounded-xl p-1 ${
+                  stoveRecipe.isAchievementExclusive
+                    ? 'luxury-dish-sheen luxury-sheen-platinum'
+                    : stoveRecipe.gachaRarity && stoveRecipe.gachaRarity !== 'common'
+                      ? `luxury-dish-sheen luxury-sheen-${stoveRecipe.gachaRarity}`
+                      : ''
+                }`}
+              >
                 <DishArtwork recipe={stoveRecipe} size={44} />
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-black text-[#4A2E1B] truncate flex items-center gap-1">

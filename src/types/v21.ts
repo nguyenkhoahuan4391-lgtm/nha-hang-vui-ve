@@ -1,5 +1,5 @@
 // ============================================================================
-// KIỂU DỮ LIỆU V2.2.3: 7 MÙA, 12 HÒM GACHA, BẠCH KIM, TINH LUYỆN & ĐÁNH GIÁ KHÁCH
+// KIỂU DỮ LIỆU V2.2.4: 7 MÙA, 17 HÒM (TIER 4 KIM CƯƠNG), HÀO QUANG & ĐÁNH GIÁ
 // ============================================================================
 
 export type SeasonId =
@@ -33,7 +33,7 @@ export interface SeasonDef {
   decorItemIds: readonly string[];
 }
 
-export type GachaRarity = 'common' | 'purple' | 'red' | 'gold';
+export type GachaRarity = 'common' | 'purple' | 'red' | 'gold' | 'diamond';
 
 export type GachaRewardKind = 'furniture' | 'recipe' | 'staff';
 
@@ -83,7 +83,17 @@ export type ExclusiveItemPassiveId =
   | 'phoenix_free_4th_batch'
   | 'phoenix_screen_10cost'
   | 'venice_murano_mask'
-  | 'venice_chandelier_awaken25';
+  | 'venice_chandelier_awaken25'
+  | 'mekong_sampan_craving20'
+  | 'mekong_hut_table_regular'
+  | 'fiesta_pinata_lamp'
+  | 'fiesta_comal_streak'
+  | 'morocco_marrakech_counter'
+  | 'morocco_lantern_table'
+  | 'nordic_fjord_stove'
+  | 'nordic_lighthouse_lure'
+  | 'diamond_prism_counter'
+  | 'diamond_ice_table';
 
 export type ExclusiveDishPassiveId =
   | 'pho_hot_stone'
@@ -98,7 +108,12 @@ export type ExclusiveDishPassiveId =
   | 'seoul_galbi_share'
   | 'santorini_lamb_lure30'
   | 'phoenix_buddha_asian12'
-  | 'venice_risotto_royal20';
+  | 'venice_risotto_royal20'
+  | 'mekong_snakehead_heart8'
+  | 'fiesta_lobster_tacos_sweet35'
+  | 'morocco_lamb_tagine_slow12'
+  | 'nordic_smoked_salmon_restock5'
+  | 'diamond_beluga_wagyu_mastery';
 
 export type ExclusiveStaffSkillId =
   | 'dual_tray_carry'
@@ -113,7 +128,12 @@ export type ExclusiveStaffSkillId =
   | 'minjae_direct_table'
   | 'elena_combo3_tip'
   | 'minhchau_clean_fortune'
-  | 'lorenzo_table_serenade';
+  | 'lorenzo_table_serenade'
+  | 'ut_hau_chain_recycle'
+  | 'mateo_compress_overflow6'
+  | 'yasmin_urgent_rescue'
+  | 'bjorn_chain_pour_counter'
+  | 'celestine_prism_butler';
 
 export interface GachaBoxRewardEntry {
   kind: GachaRewardKind;
@@ -128,7 +148,7 @@ export interface GachaBoxDef {
   name: string;
   subtitle: string;
   priceCoins: number;
-  rarityTier: 'purple' | 'red' | 'gold';
+  rarityTier: 'purple' | 'red' | 'gold' | 'diamond';
   accentColor: string;
   rewards: readonly GachaBoxRewardEntry[];
 }

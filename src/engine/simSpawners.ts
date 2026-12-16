@@ -3,9 +3,10 @@ import type { GridSize, PlacedFurniture, SceneAgent, TutorialStep } from '../typ
 import { createCustomerAgent, createPedestrianAgent } from './agentFactory';
 import { computePopularitySpawnMultiplier } from './customerReviews';
 import { hasKyotoMoonLantern, hasParisCounterStocked } from './simExclusiveHelpers';
+import { isNordicLighthouseRushEligible } from './v224Mechanics';
 
 // ============================================================================
-// BỘ ĐIỀU PHỐI SINH KHÁCH & KHÁCH BỘ HÀNH V2.2.3 (TÁCH KHỎI sceneSimulation.ts)
+// BỘ ĐIỀU PHỐI SINH KHÁCH & KHÁCH BỘ HÀNH V2.2.4 (THÊM HẢI ĐĂNG BẮC ÂU GỌI 3 KHÁCH)
 // ============================================================================
 
 export interface SpawnerTimers {
@@ -13,6 +14,7 @@ export interface SpawnerTimers {
   pedestrianCooldown: number;
   nobleSummonCooldown: number;
   parisAromaCooldown: number;
+  lighthouseCooldown: number;
   nextCustomerSeq: number;
 }
 
@@ -87,6 +89,17 @@ export function tickRestaurantSpawners(
       agents.push(createCustomerAgent(timers.nextCustomerSeq++, gridSize, false));
       return;
     }
+  }
+
+  // Hải Đăng Cảng Bắc Âu: khi số bàn trống > 50% -> kéo tốp 3 khách cùng lúc (CD 40s)
+  timers.lighthouseCooldown = Math.max(0, timers.lighthouseCooldown - dt);
+  if (timers.lighthouseCooldown <= 0 && activeCust < maxCust && isNordicLighthouseRushEligible(furniture, agents)) {
+    timers.lighthouseCooldown = 40;
+    const toSpawn = Math.min(3, maxCust - activeCust);
+    for (let k = 0; k < toSpawn; k++) {
+      agents.push(createCustomerAgent(timers.nextCustomerSeq++, gridSize, false));
+    }
+    return;
   }
 
   timers.spawnCooldown -= dt;

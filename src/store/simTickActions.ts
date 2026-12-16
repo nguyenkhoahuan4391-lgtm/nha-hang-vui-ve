@@ -63,6 +63,7 @@ export function createSimTickActions(
       const isRadiusSweep = staffMember?.exclusiveSkillId === 'radius_clean_tip';
       const isMai = staffMember?.exclusiveSkillId === 'mai_lemongrass_exp';
       const isMinhChau = staffMember?.exclusiveSkillId === 'minhchau_clean_fortune';
+      const isUtHau = staffMember?.exclusiveSkillId === 'ut_hau_chain_recycle';
 
       const cleanedUids = new Set<string>([tableUid]);
       let totalPlatesCleaned = tbl.dirtyPlates ?? 1;
@@ -80,9 +81,11 @@ export function createSimTickActions(
       const minhChauCoins = isMinhChau
         ? Math.max(8, Math.round((tbl.lastBillCoins ?? 40) * 0.2))
         : 0;
+      const utHauCoins = isUtHau && totalPlatesCleaned >= 3 ? 5 : 0;
       const tipCoins =
         (isRadiusSweep ? Math.max(4, Math.round(totalPlatesCleaned * 6 * 0.15) + 4) : 0) +
-        minhChauCoins;
+        minhChauCoins +
+        utHauCoins;
       const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, tipCoins);
       const expGain = Math.max(1, Math.min(8, totalPlatesCleaned));
       const lvRes = applyExpAndLevelUp(s.level, s.exp, expGain);
@@ -127,12 +130,14 @@ export function createSimTickActions(
         gy,
         minhChauCoins > 0
           ? `🪶 Minh Châu +${minhChauCoins} Xu!`
-          : isMai
-            ? '🌿 Sạch thơm (+20% EXP kế)'
-            : tipCoins > 0
-              ? `🌪 Sạch ${cleanedUids.size} bàn (+${tipCoins} Xu)`
-              : `+${expGain} EXP`,
-        minhChauCoins > 0 ? '#CA8A04' : isMai ? '#9333EA' : tipCoins > 0 ? '#9333EA' : '#0EA5E9'
+          : utHauCoins > 0
+            ? `♻️ Út Hậu +${utHauCoins} Xu!`
+            : isMai
+              ? '🌿 Sạch thơm (+20% EXP kế)'
+              : tipCoins > 0
+                ? `🌪 Sạch ${cleanedUids.size} bàn (+${tipCoins} Xu)`
+                : `+${expGain} EXP`,
+        minhChauCoins > 0 ? '#CA8A04' : utHauCoins > 0 ? '#9333EA' : isMai ? '#9333EA' : tipCoins > 0 ? '#9333EA' : '#0EA5E9'
       );
     },
 

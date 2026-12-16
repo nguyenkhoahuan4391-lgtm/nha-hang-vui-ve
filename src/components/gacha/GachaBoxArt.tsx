@@ -19,6 +19,7 @@ const TIER_HALO: Readonly<Record<GachaBoxDef['rarityTier'], string>> = {
   purple: 'rgba(147, 51, 234, 0.24)',
   red: 'rgba(220, 38, 38, 0.24)',
   gold: 'rgba(234, 179, 8, 0.30)',
+  diamond: 'rgba(56, 189, 248, 0.36)',
 };
 
 export const GachaBoxArt: React.FC<GachaBoxArtProps> = ({

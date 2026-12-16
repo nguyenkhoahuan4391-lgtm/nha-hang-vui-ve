@@ -21,21 +21,6 @@ export function drawGachaLuxurySurfaceMotif(
   const v = item.visualVariant;
   ctx.save();
 
-  // Viền chân đế ánh kim/ngọc bích mảnh rất tiết chế (thay cho vầng hào quang mờ dày)
-  const rimCol = item.isAchievementExclusive
-    ? 'rgba(16, 185, 129, 0.45)'
-    : item.gachaRarity === 'gold'
-      ? 'rgba(217, 119, 6, 0.42)'
-      : item.gachaRarity === 'red'
-        ? 'rgba(190, 18, 60, 0.34)'
-        : 'rgba(126, 34, 206, 0.30)';
-  const rx = (spanX > 1 || spanY > 1 ? 36 : 24);
-  ctx.strokeStyle = rimCol;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + 3, rx, rx * 0.48, 0, 0, Math.PI * 2);
-  ctx.stroke();
-
   if (drawV222LuxurySurfaceMotif(ctx, item, cx, cy, spanX, spanY, timeSec)) {
     ctx.restore();
     return;

@@ -2,14 +2,15 @@ import type { ConsumableItem, FurnitureCatalogItem, ThemeId } from '../types/gam
 import { SHOP_THEMES_ASIA } from './shopThemesAsia';
 import { SHOP_THEMES_ROYAL_EURO } from './shopThemesRoyalEuro';
 import { SHOP_THEMES_SEA_FESTIVE } from './shopThemesSeaFestive';
+import { SHOP_TIER5_ITEMS } from './shopItemsTier5';
 import { SHOP_TIERED_HIGH_ITEMS } from './shopItemsTiered';
 
 // ============================================================================
-// ĐẠI SIÊU THỊ NỘI THẤT 140 VẬT PHẨM (6 BỘ CHỦ ĐỀ + CAO CẤP PHÂN TẦNG) + 4 TIÊU HAO
+// ĐẠI SIÊU THỊ NỘI THẤT 146 VẬT PHẨM (6 BỘ CHỦ ĐỀ + CAO CẤP PHÂN TẦNG 1–5) + 4 TIÊU HAO
 // ============================================================================
 
 export const THEME_TABS: readonly { id: ThemeId | 'all'; label: string }[] = [
-  { id: 'all', label: 'Tất cả (140)' },
+  { id: 'all', label: 'Tất cả (146)' },
   { id: 'vietnam', label: 'Việt Nam Cổ Truyền' },
   { id: 'sakura', label: 'Nhật Bản Sakura' },
   { id: 'royal_china', label: 'Cung Đình Trung Hoa' },
@@ -23,6 +24,7 @@ export const SHOP_ITEMS: readonly FurnitureCatalogItem[] = [
   ...SHOP_THEMES_ROYAL_EURO,
   ...SHOP_THEMES_SEA_FESTIVE,
   ...SHOP_TIERED_HIGH_ITEMS,
+  ...SHOP_TIER5_ITEMS,
 ];
 
 export const SHOP_ITEM_MAP: ReadonlyMap<string, FurnitureCatalogItem> = new Map(

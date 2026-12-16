@@ -20,30 +20,22 @@ import { getTableAdjustedWantedCount, hasKyotoMoonLantern, hasParisCounterStocke
 import { type SpawnerTimers, tickRestaurantSpawners } from './simSpawners';
 import { applyEatDurationWithTablePassive, repathAllWalkingAgents } from './simStaffActions';
 import { assignAgentNextTask, handleStaffArrivalAtTarget, sendCustomerToExit } from './simTaskRouter';
+import { applyCelestineExclusiveAllyAura, findReadyMarrakechCounterUid, getMekongCravingWaitBonusSec } from './v224Mechanics';
 import { applyLorenzoSerenadeAura } from './veniceMechanics';
 
-// ============================================================================
-// MÔ PHỎNG NHÀ HÀNG 60 FPS V2.2.3: VENICE LORENZO, SỞ THÍCH ẨM THỰC 30s -> 2★
-// ============================================================================
+// MÔ PHỎNG NHÀ HÀNG 60 FPS V2.2.4: CELESTINE, MARRAKECH, MEKONG, LORENZO, SỞ THÍCH ẨM THỰC 30s -> 2★
 
 export interface SimulationCallbacks {
-  onConsumeCustomerOrder: (
-    wantedCount: number,
-    preferMostExpensive?: boolean,
-    preferredCuisineId?: CuisineId | null
-  ) => OrderedDishItem[];
+  onConsumeCustomerOrder: (wantedCount: number, preferMostExpensive?: boolean, preferredCuisineId?: CuisineId | null) => OrderedDishItem[];
   onPullSpecificDishFromCounter?: (recipeId: string) => OrderedDishItem | null;
+  onConsumeExtraDistinctDish?: (excludeRecipeIds: readonly string[]) => OrderedDishItem | null;
+  onConsumeMarrakechCharge?: (counterUid: string) => void;
+  getLatestFurniture?: () => readonly PlacedFurniture[];
   onSetTableActiveDishes: (tableUid: string, dishes: OrderedDishItem[]) => void;
   onCustomerPaid: (
     tableUid: string | null, dishes: readonly OrderedDishItem[], gx: number, gy: number,
     isNobleCustomer?: boolean, otherEatingTablesCount?: number,
-    extras?: {
-      tableActiveDinersCount?: number;
-      satisfactionPct?: number;
-      tableTipBonusPct?: number;
-      reluctantFallback?: boolean;
-      missingCuisineId?: CuisineId | null;
-    }
+    extras?: { tableActiveDinersCount?: number; satisfactionPct?: number; tableTipBonusPct?: number; reluctantFallback?: boolean; missingCuisineId?: CuisineId | null }
   ) => void;
   onEmptyCravingWalkout?: (missingCuisineId?: CuisineId | null) => void;
   onCleanTablePlates: (tableUid: string, gx: number, gy: number, staffId?: string) => void;
@@ -63,36 +55,22 @@ export class RestaurantSimulation {
   private lastGridSize: GridSize = 8;
   private lastStaffSignature = '';
   private readonly timers: SpawnerTimers = {
-    spawnCooldown: 0.8,
-    pedestrianCooldown: 1.2,
-    nobleSummonCooldown: 20,
-    parisAromaCooldown: 20,
-    nextCustomerSeq: 1,
+    spawnCooldown: 0.8, pedestrianCooldown: 1.2, nobleSummonCooldown: 20,
+    parisAromaCooldown: 20, lighthouseCooldown: 15, nextCustomerSeq: 1,
   };
   private lastMissingCravingAt = 0;
   private unlockedCuisines: readonly CuisineId[] = ['vietnamese'];
   private readonly toRemoveBuf = new Set<string>();
 
-  public getAgents(): readonly SceneAgent[] {
-    return this.agents;
-  }
-
-  public getTableDiningInfo(
-    tableUid: string,
-    furniture: readonly PlacedFurniture[]
-  ): TableDiningSnapshot {
+  public getAgents(): readonly SceneAgent[] { return this.agents; }
+  public getTableDiningInfo(tableUid: string, furniture: readonly PlacedFurniture[]): TableDiningSnapshot {
     return computeTableDiningSnapshot(this.agents, tableUid, furniture);
   }
 
   public syncState(
-    gridSize: GridSize,
-    furniture: readonly PlacedFurniture[],
-    layoutVersion: number,
-    owner: OwnerProfile,
-    staff: readonly StaffMember[],
-    isGoldenHour = false,
-    veniceSpeedMult = 1,
-    unlockedCuisines?: readonly CuisineId[]
+    gridSize: GridSize, furniture: readonly PlacedFurniture[], layoutVersion: number,
+    owner: OwnerProfile, staff: readonly StaffMember[],
+    isGoldenHour = false, veniceSpeedMult = 1, unlockedCuisines?: readonly CuisineId[]
   ): void {
     const prevGridSize = this.lastGridSize;
     const sizeChanged = prevGridSize !== gridSize;
@@ -126,6 +104,7 @@ export class RestaurantSimulation {
     if (!this.navGrid) return;
     const nowMs = Date.now();
     applyLorenzoSerenadeAura(this.agents, nowMs);
+    applyCelestineExclusiveAllyAura(this.agents, nowMs);
     tickRestaurantSpawners(
       this.timers, this.agents, dt, gridSize, furniture, popularity, tutorialStep, rushBoostActive || isGoldenHour
     );
@@ -151,11 +130,7 @@ export class RestaurantSimulation {
         continue;
       }
       if (agent.state === 'walking' || agent.state === 'leaving') {
-        if (
-          agent.kind === 'customer' &&
-          agent.bubble !== 'angry' &&
-          hazards.some((h) => Math.hypot(h.gx - agent.gx, h.gy - agent.gy) < 1.25)
-        ) {
+        if (agent.kind === 'customer' && agent.bubble !== 'angry' && hazards.some((h) => Math.hypot(h.gx - agent.gx, h.gy - agent.gy) < 1.25)) {
           agent.bubble = 'angry';
           agent.bubbleTimer = 1.8;
           agent.satisfactionPct = Math.max(0, (agent.satisfactionPct ?? 88) - 18);
@@ -165,31 +140,7 @@ export class RestaurantSimulation {
       } else if (agent.state === 'sitting') {
         this.updateSeatedCustomer(agent, dt, gridSize, furniture, cb, tutorialStep);
       } else if (agent.state === 'eating') {
-        agent.waitTimer -= dt;
-        if (agent.waitTimer <= 0) {
-          const tableUid = agent.diningTableUid ?? null;
-          const ordered = agent.orderedDishes ?? [];
-          const otherEatingCount = this.agents.filter((o) => o.id !== agent.id && o.kind === 'customer' && o.state === 'eating').length;
-          const tableActiveDinersCount = tableUid
-            ? this.agents.filter((o) => o.kind === 'customer' && o.diningTableUid === tableUid && (o.state === 'eating' || o.state === 'sitting')).length
-            : 1;
-          if (tableUid) cb.onSetTableActiveDishes(tableUid, []);
-          cb.onCustomerPaid(tableUid, ordered, agent.gx, agent.gy, Boolean(agent.isNobleCustomer), otherEatingCount, {
-            tableActiveDinersCount,
-            satisfactionPct: agent.satisfactionPct ?? 90,
-            tableTipBonusPct: agent.tableTipBonusPct ?? 0,
-            reluctantFallback: Boolean(agent.reluctantFallback),
-            missingCuisineId: agent.cravingCuisineId ?? null,
-          });
-          if (ordered.some((d) => d.recipeId === 'gacha_santorini_dish') && Math.random() < 0.3) {
-            this.agents.push(createCustomerAgent(this.timers.nextCustomerSeq++, gridSize, false));
-          }
-          agent.emoteKind = agent.reluctantFallback ? 'sad_cloud' : 'tip_sparkle';
-          agent.emoteUntil = nowMs + 2000;
-          agent.bubble = agent.reluctantFallback ? null : 'heart';
-          agent.bubbleTimer = agent.reluctantFallback ? 0 : 2.2;
-          sendCustomerToExit(this.navGrid, agent, gridSize);
-        }
+        this.updateEatingCustomer(agent, dt, gridSize, furniture, cb, nowMs);
       } else {
         agent.waitTimer -= dt;
         if (agent.waitTimer <= 0) {
@@ -200,10 +151,72 @@ export class RestaurantSimulation {
     if (toRemove.size > 0) this.agents = this.agents.filter((a) => !toRemove.has(a.id));
   }
 
+  private updateEatingCustomer(
+    agent: SceneAgent, dt: number, gridSize: GridSize,
+    furniture: readonly PlacedFurniture[], cb: SimulationCallbacks, nowMs: number
+  ): void {
+    agent.waitTimer -= dt;
+    // Bàn Thảm Đèn Lồng Ma-rốc: giữa bữa (đơn < 4 món) 40% gọi bổ sung +1 món khác
+    if (!agent.midMealOrdered && agent.diningTableUid && agent.waitTimer <= (agent.eatDurationSec ?? 8) * 0.5) {
+      agent.midMealOrdered = true;
+      const tbl = furniture.find((f) => f.uid === agent.diningTableUid);
+      const ord = agent.orderedDishes ?? [];
+      if (tbl && CATALOG_MAP.get(tbl.itemId)?.passiveId === 'morocco_lantern_table' && ord.length < 4 && Math.random() < 0.4) {
+        const extra = cb.onConsumeExtraDistinctDish?.(ord.map((d) => d.recipeId));
+        if (extra) {
+          agent.orderedDishes = [...ord, extra];
+          cb.onSetTableActiveDishes(agent.diningTableUid, agent.orderedDishes);
+          agent.emoteKind = 'heart_yummy';
+          agent.emoteUntil = nowMs + 1600;
+        }
+      }
+    }
+    if (agent.waitTimer > 0) return;
+    const tableUid = agent.diningTableUid ?? null;
+    const ordered = agent.orderedDishes ?? [];
+    const otherEating = this.agents.filter((o) => o.id !== agent.id && o.kind === 'customer' && o.state === 'eating').length;
+    const tableDiners = tableUid
+      ? this.agents.filter((o) => o.kind === 'customer' && o.diningTableUid === tableUid && (o.state === 'eating' || o.state === 'sitting')).length
+      : 1;
+    if (tableUid) cb.onSetTableActiveDishes(tableUid, []);
+    cb.onCustomerPaid(tableUid, ordered, agent.gx, agent.gy, Boolean(agent.isNobleCustomer), otherEating, {
+      tableActiveDinersCount: tableDiners, satisfactionPct: agent.satisfactionPct ?? 90, tableTipBonusPct: agent.tableTipBonusPct ?? 0,
+      reluctantFallback: Boolean(agent.reluctantFallback), missingCuisineId: agent.cravingCuisineId ?? null,
+    });
+    if (ordered.some((d) => d.recipeId === 'gacha_santorini_dish') && Math.random() < 0.3) {
+      this.agents.push(createCustomerAgent(this.timers.nextCustomerSeq++, gridSize, false));
+    }
+    const paidTbl = tableUid ? furniture.find((f) => f.uid === tableUid) : undefined;
+    if (!agent.reluctantFallback && paidTbl && CATALOG_MAP.get(paidTbl.itemId)?.passiveId === 'mekong_hut_table_regular' && Math.random() < 0.25) {
+      const reg = createCustomerAgent(this.timers.nextCustomerSeq++, gridSize, false);
+      reg.nonPickyRegular = true;
+      reg.preferredTableUid = paidTbl.uid;
+      this.agents.push(reg);
+    }
+    agent.emoteKind = agent.reluctantFallback ? 'sad_cloud' : 'tip_sparkle';
+    agent.emoteUntil = nowMs + 2000;
+    agent.bubble = agent.reluctantFallback ? null : 'heart';
+    agent.bubbleTimer = agent.reluctantFallback ? 0 : 2.2;
+    sendCustomerToExit(this.navGrid, agent, gridSize);
+  }
+
   private updateSeatedCustomer(
     customer: SceneAgent, dt: number, gridSize: GridSize,
     furniture: readonly PlacedFurniture[], cb: SimulationCallbacks, tutorialStep: TutorialStep
   ): void {
+    customer.waitingSeatedSec = (customer.waitingSeatedSec ?? 0) + dt;
+    // Quầy Đồng Khảm Kính Marrakech (60s/lượt): thỏa mãn ngay sở thích ẩm thực của khách đang chờ -> 5★
+    if (customer.cravingCuisineId && (customer.cravingWaitRemainingSec ?? 0) > 0) {
+      const mUid = findReadyMarrakechCounterUid(furniture, Date.now());
+      if (mUid) {
+        cb.onConsumeMarrakechCharge?.(mUid);
+        customer.cravingWaitRemainingSec = 0;
+        customer.cravingCuisineId = null;
+        customer.reluctantFallback = false;
+        customer.emoteKind = 'heart_yummy';
+        customer.emoteUntil = Date.now() + 1800;
+      }
+    }
     const cravingRes = tickSeatedCustomerCraving(customer, dt, furniture);
     if (cravingRes === 'waiting') return;
     if (cravingRes === 'empty_walkout') {
@@ -223,17 +236,9 @@ export class RestaurantSimulation {
     }
     if (customer.waitTimer > 0) return;
 
-    const hasStock = furniture.some(
-      (f) => CATALOG_MAP.get(f.itemId)?.category === 'counter' && (f.counterState?.servingsRemaining ?? 0) > 0
-    );
-
+    const hasStock = furniture.some((f) => CATALOG_MAP.get(f.itemId)?.category === 'counter' && (f.counterState?.servingsRemaining ?? 0) > 0);
     if (!hasStock) {
-      if (!hasParisAroma) {
-        customer.bubble = 'angry';
-        customer.bubbleTimer = 2.2;
-        cb.onPopularityDelta(-1);
-        cb.onCustomerWalkout?.();
-      }
+      if (!hasParisAroma) { customer.bubble = 'angry'; customer.bubbleTimer = 2.2; cb.onPopularityDelta(-1); cb.onCustomerWalkout?.(); }
       sendCustomerToExit(this.navGrid, customer, gridSize);
       return;
     }
@@ -265,13 +270,9 @@ export class RestaurantSimulation {
     hazards: readonly FloorHazard[], cb: SimulationCallbacks, toRemove: Set<string>, tutorialStep: TutorialStep
   ): void {
     if (agent.pathIndex >= agent.path.length) {
-      if (agent.state === 'leaving') {
-        toRemove.add(agent.id);
-        return;
-      }
+      if (agent.state === 'leaving') { toRemove.add(agent.id); return; }
       if (agent.kind === 'customer' && agent.seatedChairUid) {
-        const chairGx = Math.round(agent.gx);
-        const chairGy = Math.round(agent.gy);
+        const chairGx = Math.round(agent.gx), chairGy = Math.round(agent.gy);
         const adjTable = findAdjacentTable(furniture, chairGx, chairGy, gridSize);
         const chairFurn = furniture.find((f) => f.uid === agent.seatedChairUid);
         const hasMichelin = furniture.some((f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'ach_michelin_trophy');
@@ -280,27 +281,22 @@ export class RestaurantSimulation {
         agent.satisfactionPct = hasMichelin ? 100 : 85;
         agent.state = 'sitting';
         agent.waitTimer = tutorialStep === 3 ? 4.5 : 5.0;
-        if (tutorialStep === 'done' && !agent.isNobleCustomer) {
+        if (tutorialStep === 'done' && !agent.isNobleCustomer && !agent.nonPickyRegular) {
           const nowSit = Date.now();
           const activeMiss = countActiveMissingCravingCustomers(this.agents, getStockedCuisineSet(furniture));
-          const roll = rollCustomerCuisineCraving(
-            furniture, this.unlockedCuisines, activeMiss, this.lastMissingCravingAt, nowSit
-          );
+          const roll = rollCustomerCuisineCraving(furniture, this.unlockedCuisines, activeMiss, this.lastMissingCravingAt, nowSit);
           if (roll.cuisineId) {
             agent.cravingCuisineId = roll.cuisineId;
             if (roll.isMissing) {
               this.lastMissingCravingAt = nowSit;
-              agent.cravingWaitRemainingSec = CRAVING_WAIT_DURATION_SEC;
-              agent.cravingWaitTotalSec = CRAVING_WAIT_DURATION_SEC;
-              agent.waitTimer = CRAVING_WAIT_DURATION_SEC + 0.5;
+              const waitDur = CRAVING_WAIT_DURATION_SEC + getMekongCravingWaitBonusSec(furniture);
+              agent.cravingWaitRemainingSec = waitDur; agent.cravingWaitTotalSec = waitDur; agent.waitTimer = waitDur + 0.5;
             }
           }
         }
         return;
       }
-      if (this.navGrid) {
-        handleStaffArrivalAtTarget(this.navGrid, agent, this.agents, furniture, hazards, cb, tutorialStep);
-      }
+      if (this.navGrid) handleStaffArrivalAtTarget(this.navGrid, agent, this.agents, furniture, hazards, cb, tutorialStep);
       return;
     }
 
@@ -308,7 +304,9 @@ export class RestaurantSimulation {
     const dx = nextNode.gx - agent.gx;
     const dy = nextNode.gy - agent.gy;
     const dist = Math.hypot(dx, dy);
-    const step = Math.max(0.4, agent.speed) * dt;
+    const sprintMult = agent.urgentSprintBonus ? 1.35 : 1;
+    const celestineMult = (agent.exclusiveSpeedBoostUntil ?? 0) > Date.now() ? 1.25 : 1;
+    const step = Math.max(0.4, agent.speed * sprintMult * celestineMult) * dt;
     agent.animPhase += dt;
 
     if (dist <= step) {
