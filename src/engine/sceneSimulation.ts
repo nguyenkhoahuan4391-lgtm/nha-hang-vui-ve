@@ -52,6 +52,7 @@ export class RestaurantSimulation {
   private nobleSummonCooldown = 20;
   private parisAromaCooldown = 20;
   private nextCustomerSeq = 1;
+  private readonly toRemoveBuf = new Set<string>();
 
   public getAgents(): readonly SceneAgent[] {
     return this.agents;
@@ -84,13 +85,7 @@ export class RestaurantSimulation {
       this.navGrid = buildNavigationGrid(gridSize, furniture, layoutVersion);
       this.lastLayoutVersion = layoutVersion;
       if (sizeChanged && this.agents.length > 0) {
-        this.agents = migrateAgentsOnGridResize(
-          this.agents,
-          prevGridSize,
-          gridSize,
-          furniture,
-          this.navGrid
-        );
+        this.agents = migrateAgentsOnGridResize(this.agents, prevGridSize, gridSize, furniture, this.navGrid);
       }
       repathAllWalkingAgents(this.navGrid, this.agents);
     }
@@ -111,7 +106,8 @@ export class RestaurantSimulation {
 
     this.updateSpawners(dt, gridSize, furniture, popularity, tutorialStep, rushBoostActive || isGoldenHour);
 
-    const toRemove = new Set<string>();
+    const toRemove = this.toRemoveBuf;
+    toRemove.clear();
     for (const agent of this.agents) {
       if (agent.bubbleTimer > 0) {
         agent.bubbleTimer -= dt;
@@ -186,34 +182,46 @@ export class RestaurantSimulation {
   ): void {
     if (tutorialStep === 'done' || tutorialStep >= 3) {
       this.pedestrianCooldown -= dt;
-      if (this.pedestrianCooldown <= 0 && this.agents.filter((a) => a.kind === 'pedestrian').length < 3) {
-        this.pedestrianCooldown = 3.2;
-        this.agents.push(createPedestrianAgent(this.nextCustomerSeq++, gridSize));
+      if (this.pedestrianCooldown <= 0) {
+        let pedCount = 0;
+        for (let i = 0; i < this.agents.length; i++) {
+          if (this.agents[i].kind === 'pedestrian') pedCount++;
+        }
+        if (pedCount < 3) {
+          this.pedestrianCooldown = 3.2;
+          this.agents.push(createPedestrianAgent(this.nextCustomerSeq++, gridSize));
+        }
       }
     }
-    const totalCounterPlates = furniture.reduce(
-      (sum, f) => sum + (CATALOG_MAP.get(f.itemId)?.category === 'counter' ? (f.counterState?.servingsRemaining ?? 0) : 0),
-      0
-    );
-    if (totalCounterPlates <= 0 || (tutorialStep !== 'done' && tutorialStep < 3)) return;
-    const chairs = furniture.filter((f) => CATALOG_MAP.get(f.itemId)?.category === 'chair');
-    if (chairs.length === 0) return;
+    let totalCounterPlates = 0;
+    let chairCount = 0;
+    for (let i = 0; i < furniture.length; i++) {
+      const f = furniture[i];
+      const cat = CATALOG_MAP.get(f.itemId)?.category;
+      if (cat === 'counter') totalCounterPlates += f.counterState?.servingsRemaining ?? 0;
+      else if (cat === 'chair') chairCount++;
+    }
+    if (totalCounterPlates <= 0 || chairCount === 0 || (tutorialStep !== 'done' && tutorialStep < 3)) return;
 
-    const activeCust = this.agents.filter((a) => a.kind === 'customer').length;
+    let activeCust = 0;
+    let hasWaveSailor = false;
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i];
+      if (a.kind === 'customer') activeCust++;
+      if (a.exclusiveSkillId === 'wave_noble_summon' && a.stamina > 0) hasWaveSailor = true;
+    }
     if (tutorialStep === 3) {
-      const dirtyTotal = furniture.reduce((s, f) => s + (f.dirtyPlates ?? 0), 0);
+      let dirtyTotal = 0;
+      for (let i = 0; i < furniture.length; i++) dirtyTotal += furniture[i].dirtyPlates ?? 0;
       if (activeCust === 0 && dirtyTotal === 0) {
         this.agents.push(createCustomerAgent(this.nextCustomerSeq++, gridSize, false));
       }
       return;
     }
 
-    const maxCust = Math.min(20, Math.min(totalCounterPlates, Math.max(1, chairs.length)));
+    const maxCust = Math.min(20, Math.min(totalCounterPlates, Math.max(1, chairCount)));
 
     // Skill Hải Vương Thủy Thủ: định kỳ triệu hồi Khách Quý Tộc Đại Dương
-    const hasWaveSailor = this.agents.some(
-      (a) => a.exclusiveSkillId === 'wave_noble_summon' && a.stamina > 0
-    );
     if (hasWaveSailor) {
       this.nobleSummonCooldown -= dt;
       if (this.nobleSummonCooldown <= 0 && activeCust < maxCust) {

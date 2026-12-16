@@ -1,5 +1,6 @@
 import type { FurnitureCatalogItem } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, strokeHandDrawn } from './artPalette';
+import { drawRadialSprite, getKyotoMoonGlowSprite } from './fxSpriteCache';
 
 // ============================================================================
 // HỌA TIẾT LUXURY TINH TẾ (REFINED LUXURY — KHÔNG CHÓI, KHÔNG LỐ) CHO 10 NỘI THẤT HÒM
@@ -77,16 +78,18 @@ export function drawGachaLuxurySurfaceMotif(
     ctx.ellipse(cx, cy - 12, 14.5, 6.4, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.fillStyle = '#E0F2FE';
     for (let i = 0; i < 3; i++) {
       const p = (timeSec * 0.9 + i * 0.33) % 1;
       const side = i === 1 ? 0 : i === 0 ? -1 : 1;
       const wx = cx + side * (3 + p * 8.5);
       const wy = cy - 30 + p * p * 18;
-      ctx.fillStyle = `rgba(224, 242, 254, ${(0.85 - p * 0.55).toFixed(3)})`;
+      ctx.globalAlpha = 0.85 - p * 0.55;
       ctx.beginPath();
       ctx.arc(wx, wy, 1.5, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
 
     // Báo hiệu Giờ Vàng dịu mắt CHỈ xoay quanh riêng phạm vi Đài Phun Nước (không phủ vàng sàn)
     if (isGoldenHour) {
@@ -199,15 +202,17 @@ export function drawGachaLuxurySurfaceMotif(
     }
   } else if (v === 'gacha_trellis_bougainvillea') {
     // 2 cánh hoa giấy tím rơi chậm, nhẹ nhàng tự nhiên
+    ctx.fillStyle = '#D946EF';
     for (let i = 0; i < 2; i++) {
       const p = (timeSec * 0.35 + i * 0.5) % 1;
       const px = cx - 9 + i * 18 + Math.sin(timeSec * 1.8 + i) * 4;
       const py = cy - 35 + p * 30;
-      ctx.fillStyle = `rgba(217, 70, 239, ${(0.72 - p * 0.6).toFixed(3)})`;
+      ctx.globalAlpha = 0.72 - p * 0.6;
       ctx.beginPath();
       ctx.ellipse(px, py, 2.2, 1.3, timeSec + i, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
   } else if (v === 'gacha_stove_paris_clock') {
     // Mặt đồng hồ đồng thau Paris nhỏ sắc nét & kim quay êm trên thân lò men xanh navy
     const clkX = cx + 9;
@@ -237,19 +242,15 @@ export function drawGachaLuxurySurfaceMotif(
     ctx.stroke();
     drawGlossHighlight(ctx, cx - 5, cy - 29, 7, 2.2, -0.35, 0.48);
   } else if (v === 'gacha_lantern_kyoto_moon') {
-    // Ánh trăng bạc-vàng dịu bên trong lồng đèn đá + 1 chiếc lá phong đỏ rơi chậm
-    const g = ctx.createRadialGradient(cx, cy - 29, 1, cx, cy - 29, 14);
-    g.addColorStop(0, 'rgba(254, 249, 195, 0.72)');
-    g.addColorStop(1, 'rgba(254, 249, 195, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(cx, cy - 29, 14, 0, Math.PI * 2);
-    ctx.fill();
+    // Ánh trăng bạc-vàng dịu bên trong lồng đèn đá (sprite cache -> 0 gradient/frame) + 1 lá phong đỏ
+    drawRadialSprite(ctx, getKyotoMoonGlowSprite(), cx, cy - 29, 14, 14);
     const p = (timeSec * 0.32) % 1;
-    ctx.fillStyle = `rgba(220, 38, 38, ${(0.85 - p * 0.65).toFixed(3)})`;
+    ctx.fillStyle = '#DC2626';
+    ctx.globalAlpha = 0.85 - p * 0.65;
     ctx.beginPath();
     ctx.ellipse(cx + 10 + Math.sin(timeSec * 2) * 3, cy - 38 + p * 28, 2.5, 1.4, timeSec, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 1;
   } else if (v === 'gacha_table_kyoto_omakase') {
     // Chỉ vàng khảm dọc mặt gỗ Hinoki & ánh men bộ trà gốm thanh nhã
     const w = spanX > 1 || spanY > 1 ? 30 : 19;

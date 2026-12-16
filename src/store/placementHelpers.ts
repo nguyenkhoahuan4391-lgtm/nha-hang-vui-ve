@@ -60,11 +60,25 @@ export function sanitizeFurnitureState(furniture: readonly PlacedFurniture[]): P
   });
 }
 
+let lastLuxFurn: readonly PlacedFurniture[] | null = null;
+let lastLuxFloor = '';
+let lastLuxWall = '';
+let lastLuxScore = 0;
+
 export function computeLuxuryScore(s: GameStoreState): number {
+  if (lastLuxFurn === s.furniture && lastLuxFloor === s.floorId && lastLuxWall === s.wallId) {
+    return lastLuxScore;
+  }
   let score = 0;
-  for (const placed of s.furniture) score += CATALOG_MAP.get(placed.itemId)?.luxury ?? 0;
+  for (let i = 0; i < s.furniture.length; i++) {
+    score += CATALOG_MAP.get(s.furniture[i].itemId)?.luxury ?? 0;
+  }
   score += CATALOG_MAP.get(s.floorId)?.luxury ?? 0;
   score += CATALOG_MAP.get(s.wallId)?.luxury ?? 0;
+  lastLuxFurn = s.furniture;
+  lastLuxFloor = s.floorId;
+  lastLuxWall = s.wallId;
+  lastLuxScore = score;
   return score;
 }
 

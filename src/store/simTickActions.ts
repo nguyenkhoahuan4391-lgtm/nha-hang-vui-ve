@@ -172,7 +172,13 @@ export function createSimTickActions(
       );
       const stoveTick = tickStovesByClock(s.furniture, now);
       const nextStaff = tickStaffStamina(s.staff, 1, hasStaminaShield);
-      const aliveFloats = s.floatingTexts.filter((f) => now - f.bornAt < 1450);
+      const aliveFloats =
+        s.floatingTexts.length === 0
+          ? s.floatingTexts
+          : (() => {
+              const filtered = s.floatingTexts.filter((f) => now - f.bornAt < 1450);
+              return filtered.length === s.floatingTexts.length ? s.floatingTexts : filtered;
+            })();
 
       if (stoveTick.newlyFinished > 0) soundEngine.playSfx('dish_ready');
       const hasReadyStove = stoveTick.furniture.some((f) => f.stoveState?.status === 'ready');

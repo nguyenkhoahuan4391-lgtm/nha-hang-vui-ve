@@ -9,7 +9,7 @@ import {
   Store,
   Users,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ACHIEVEMENTS, getAchievementMetricValue } from '../data/achievements';
 import { computeLuxuryScore, gameActions, useGameStore } from '../store/useGameStore';
 
@@ -55,10 +55,12 @@ export const ActionDock: React.FC = () => {
     };
   }, [collapsed]);
 
-  const metricCtx = { level, gridSize, popularity, luxuryScore, furniture, staff, recipeMastery, stats };
-  const achReady = ACHIEVEMENTS.some(
-    (a) => !claimed.includes(a.id) && getAchievementMetricValue(a.metric, metricCtx) >= a.target
-  );
+  const achReady = useMemo(() => {
+    const metricCtx = { level, gridSize, popularity, luxuryScore, furniture, staff, recipeMastery, stats };
+    return ACHIEVEMENTS.some(
+      (a) => !claimed.includes(a.id) && getAchievementMetricValue(a.metric, metricCtx) >= a.target
+    );
+  }, [level, gridSize, popularity, luxuryScore, furniture, staff, recipeMastery, stats, claimed]);
 
   return (
     <nav

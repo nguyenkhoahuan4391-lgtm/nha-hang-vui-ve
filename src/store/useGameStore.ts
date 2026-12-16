@@ -222,8 +222,8 @@ export const gameActions = {
   setHoveredTile(tile: GridPos | null): void {
     const cur = state.hoveredTile;
     if (cur?.gx === tile?.gx && cur?.gy === tile?.gy) return;
+    // Chỉ Canvas rAF đọc hoveredTile -> không gọi notifyAll() để tránh re-render toàn bộ React UI khi di chuột
     state = { ...state, hoveredTile: tile };
-    notifyAll();
   },
 
   setInspectedFurniture(uid: string | null): void {
@@ -321,6 +321,10 @@ if (typeof window !== 'undefined') {
       persistGameState(state);
     }
   }, AUTO_SAVE_INTERVAL_MS);
+}
+
+export function getGameState(): GameStoreState {
+  return state;
 }
 
 export function useGameStore<T>(selector: (s: GameStoreState) => T): T {

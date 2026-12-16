@@ -121,29 +121,37 @@ export function tickStovesByClock(
     return item;
   });
 
-  return { furniture: updated, newlyFinished, changed };
+  return {
+    furniture: changed ? updated : (furniture as PlacedFurniture[]),
+    newlyFinished,
+    changed,
+  };
 }
 
-// Cập nhật thể lực nhân viên theo khoảng thời gian trôi qua (giây), có tính hiệu quả lương & Giàn Hoa Giấy Tím (+50% bền sức)
+// Cập nhật thể lực nhân viên theo khoảng thời gian trôi qua (giây), giữ nguyên ref mảng nếu không đổi
 export function tickStaffStamina(
   staff: readonly StaffMember[],
   elapsedSec: number,
   hasStaminaShield = false
 ): StaffMember[] {
   const mins = elapsedSec / 60;
-  if (mins <= 0) return [...staff];
+  if (mins <= 0) return staff as StaffMember[];
   // +50% thời gian làm việc liên tục <=> tiêu hao = 2/3 tốc độ gốc
   const shieldFactor = hasStaminaShield ? 2 / 3 : 1;
+  let anyChanged = false;
 
-  return staff.map((member) => {
+  const updated = staff.map((member) => {
     if (!member.hired || member.isReserve) return member;
     const drainMult = (member.staminaDrainFactor ?? 1) * shieldFactor;
     const delta = member.isResting
       ? STAFF_REST_RECOVERY_PER_MIN * mins
       : -STAFF_STAMINA_DRAIN_PER_MIN * drainMult * mins;
     const nextStamina = Math.min(100, Math.max(0, Number((member.stamina + delta).toFixed(2))));
-    return nextStamina === member.stamina ? member : { ...member, stamina: nextStamina };
+    if (nextStamina === member.stamina) return member;
+    anyChanged = true;
+    return { ...member, stamina: nextStamina };
   });
+  return anyChanged ? updated : (staff as StaffMember[]);
 }
 
 // Mô phỏng ngoại tuyến khi người chơi tắt tab / đóng trình duyệt và quay lại (0 món cháy/thiu)
@@ -213,7 +221,11 @@ export function simulateOfflineProgress(
       const cs = stockedCounters[idx].counterState!;
       cs.servingsRemaining -= 1;
       platesSold += 1;
-      coinsEarned += cs.unitPrice;
+      const safeUnitPrice =
+        Number.isFinite(cs.unitPrice) && cs.unitPrice > 0
+          ? cs.unitPrice
+          : (cs.recipeId ? (RECIPE_MAP.get(cs.recipeId)?.basePricePerPlate ?? 15) : 15);
+      coinsEarned += safeUnitPrice;
       maxPlatesCanSell -= 1;
       if (cs.servingsRemaining <= 0) {
         cs.recipeId = null;

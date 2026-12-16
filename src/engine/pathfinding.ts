@@ -1,10 +1,11 @@
 import { KITCHEN_DEPTH, SIDEWALK_TOTAL_ROWS } from '../constants/balance';
 import { CATALOG_MAP, getDoorSpan, getKitchenDoorSpan } from '../constants/starterData';
 import type { Direction, FurnitureCatalogItem, GridPos, GridSize, PlacedFurniture } from '../types/game';
+import { runZeroGcAStar } from './astarKernel';
 import { getRotatedSpan } from './isoMath';
 
 // ============================================================================
-// PATHFINDING A* V2.2: SẢNH CHÍNH <-> CỬA THÔNG 2 Ô <-> NHÀ BẾP 5 Ô & VỈA HÈ 4 Ô
+// PATHFINDING A* V2.2.1: CACHED NAV GRID, CLUSTER REACH NHÀ BẾP & ZERO-GC A*
 // ============================================================================
 
 export interface PathResult {
@@ -25,16 +26,13 @@ export interface NavigationGrid {
   cells: Uint8Array; // 0 = đi được, 1 = vật cản cứng / góc ngoài Nhà bếp, 2 = ghế ngồi
 }
 
-const MAX_PATH_CACHE_SIZE = 720;
+const MAX_PATH_CACHE_SIZE = 1024;
+const KITCHEN_CLUSTER_REACH_RADIUS = 5;
 const pathCache = new Map<string, PathResult>();
 let cachedVersion = -1;
 
-const ORTHO_DIRS: readonly GridPos[] = [
-  { gx: 1, gy: 0 },
-  { gx: 0, gy: 1 },
-  { gx: -1, gy: 0 },
-  { gx: 0, gy: -1 },
-];
+const ORTHO_DX = [1, 0, -1, 0] as const;
+const ORTHO_DY = [0, 1, 0, -1] as const;
 
 type NavRegion = 'indoor' | 'kitchen' | 'outdoor';
 
@@ -54,7 +52,6 @@ export function buildNavigationGrid(
   const rows = size + SIDEWALK_TOTAL_ROWS;
   const cells = new Uint8Array(cols * rows);
 
-  // Góc chết ngoài mặt trước phòng Nhà bếp (gx >= size && gy >= size) là bãi cỏ/vỉa hè không đi qua
   for (let gy = size; gy < rows; gy++) {
     for (let gx = size; gx < cols; gx++) {
       cells[gy * cols + gx] = 1;
@@ -134,18 +131,6 @@ export function findNearestWalkableTile(nav: NavigationGrid, gx: number, gy: num
   return null;
 }
 
-function canCrossWalls(nav: NavigationGrid, cx: number, cy: number, nx: number, ny: number): boolean {
-  // 1. Cửa chính 2 ô giữa Sảnh chính (gy = size - 1) <-> Vỉa hè (gy = size)
-  if ((cy === nav.size - 1 && ny === nav.size) || (cy === nav.size && ny === nav.size - 1)) {
-    if (cx !== nav.doorLeft && cx !== nav.doorRight) return false;
-  }
-  // 2. Cửa thông 2 ô giữa Sảnh chính (gx = size - 1) <-> Nhà bếp (gx = size)
-  if ((cx === nav.size - 1 && nx === nav.size) || (cx === nav.size && nx === nav.size - 1)) {
-    if (cy !== nav.kitchenDoorTop && cy !== nav.kitchenDoorBottom) return false;
-  }
-  return true;
-}
-
 export function findPathAStar(
   nav: NavigationGrid,
   startGx: number,
@@ -171,86 +156,74 @@ export function findPathAStar(
   const hit = pathCache.get(cacheKey);
   if (hit) return hit;
 
-  const goalCell = nav.cells[ty * nav.cols + tx];
-  if (!allowGoalOccupied && goalCell === 1) {
-    const res: PathResult = { path: [], blocked: true };
-    storeCache(cacheKey, res);
-    return res;
+  if (!allowGoalOccupied && nav.cells[ty * nav.cols + tx] === 1) {
+    const blockedRes: PathResult = { path: [], blocked: true };
+    storeCache(cacheKey, blockedRes);
+    return blockedRes;
   }
 
-  const total = nav.cols * nav.rows;
-  const gScore = new Float32Array(total).fill(Infinity);
-  const fScore = new Float32Array(total).fill(Infinity);
-  const cameFrom = new Int32Array(total).fill(-1);
-  const closed = new Uint8Array(total);
-  const openList: number[] = [];
+  const res = runZeroGcAStar(nav, sx, sy, tx, ty, allowGoalOccupied);
+  storeCache(cacheKey, res);
+  return res;
+}
 
-  const startIdx = sy * nav.cols + sx;
-  const goalIdx = ty * nav.cols + tx;
-  gScore[startIdx] = 0;
-  fScore[startIdx] = Math.abs(tx - sx) + Math.abs(ty - sy);
-  openList.push(startIdx);
+// Tìm ô sàn đi bộ gần nhất trong Nhà bếp tiếp giáp với cụm bếp chứa chiếc bếp nằm sâu phía trong
+function findKitchenClusterStandingTiles(
+  nav: NavigationGrid,
+  target: PlacedFurniture,
+  spanX: number,
+  spanY: number,
+  startGx: number,
+  startGy: number
+): GridPos[] {
+  const visited = new Set<number>();
+  const queue: { gx: number; gy: number; dist: number }[] = [];
+  const nearEdge: { gx: number; gy: number; dist: number }[] = [];
+  const farEdge: { gx: number; gy: number; dist: number }[] = [];
 
-  while (openList.length > 0) {
-    let bestPos = 0;
-    let currentIdx = openList[0];
-    let bestF = fScore[currentIdx];
-    for (let i = 1; i < openList.length; i++) {
-      const cand = openList[i];
-      if (fScore[cand] < bestF) {
-        bestF = fScore[cand];
-        currentIdx = cand;
-        bestPos = i;
-      }
+  for (let dx = 0; dx < spanX; dx++) {
+    for (let dy = 0; dy < spanY; dy++) {
+      const gx = target.gx + dx;
+      const gy = target.gy + dy;
+      visited.add(gy * nav.cols + gx);
+      queue.push({ gx, gy, dist: 0 });
     }
+  }
 
-    openList[bestPos] = openList[openList.length - 1];
-    openList.pop();
-
-    if (currentIdx === goalIdx) {
-      const path: GridPos[] = [];
-      let cur = goalIdx;
-      while (cur !== startIdx && cur !== -1) {
-        path.push({ gx: cur % nav.cols, gy: Math.floor(cur / nav.cols) });
-        cur = cameFrom[cur];
-      }
-      path.reverse();
-      const res: PathResult = { path, blocked: false };
-      storeCache(cacheKey, res);
-      return res;
-    }
-
-    closed[currentIdx] = 1;
-    const cx = currentIdx % nav.cols;
-    const cy = Math.floor(currentIdx / nav.cols);
-
-    for (const d of ORTHO_DIRS) {
-      const nx = cx + d.gx;
-      const ny = cy + d.gy;
-      if (!isInsideNav(nav, nx, ny)) continue;
-      if (!canCrossWalls(nav, cx, cy, nx, ny)) continue;
-
+  let head = 0;
+  let expanded = 0;
+  while (head < queue.length && expanded < 160) {
+    const cur = queue[head++];
+    expanded += 1;
+    for (let d = 0; d < 4; d++) {
+      const nx = cur.gx + ORTHO_DX[d];
+      const ny = cur.gy + ORTHO_DY[d];
+      if (!isInsideNav(nav, nx, ny) || getNavRegion(nav, nx, ny) !== 'kitchen') continue;
       const nIdx = ny * nav.cols + nx;
-      if (closed[nIdx]) continue;
-
-      const isGoal = nIdx === goalIdx;
-      const cellVal = nav.cells[nIdx];
-      if (cellVal === 1 && !(isGoal && allowGoalOccupied)) continue;
-
-      const stepCost = cellVal === 2 ? 4 : 1;
-      const tentativeG = gScore[currentIdx] + stepCost;
-      if (tentativeG < gScore[nIdx]) {
-        cameFrom[nIdx] = currentIdx;
-        gScore[nIdx] = tentativeG;
-        fScore[nIdx] = tentativeG + Math.abs(tx - nx) + Math.abs(ty - ny);
-        if (!openList.includes(nIdx)) openList.push(nIdx);
+      if (visited.has(nIdx)) continue;
+      visited.add(nIdx);
+      const nextDist = cur.dist + 1;
+      if (isWalkableCell(nav, nx, ny)) {
+        if (nextDist <= KITCHEN_CLUSTER_REACH_RADIUS) {
+          nearEdge.push({ gx: nx, gy: ny, dist: nextDist });
+        } else {
+          farEdge.push({ gx: nx, gy: ny, dist: nextDist });
+        }
+      } else if (nav.cells[nIdx] === 1) {
+        queue.push({ gx: nx, gy: ny, dist: nextDist });
       }
     }
   }
 
-  const blockedRes: PathResult = { path: [], blocked: true };
-  storeCache(cacheKey, blockedRes);
-  return blockedRes;
+  const chosen = nearEdge.length > 0 ? nearEdge : farEdge;
+  chosen.sort((a, b) => {
+    if (a.dist !== b.dist) return a.dist - b.dist;
+    return (
+      Math.abs(a.gx - startGx) + Math.abs(a.gy - startGy) -
+      (Math.abs(b.gx - startGx) + Math.abs(b.gy - startGy))
+    );
+  });
+  return chosen.map((c) => ({ gx: c.gx, gy: c.gy }));
 }
 
 export function findPathToFurnitureInteraction(
@@ -312,6 +285,15 @@ export function findPathToFurnitureInteraction(
 
   for (const tier of tiers) {
     for (const goal of tier) {
+      const res = findPathAStar(nav, effStart.gx, effStart.gy, goal.gx, goal.gy, false);
+      if (!res.blocked) return res;
+    }
+  }
+
+  // Cluster / Ranged Kitchen Reach: bếp xếp kín sâu phía trong Nhà bếp vẫn với tới qua mép cụm bếp
+  if (targetRegion === 'kitchen') {
+    const clusterEdges = findKitchenClusterStandingTiles(nav, target, spanX, spanY, effStart.gx, effStart.gy);
+    for (const goal of clusterEdges) {
       const res = findPathAStar(nav, effStart.gx, effStart.gy, goal.gx, goal.gy, false);
       if (!res.blocked) return res;
     }

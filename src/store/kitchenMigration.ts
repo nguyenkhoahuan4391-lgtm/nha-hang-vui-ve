@@ -90,10 +90,18 @@ export function migrateLegacyStovesToKitchen(
     if (!meta) continue;
     let foundPos: { gx: number; gy: number } | null = null;
 
-    // Xếp gọn theo hàng dọc tường ngoài phải và hàng trên/dưới trong Nhà bếp, chừa 2 ô cửa thông
-    for (let gy = 0; gy < gridSize && !foundPos; gy++) {
-      for (let colOffset = KITCHEN_DEPTH - 1; colOffset >= 0 && !foundPos; colOffset--) {
-        const tx = gridSize + colOffset;
+    // Xếp thành dãy đôi có lối đi thoáng ở giữa (cột 4 & 2 trước -> cột 0 & 1 -> cột 3 khi đầy), chừa 2 ô cửa thông
+    const colOrder = [
+      KITCHEN_DEPTH - 1,
+      Math.max(0, KITCHEN_DEPTH - 3),
+      0,
+      1,
+      Math.max(0, KITCHEN_DEPTH - 2),
+    ];
+    for (const colOffset of colOrder) {
+      if (foundPos) break;
+      const tx = gridSize + colOffset;
+      for (let gy = 0; gy < gridSize && !foundPos; gy++) {
         if (tx === gridSize && isKitchenDoorGy(gridSize, gy)) continue;
         if (canPlaceFurnitureAt(gridSize, placedAll, meta, tx, gy, stove.rotation)) {
           foundPos = { gx: tx, gy };

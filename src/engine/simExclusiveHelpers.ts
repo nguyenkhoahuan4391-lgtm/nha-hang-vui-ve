@@ -58,14 +58,22 @@ export function assignChefOrHenriPlatingTask(
     if (a.platingSecondStoveUid) claimedStoves.add(a.platingSecondStoveUid);
   }
 
+  // Ưu tiên FIFO theo thời gian chín lâu nhất trước (không bao giờ bỏ quên bếp nằm sâu phía trong)
   const readyStoves = furniture
     .filter((f) => isPlatableStove(f) && !claimedStoves.has(f.uid))
-    .sort(
-      (a, b) =>
+    .sort((a, b) => {
+      const aTime = a.stoveState?.finishAt ?? a.stoveState?.startedAt ?? 0;
+      const bTime = b.stoveState?.finishAt ?? b.stoveState?.startedAt ?? 0;
+      if (aTime !== bTime) return aTime - bTime;
+      const aLeft = a.stoveState?.status === 'leftover' ? 0 : 1;
+      const bLeft = b.stoveState?.status === 'leftover' ? 0 : 1;
+      if (aLeft !== bLeft) return aLeft - bLeft;
+      return (
         Math.abs(a.gx - agent.gx) +
         Math.abs(a.gy - agent.gy) -
         (Math.abs(b.gx - agent.gx) + Math.abs(b.gy - agent.gy))
-    );
+      );
+    });
 
   let anyHasAvailableCounter = false;
   for (const stove of readyStoves) {

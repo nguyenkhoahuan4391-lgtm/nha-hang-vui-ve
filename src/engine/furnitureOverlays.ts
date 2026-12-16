@@ -3,7 +3,20 @@ import { RECIPE_MAP } from '../data/recipes';
 import type { FloatingText, FurnitureCatalogItem, PlacedFurniture } from '../types/game';
 import { ART_PALETTE, strokeHandDrawn } from './artPalette';
 import { drawDishOnWorldSurface } from './dishRenderer';
+import { drawCachedGoldenBellBadge, drawCachedStatusBubble } from './fxSpriteCache';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W, tileCenterToWorld } from './isoMath';
+
+// Cache chuỗi đồng hồ theo giây nguyên + blit pill cache -> 0 fillText trong vòng lặp 60 FPS
+const durationTextCache = new Map<number, string>();
+function drawCookingTimerPill(ctx: CanvasRenderingContext2D, cx: number, cy: number, remSec: number): void {
+  let label = durationTextCache.get(remSec);
+  if (!label) {
+    if (durationTextCache.size > 400) durationTextCache.clear();
+    label = formatDurationVi(remSec);
+    durationTextCache.set(remSec, label);
+  }
+  drawCachedStatusBubble(ctx, cx, cy, label, '#FFF8EC', '#4A2E1B');
+}
 
 // ============================================================================
 // TÍN HIỆU TƯƠNG TÁC TRÊN SÀN QUÁN V2.0.2: KHÔNG THIU/CHÁY & VẼ ĐỦ 1-4 MÓN TRÊN BÀN
@@ -74,15 +87,13 @@ function renderStoveOverlay(
     const remSec = Math.max(0, Math.ceil((st.finishAt - nowMs) / 1000));
 
     drawBar(ctx, wx, wy - 36, 40, ratio, '#16A34A', '#DCFCE7');
-    drawStatusBubble(ctx, wx, wy - 46, formatDurationVi(remSec), '#FFF8EC', '#4A2E1B');
+    drawCookingTimerPill(ctx, wx, wy - 46, remSec);
   } else if (st.status === 'ready') {
-    // Badge "Chín!" siêu gọn sắc nét, không đè chồng lên các bếp kề bên
     const bounce = Math.sin(timeSec * 6.5) * 2.2;
     const blinkBright = Math.sin(timeSec * 9) > 0;
-    drawGoldenBellBadge(ctx, wx, wy - 39 + bounce, 'Chín!', blinkBright);
+    drawCachedGoldenBellBadge(ctx, wx, wy - 39 + bounce, 'Chín!', blinkBright);
   } else if (st.status === 'leftover') {
-    // Mẻ dư nằm nguội trên bếp (không lửa/hơi nước): hiển thị nhãn gọn "Chờ bưng ×X"
-    drawStatusBubble(ctx, wx, wy - 37, `Chờ bưng ×${st.servingsReady}`, '#E0F2FE', '#0C4A6E', '#0284C7');
+    drawCachedStatusBubble(ctx, wx, wy - 37, `Chờ bưng ×${st.servingsReady}`, '#E0F2FE', '#0C4A6E', '#0284C7');
   }
   ctx.restore();
 }
@@ -193,10 +204,13 @@ function renderTableOverlay(
       drawDishOnWorldSurface(ctx, rec, wx + ox, wy + oy, size, false);
       if (rec.visual.steamLevel > 0) {
         const sp = (timeSec * 0.7 + i * 0.37) % 1;
-        ctx.fillStyle = `rgba(255, 252, 245, ${(Math.sin(sp * Math.PI) * 0.4).toFixed(3)})`;
+        const prevA = ctx.globalAlpha;
+        ctx.fillStyle = '#FFFCF5';
+        ctx.globalAlpha = prevA * Math.sin(sp * Math.PI) * 0.4;
         ctx.beginPath();
         ctx.arc(wx + ox + Math.sin(timeSec * 2 + i) * 2.5, wy + oy - 7 - sp * 11, 2.2 + sp * 1.8, 0, Math.PI * 2);
         ctx.fill();
+        ctx.globalAlpha = prevA;
       }
     }
     return;
@@ -287,40 +301,6 @@ function drawBar(
   ctx.fill();
 }
 
-function drawGoldenBellBadge(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  text: string,
-  bright: boolean
-): void {
-  ctx.save();
-  ctx.font = '800 8.5px "Segoe UI", sans-serif';
-  const textW = ctx.measureText(text).width;
-  const totalW = textW + 20;
-  const left = cx - totalW * 0.5;
-
-  ctx.fillStyle = bright ? '#FDE047' : '#FACC15';
-  ctx.beginPath();
-  ctx.roundRect(left, cy - 7.5, totalW, 14, 6);
-  ctx.fill();
-  strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
-
-  const bx = left + 8;
-  ctx.fillStyle = '#EA580C';
-  ctx.beginPath();
-  ctx.arc(bx, cy - 1, 3.2, Math.PI, 0);
-  ctx.lineTo(bx + 3.8, cy + 2.6);
-  ctx.lineTo(bx - 3.8, cy + 2.6);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = '#4A2E1B';
-  ctx.textAlign = 'left';
-  ctx.fillText(text, left + 14.5, cy + 2.2);
-  ctx.restore();
-}
-
 function drawStatusBubble(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -330,18 +310,5 @@ function drawStatusBubble(
   textCol: string,
   borderCol: string = ART_PALETTE.outlineDark
 ): void {
-  ctx.save();
-  ctx.font = '800 8.5px "Segoe UI", sans-serif';
-  const padX = 5.2;
-  const w = ctx.measureText(text).width + padX * 2;
-  ctx.fillStyle = bgCol;
-  ctx.beginPath();
-  ctx.roundRect(cx - w * 0.5, cy - 7, w, 13, 5.5);
-  ctx.fill();
-  strokeHandDrawn(ctx, 1.3, borderCol);
-
-  ctx.fillStyle = textCol;
-  ctx.textAlign = 'center';
-  ctx.fillText(text, cx, cy + 2.2);
-  ctx.restore();
+  drawCachedStatusBubble(ctx, cx, cy, text, bgCol, textCol, borderCol);
 }

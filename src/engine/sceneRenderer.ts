@@ -1,37 +1,138 @@
 import { CATALOG_MAP } from '../constants/starterData';
 import { canPlaceFurnitureAt, type GameStoreState } from '../store/useGameStore';
-import type { Direction, PlacedFurniture, SceneAgent } from '../types/game';
+import type { Direction, FloorHazard, FurnitureCatalogItem, PlacedFurniture, SceneAgent, SeasonId } from '../types/game';
 import type { CameraState } from './camera';
 import { renderSceneAgent } from './characterRenderer';
-import { renderRestaurantEnvironment } from './environmentRenderer';
 import { renderFloatingTexts } from './furnitureOverlays';
 import { renderBuildGhost, renderPlacedFurniture } from './furnitureRenderer';
 import { renderOutdoorGachaBooth } from './gachaBoothRenderer';
 import { renderFloorHazard } from './hazardRenderer';
-import {
-  getFurnitureDepthKey,
-  getRotatedSpan,
-  gridToWorld,
-  isWorldPointInViewport,
-  tileCenterToWorld,
-} from './isoMath';
+import { getFurnitureDepthKey, getRotatedSpan, gridToWorld, isWorldPointInViewport, tileCenterToWorld } from './isoMath';
 import type { RestaurantSimulation } from './sceneSimulation';
-import { drawSeasonalAmbientOverlayAndParticles } from './seasonalAtmosphereRenderer';
+import { drawSeasonalAmbientOverlayAndParticles, drawSeasonalWallTwinkleBulbs } from './seasonalAtmosphereRenderer';
 import { getEffectiveVisualSeason, getSeasonDef } from './seasonEngine';
+import { drawCachedStaticWorldLayer, renderBuildGridOverlay } from './worldLayerCache';
 
 // ============================================================================
-// TỔNG HỢP RENDER TOÀN CẢNH 2.5D V2.1 (7 MÙA, VỈA HÈ 4 Ô & GIAN HÀNG QUAY HÒM)
+// TỔNG HỢP RENDER TOÀN CẢNH 2.5D V2.2.1 (WORLD CACHE + ZERO-CLOSURE POOL 60 FPS)
 // ============================================================================
-
-interface DrawableEntity {
-  depth: number;
-  draw: (ctx: CanvasRenderingContext2D) => void;
-}
 
 interface ChairTuckInfo {
   dGx: number;
   dGy: number;
   faceDir: Direction;
+}
+
+interface PooledDrawEntry {
+  kind: 0 | 1 | 2; // 0 = hazard, 1 = furniture, 2 = agent
+  depth: number;
+  hazard: FloorHazard | null;
+  hazardHovered: boolean;
+  placed: PlacedFurniture | null;
+  meta: FurnitureCatalogItem | null;
+  isSelected: boolean;
+  isHovered: boolean;
+  isTutorialTarget: boolean;
+  offGx: number;
+  offGy: number;
+  effRot: Direction;
+  agent: SceneAgent | null;
+}
+
+// Bộ đệm dùng lại để sort depth mỗi frame mà không cấp phát 100 closure/frame (Zero GC)
+const drawPool: PooledDrawEntry[] = [];
+let drawCount = 0;
+
+function acquireDrawSlot(): PooledDrawEntry {
+  if (drawCount < drawPool.length) return drawPool[drawCount++];
+  const fresh: PooledDrawEntry = {
+    kind: 0, depth: 0, hazard: null, hazardHovered: false, placed: null, meta: null,
+    isSelected: false, isHovered: false, isTutorialTarget: false, offGx: 0, offGy: 0, effRot: 0, agent: null,
+  };
+  drawPool.push(fresh);
+  drawCount++;
+  return fresh;
+}
+
+// Cache chair-table tuck theo (layoutVersion, gridSize) -> 0 Map allocation trong 60 FPS
+let cachedTuckVersion = -1;
+let cachedTuckGridSize = -1;
+let cachedTuckMap = new Map<string, ChairTuckInfo>();
+
+function getCachedChairTableTuckMap(
+  furniture: readonly PlacedFurniture[],
+  gridSize: number,
+  layoutVersion: number
+): Map<string, ChairTuckInfo> {
+  if (cachedTuckVersion === layoutVersion && cachedTuckGridSize === gridSize) {
+    return cachedTuckMap;
+  }
+  cachedTuckVersion = layoutVersion;
+  cachedTuckGridSize = gridSize;
+  const map = new Map<string, ChairTuckInfo>();
+  const tableCells = new Map<number, boolean>();
+  const stride = gridSize + 16;
+
+  for (const f of furniture) {
+    const m = CATALOG_MAP.get(f.itemId);
+    if (!m || m.category !== 'table') continue;
+    const { spanX, spanY } = getRotatedSpan(m.width, m.depth, f.rotation);
+    const isIndoor = f.gy < gridSize;
+    for (let dx = 0; dx < spanX; dx++) {
+      for (let dy = 0; dy < spanY; dy++) {
+        tableCells.set((f.gy + dy) * stride + (f.gx + dx), isIndoor);
+      }
+    }
+  }
+
+  const dirs: readonly { dx: number; dy: number; rot: Direction }[] = [
+    { dx: 1, dy: 0, rot: 0 },
+    { dx: 0, dy: 1, rot: 1 },
+    { dx: -1, dy: 0, rot: 2 },
+    { dx: 0, dy: -1, rot: 3 },
+  ];
+
+  for (const f of furniture) {
+    const m = CATALOG_MAP.get(f.itemId);
+    if (!m || m.category !== 'chair') continue;
+    const chairIndoor = f.gy < gridSize;
+    for (const d of dirs) {
+      const side = tableCells.get((f.gy + d.dy) * stride + (f.gx + d.dx));
+      if (side !== undefined && side === chairIndoor) {
+        map.set(f.uid, { dGx: d.dx * 0.24, dGy: d.dy * 0.24, faceDir: d.rot });
+        break;
+      }
+    }
+  }
+  cachedTuckMap = map;
+  return map;
+}
+
+// Cache sky gradient theo (ctx, viewH, seasonId) -> 0 createLinearGradient/frame
+let cachedSkyCtx: CanvasRenderingContext2D | null = null;
+let cachedSkyH = -1;
+let cachedSkySeason: SeasonId | 'none' = 'none';
+let cachedSkyGrad: CanvasGradient | null = null;
+
+function getSkyGradient(
+  ctx: CanvasRenderingContext2D,
+  viewH: number,
+  seasonId: SeasonId | null
+): CanvasGradient {
+  const sKey: SeasonId | 'none' = seasonId ?? 'none';
+  if (cachedSkyCtx === ctx && cachedSkyH === viewH && cachedSkySeason === sKey && cachedSkyGrad) {
+    return cachedSkyGrad;
+  }
+  const seasonDef = getSeasonDef(seasonId);
+  const bg = ctx.createLinearGradient(0, 0, 0, viewH);
+  bg.addColorStop(0, seasonDef?.skyTop ?? '#DFF2BE');
+  bg.addColorStop(0.45, seasonDef?.skyMid ?? '#AED97E');
+  bg.addColorStop(1, seasonDef?.skyBottom ?? '#88BC5B');
+  cachedSkyCtx = ctx;
+  cachedSkyH = viewH;
+  cachedSkySeason = sKey;
+  cachedSkyGrad = bg;
+  return bg;
 }
 
 export function findFurnitureAtTile(
@@ -51,70 +152,17 @@ export function findFurnitureAtTile(
   return null;
 }
 
-function buildChairTableTuckMap(
-  furniture: readonly PlacedFurniture[],
-  gridSize: number
-): Map<string, ChairTuckInfo> {
-  const map = new Map<string, ChairTuckInfo>();
-  const tableCells = new Map<string, boolean>();
-  for (const f of furniture) {
-    const m = CATALOG_MAP.get(f.itemId);
-    if (!m || m.category !== 'table') continue;
-    const { spanX, spanY } = getRotatedSpan(m.width, m.depth, f.rotation);
-    const isIndoor = f.gy < gridSize;
-    for (let dx = 0; dx < spanX; dx++) {
-      for (let dy = 0; dy < spanY; dy++) {
-        tableCells.set(`${f.gx + dx},${f.gy + dy}`, isIndoor);
-      }
-    }
-  }
-
-  const dirs: { dx: number; dy: number; rot: Direction }[] = [
-    { dx: 1, dy: 0, rot: 0 },
-    { dx: 0, dy: 1, rot: 1 },
-    { dx: -1, dy: 0, rot: 2 },
-    { dx: 0, dy: -1, rot: 3 },
-  ];
-
-  for (const f of furniture) {
-    const m = CATALOG_MAP.get(f.itemId);
-    if (!m || m.category !== 'chair') continue;
-    const chairIndoor = f.gy < gridSize;
-    for (const d of dirs) {
-      const side = tableCells.get(`${f.gx + d.dx},${f.gy + d.dy}`);
-      if (side !== undefined && side === chairIndoor) {
-        map.set(f.uid, { dGx: d.dx * 0.24, dGy: d.dy * 0.24, faceDir: d.rot });
-        break;
-      }
-    }
-  }
-  return map;
-}
-
 export function renderFullRestaurantScene(
-  ctx: CanvasRenderingContext2D,
-  dpr: number,
-  viewW: number,
-  viewH: number,
-  cam: CameraState,
-  st: GameStoreState,
-  sim: RestaurantSimulation,
-  timeSec: number,
-  nowMs: number,
-  hoveredGachaBooth = false
+  ctx: CanvasRenderingContext2D, dpr: number, viewW: number, viewH: number,
+  cam: CameraState, st: GameStoreState, sim: RestaurantSimulation,
+  timeSec: number, nowMs: number, hoveredGachaBooth = false
 ): void {
   const seasonId = getEffectiveVisualSeason(st.previewSeasonId);
-  const seasonDef = getSeasonDef(seasonId);
   const isGoldenHour = st.goldenHourUntil > nowMs;
 
   ctx.save();
   ctx.scale(dpr, dpr);
-
-  const bg = ctx.createLinearGradient(0, 0, 0, viewH);
-  bg.addColorStop(0, seasonDef?.skyTop ?? '#DFF2BE');
-  bg.addColorStop(0.45, seasonDef?.skyMid ?? '#AED97E');
-  bg.addColorStop(1, seasonDef?.skyBottom ?? '#88BC5B');
-  ctx.fillStyle = bg;
+  ctx.fillStyle = getSkyGradient(ctx, viewH, seasonId);
   ctx.fillRect(0, 0, viewW, viewH);
 
   ctx.save();
@@ -122,49 +170,36 @@ export function renderFullRestaurantScene(
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
 
-  const activeDraftCategory =
-    st.draft.mode !== 'none' && st.draft.itemId
-      ? (CATALOG_MAP.get(st.draft.itemId)?.category ?? null)
-      : null;
+  // 1. Blit lớp thế giới tĩnh từ OffscreenCanvas (1–4 drawImage/frame) + đèn tường nhấp nháy nhẹ
+  drawCachedStaticWorldLayer(ctx, dpr, st.gridSize, st.floorId, st.wallId, st.restaurantName, seasonId, cam, viewW, viewH);
+  drawSeasonalWallTwinkleBulbs(ctx, st.gridSize, seasonId, timeSec, cam, viewW, viewH);
 
-  renderRestaurantEnvironment(
-    ctx,
-    st.gridSize,
-    st.floorId,
-    st.wallId,
-    st.buildMode || st.draft.mode !== 'none',
-    cam,
-    viewW,
-    viewH,
-    st.restaurantName,
-    seasonId,
-    timeSec,
-    activeDraftCategory
-  );
-
-  // Gian hàng Quay Hòm CS2 ngoài trời ở khu đất bên trái góc mặt tiền quán
+  if (st.buildMode || st.draft.mode !== 'none') {
+    const draftCat = st.draft.mode !== 'none' && st.draft.itemId ? (CATALOG_MAP.get(st.draft.itemId)?.category ?? null) : null;
+    renderBuildGridOverlay(ctx, st.gridSize, cam, viewW, viewH, draftCat);
+  }
   renderOutdoorGachaBooth(ctx, st.gridSize, timeSec, hoveredGachaBooth, seasonId);
 
   const hover = st.hoveredTile;
-  const chairTucks = buildChairTableTuckMap(st.furniture, st.gridSize);
-  const drawables: DrawableEntity[] = [];
+  const chairTucks = getCachedChairTableTuckMap(st.furniture, st.gridSize, st.layoutVersion);
+  drawCount = 0;
 
-  for (const hz of st.floorHazards) {
+  for (let i = 0; i < st.floorHazards.length; i++) {
+    const hz = st.floorHazards[i];
     const pos = tileCenterToWorld(hz.gx, hz.gy);
     if (!isWorldPointInViewport(pos.wx, pos.wy, 45, 45, 45, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;
     }
-    const hzHovered = Boolean(hover && hover.gx === hz.gx && hover.gy === hz.gy);
-    drawables.push({
-      depth: hz.gx + 0.5 + (hz.gy + 0.5) - 0.16,
-      draw: (c) => renderFloorHazard(c, hz, timeSec, hzHovered),
-    });
+    const slot = acquireDrawSlot();
+    slot.kind = 0;
+    slot.depth = hz.gx + 0.5 + (hz.gy + 0.5) - 0.16;
+    slot.hazard = hz;
+    slot.hazardHovered = Boolean(hover && hover.gx === hz.gx && hover.gy === hz.gy);
   }
 
-  for (const placed of st.furniture) {
-    if (st.draft.mode === 'move_placed' && st.draft.placedUid === placed.uid) {
-      continue;
-    }
+  for (let i = 0; i < st.furniture.length; i++) {
+    const placed = st.furniture[i];
+    if (st.draft.mode === 'move_placed' && st.draft.placedUid === placed.uid) continue;
     const meta = CATALOG_MAP.get(placed.itemId);
     if (!meta) continue;
     const { spanX, spanY } = getRotatedSpan(meta.width, meta.depth, placed.rotation);
@@ -178,10 +213,6 @@ export function renderFullRestaurantScene(
     const offGy = tuck?.dGy ?? 0;
     const effRot = tuck?.faceDir ?? placed.rotation;
 
-    const isSel =
-      st.selectedPlacedUid === placed.uid ||
-      st.selectedStoveUid === placed.uid ||
-      st.inspectedFurnitureUid === placed.uid;
     const hitHover = Boolean(
       hover &&
         hover.gx >= placed.gx &&
@@ -190,49 +221,76 @@ export function renderFullRestaurantScene(
         hover.gy < placed.gy + spanY
     );
     const isInteractive =
-      st.buildMode ||
-      meta.category === 'stove' ||
-      meta.category === 'counter' ||
-      meta.category === 'table';
-    const isTutTarget =
+      st.buildMode || meta.category === 'stove' || meta.category === 'counter' || meta.category === 'table';
+
+    const slot = acquireDrawSlot();
+    slot.kind = 1;
+    slot.depth = getFurnitureDepthKey(placed.gx + offGx, placed.gy + offGy, spanX, spanY, meta.category === 'chair' ? -0.04 : 0);
+    slot.placed = placed;
+    slot.meta = meta;
+    slot.isSelected =
+      st.selectedPlacedUid === placed.uid ||
+      st.selectedStoveUid === placed.uid ||
+      st.inspectedFurnitureUid === placed.uid;
+    slot.isHovered = hitHover && isInteractive;
+    slot.isTutorialTarget =
       (st.tutorialStep === 1 && meta.category === 'stove') ||
       (st.tutorialStep === 2 && meta.category === 'stove' && placed.stoveState?.status === 'ready') ||
       (st.tutorialStep === 3 && meta.category === 'table' && (placed.dirtyPlates ?? 0) > 0);
-
-    const bias = meta.category === 'chair' ? -0.04 : 0;
-    drawables.push({
-      depth: getFurnitureDepthKey(placed.gx + offGx, placed.gy + offGy, spanX, spanY, bias),
-      draw: (c) =>
-        renderPlacedFurniture(c, placed, meta, timeSec, nowMs, {
-          isSelected: isSel,
-          isHovered: hitHover && isInteractive,
-          isTutorialTarget: isTutTarget,
-          isGoldenHour,
-          offsetGx: offGx,
-          offsetGy: offGy,
-          effectiveRotation: effRot,
-        }),
-    });
+    slot.offGx = offGx;
+    slot.offGy = offGy;
+    slot.effRot = effRot;
   }
 
   const agentsToDraw: readonly SceneAgent[] = sim.getAgents();
-  for (const agent of agentsToDraw) {
+  for (let i = 0; i < agentsToDraw.length; i++) {
+    const agent = agentsToDraw[i];
     const chairTuck = agent.seatedChairUid ? chairTucks.get(agent.seatedChairUid) : undefined;
-    const aOffGx = chairTuck && (agent.state === 'sitting' || agent.state === 'eating') ? chairTuck.dGx : 0;
-    const aOffGy = chairTuck && (agent.state === 'sitting' || agent.state === 'eating') ? chairTuck.dGy : 0;
+    const isSeated = agent.state === 'sitting' || agent.state === 'eating';
+    const aOffGx = chairTuck && isSeated ? chairTuck.dGx : 0;
+    const aOffGy = chairTuck && isSeated ? chairTuck.dGy : 0;
     const pos = tileCenterToWorld(agent.gx + aOffGx, agent.gy + aOffGy);
     if (!isWorldPointInViewport(pos.wx, pos.wy, 65, 95, 45, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;
     }
-    const sitBias = agent.seatedChairUid ? 0.04 : 0.02;
-    drawables.push({
-      depth: agent.gx + aOffGx + 0.5 + (agent.gy + aOffGy + 0.5) + sitBias,
-      draw: (c) => renderSceneAgent(c, agent, timeSec, aOffGx, aOffGy, seasonId),
-    });
+    const slot = acquireDrawSlot();
+    slot.kind = 2;
+    slot.depth = agent.gx + aOffGx + 0.5 + (agent.gy + aOffGy + 0.5) + (agent.seatedChairUid ? 0.04 : 0.02);
+    slot.agent = agent;
+    slot.offGx = aOffGx;
+    slot.offGy = aOffGy;
   }
 
-  drawables.sort((a, b) => a.depth - b.depth);
-  for (const d of drawables) d.draw(ctx);
+  // Insertion sort trên slice gần như đã có thứ tự / pool nhỏ -> nhanh hơn Array.sort & 0 allocation
+  for (let i = 1; i < drawCount; i++) {
+    const cur = drawPool[i];
+    const curDepth = cur.depth;
+    let j = i - 1;
+    while (j >= 0 && drawPool[j].depth > curDepth) {
+      drawPool[j + 1] = drawPool[j];
+      j--;
+    }
+    drawPool[j + 1] = cur;
+  }
+
+  for (let i = 0; i < drawCount; i++) {
+    const e = drawPool[i];
+    if (e.kind === 0 && e.hazard) {
+      renderFloorHazard(ctx, e.hazard, timeSec, e.hazardHovered);
+    } else if (e.kind === 1 && e.placed && e.meta) {
+      renderPlacedFurniture(ctx, e.placed, e.meta, timeSec, nowMs, {
+        isSelected: e.isSelected,
+        isHovered: e.isHovered,
+        isTutorialTarget: e.isTutorialTarget,
+        isGoldenHour,
+        offsetGx: e.offGx,
+        offsetGy: e.offGy,
+        effectiveRotation: e.effRot,
+      });
+    } else if (e.kind === 2 && e.agent) {
+      renderSceneAgent(ctx, e.agent, timeSec, e.offGx, e.offGy, seasonId);
+    }
+  }
 
   if (st.draft.mode !== 'none' && st.draft.itemId) {
     const draftMeta = CATALOG_MAP.get(st.draft.itemId);
@@ -257,7 +315,6 @@ export function renderFullRestaurantScene(
 
   ctx.restore();
 
-  // Lớp ánh sáng mùa lễ hội + hạt rơi (KHÔNG phủ nền vàng Giờ Vàng lên toàn màn hình)
   drawSeasonalAmbientOverlayAndParticles(ctx, viewW, viewH, seasonId, timeSec);
   ctx.restore();
 }

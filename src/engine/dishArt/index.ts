@@ -96,6 +96,18 @@ export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasE
   });
 }
 
+const DISH_FLOOR_MIP_SIZE = 64;
+
+function getDishFloorMipSprite(recipe: RecipeDef, isSpoiled: boolean): HTMLCanvasElement {
+  const key = `dish64_v221:${recipe.id}:${isSpoiled ? 'spoiled' : 'fresh'}`;
+  return getCachedSprite(key, DISH_FLOOR_MIP_SIZE, DISH_FLOOR_MIP_SIZE, (ctx) => {
+    const full = getDishSprite(recipe, isSpoiled);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(full, 0, 0, DISH_FLOOR_MIP_SIZE, DISH_FLOOR_MIP_SIZE);
+  });
+}
+
 export function drawDishOnWorldSurface(
   ctx: CanvasRenderingContext2D,
   recipe: RecipeDef,
@@ -104,7 +116,8 @@ export function drawDishOnWorldSurface(
   displaySize = 36,
   isSpoiled = false
 ): void {
-  const sprite = getDishSprite(recipe, isSpoiled);
+  // Dùng mipmap 64×64 sắc nét (2× Retina cho đĩa 19–32px trên sàn) -> giảm 9× băng thông pixel mỗi frame
+  const sprite = displaySize <= 40 ? getDishFloorMipSprite(recipe, isSpoiled) : getDishSprite(recipe, isSpoiled);
   const half = displaySize * 0.5;
   ctx.drawImage(sprite, wx - half, wy - half - 2, displaySize, displaySize);
 }

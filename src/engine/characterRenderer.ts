@@ -7,7 +7,75 @@ import {
   drawRoleOutfit,
   drawWaiterTray,
 } from './characterPropsAndBubbles';
+import {
+  type CachedCanvas,
+  createOffscreenOrCanvas,
+  drawCachedChibiHeadBase,
+  drawCachedOwnerNameplate,
+  drawRadialSprite,
+  getCharacterShadowSprite,
+  getRarityAuraSprite,
+} from './fxSpriteCache';
 import { tileCenterToWorld } from './isoMath';
+
+// Cache thân + đầu + tóc + mũ + khuôn mặt Chibi 2x Hi-DPI -> biến 25 lệnh vector/NV thành 1 drawImage
+const CHAR_SPRITE_W = 72;
+const CHAR_SPRITE_H = 88;
+const CHAR_ANCHOR_X = 36;
+const CHAR_ANCHOR_BODY_Y = 66;
+const CHAR_SPRITE_SCALE = 2;
+const MAX_CHAR_SPRITE_CACHE = 220;
+const charSpriteCache = new Map<string, CachedCanvas>();
+
+function getFaceMoodKey(bubble: AgentMoodBubble, isEating: boolean): string {
+  if (bubble === 'sleep') return 'slp';
+  if (isEating || bubble === 'heart') return 'hap';
+  if (bubble === 'blocked' || bubble === 'angry') return 'ang';
+  return 'nrm';
+}
+
+function getOrBakeCharacterUpperSprite(
+  agent: SceneAgent,
+  showRearBackOnly: boolean,
+  isSideSeated: boolean,
+  dirSign: number,
+  seasonId: SeasonId | null
+): CachedCanvas {
+  const moodKey = showRearBackOnly ? 'rear' : getFaceMoodKey(agent.bubble, agent.state === 'eating');
+  const a = agent.appearance;
+  const key = `${agent.kind}|${agent.exclusiveSkillId ?? ''}|${agent.gachaRarity ?? ''}|${agent.isNobleCustomer ? 1 : 0}|${a.skinColor}|${a.hairColor}|${a.hairStyle}|${a.outfitColor}|${showRearBackOnly ? 1 : 0}|${isSideSeated ? 1 : 0}|${dirSign}|${moodKey}|${seasonId ?? ''}`;
+  const hit = charSpriteCache.get(key);
+  if (hit) return hit;
+
+  const canvas = createOffscreenOrCanvas(CHAR_SPRITE_W * CHAR_SPRITE_SCALE, CHAR_SPRITE_H * CHAR_SPRITE_SCALE);
+  const sCtx = canvas.getContext('2d') as CanvasRenderingContext2D | null;
+  if (sCtx) {
+    sCtx.scale(CHAR_SPRITE_SCALE, CHAR_SPRITE_SCALE);
+    const bx = CHAR_ANCHOR_X;
+    const by = CHAR_ANCHOR_BODY_Y;
+    drawRoleOutfit(sCtx, bx, by, agent, showRearBackOnly, dirSign, seasonId);
+    const hy = by - 20;
+    drawCachedChibiHeadBase(sCtx, bx, hy, a.skinColor);
+    if (showRearBackOnly || isSideSeated) {
+      sCtx.fillStyle = a.skinColor;
+      sCtx.beginPath();
+      sCtx.ellipse(bx + dirSign * 12.2, hy + 2, 2.8, 3.6, 0, 0, Math.PI * 2);
+      sCtx.fill();
+      strokeHandDrawn(sCtx, 1.4, ART_PALETTE.outlineDark);
+    }
+    drawChibiHairAndHat(sCtx, bx, hy, agent, showRearBackOnly, isSideSeated, dirSign, seasonId);
+    if (!showRearBackOnly) {
+      const faceOffsetX = isSideSeated ? dirSign * 3.8 : dirSign * 2.2;
+      drawChibiFace(sCtx, bx + faceOffsetX, hy + 2, agent.bubble, agent.state === 'eating');
+    }
+  }
+  if (charSpriteCache.size >= MAX_CHAR_SPRITE_CACHE) {
+    const oldest = charSpriteCache.keys().next().value;
+    if (oldest) charSpriteCache.delete(oldest);
+  }
+  charSpriteCache.set(key, canvas);
+  return canvas;
+}
 
 // ============================================================================
 // RENDER NHÂN VẬT CHIBI 2.5D V2.0.2: NHÃN TÊN CHỦ QUÁN & KHUÔN MẶT RÕ NÉT MỌI GÓC
@@ -34,54 +102,43 @@ export function renderSceneAgent(
 
   ctx.save();
 
-  // Hào quang hoàng kim dịu dưới chân Chủ quán giúp nhận diện ngay giữa đông đúc nhân viên
+  // Hào quang hoàng kim dịu dưới chân Chủ quán (sprite cache -> 0 gradient/frame)
   if (agent.kind === 'owner') {
-    const oGrad = ctx.createRadialGradient(baseX, world.wy + 4, 2, baseX, world.wy + 4, 19);
-    oGrad.addColorStop(0, 'rgba(250, 204, 21, 0.34)');
-    oGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
-    ctx.fillStyle = oGrad;
-    ctx.beginPath();
-    ctx.ellipse(baseX, world.wy + 4, 19, 9.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    drawRadialSprite(ctx, getRarityAuraSprite('owner'), baseX, world.wy + 4, 19, 9.5);
   }
 
   // Vầng hào quang & hạt sáng xoay tinh tế dưới chân Nhân viên Độc quyền Hòm báu & Khách Quý Tộc
   if (agent.gachaRarity || agent.isNobleCustomer) {
-    const auraRgb =
+    const auraKey =
       agent.gachaRarity === 'gold'
-        ? '250, 204, 21'
+        ? 'gold'
         : agent.gachaRarity === 'red'
-          ? '239, 68, 68'
+          ? 'red'
           : agent.gachaRarity === 'purple'
-            ? '168, 85, 247'
-            : '56, 189, 248';
-    const auraGrad = ctx.createRadialGradient(baseX, world.wy + 4, 2, baseX, world.wy + 4, 21);
-    auraGrad.addColorStop(0, `rgba(${auraRgb}, 0.48)`);
-    auraGrad.addColorStop(1, `rgba(${auraRgb}, 0)`);
-    ctx.fillStyle = auraGrad;
-    ctx.beginPath();
-    ctx.ellipse(baseX, world.wy + 4, 21, 10.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+            ? 'purple'
+            : 'blue';
+    const dotCol =
+      auraKey === 'gold'
+        ? '#FACC15'
+        : auraKey === 'red'
+          ? '#EF4444'
+          : auraKey === 'purple'
+            ? '#A855F7'
+            : '#38BDF8';
+    drawRadialSprite(ctx, getRarityAuraSprite(auraKey), baseX, world.wy + 4, 21, 10.5);
 
+    ctx.fillStyle = dotCol;
     for (let k = 0; k < 2; k++) {
       const ang = timeSec * 2.4 + k * Math.PI;
-      ctx.fillStyle = `rgba(${auraRgb}, 0.92)`;
       ctx.beginPath();
       ctx.arc(baseX + Math.cos(ang) * 16, world.wy - 22 + Math.sin(ang * 1.5) * 9, 1.9, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // Bóng đổ tiếp xúc mềm dưới chân nhân vật
+  // Bóng đổ tiếp xúc mềm dưới chân nhân vật (sprite cache -> 0 gradient/frame)
   const shR = isSitting ? 12.5 : 15.5;
-  const shGrad = ctx.createRadialGradient(baseX, world.wy + 4, 2, baseX, world.wy + 4, shR);
-  shGrad.addColorStop(0, 'rgba(54, 30, 14, 0.36)');
-  shGrad.addColorStop(0.65, 'rgba(54, 30, 14, 0.16)');
-  shGrad.addColorStop(1, 'rgba(54, 30, 14, 0)');
-  ctx.fillStyle = shGrad;
-  ctx.beginPath();
-  ctx.ellipse(baseX, world.wy + 4, shR, shR * 0.48, 0, 0, Math.PI * 2);
-  ctx.fill();
+  drawRadialSprite(ctx, getCharacterShadowSprite(), baseX, world.wy + 4, shR, shR * 0.48);
 
   const facingRight = agent.facing === 0 || agent.facing === 3;
   const isRearAngle = agent.facing === 2 || agent.facing === 3;
@@ -100,14 +157,23 @@ export function renderSceneAgent(
   ctx.fill();
 
   const bodyY = baseY - 14 - bobY;
+  const headY = bodyY - 20;
   const walkTilt = isWalking ? Math.sin(agent.animPhase * 9) * 0.045 : 0;
-  ctx.save();
-  ctx.translate(baseX, bodyY + 8);
-  ctx.rotate(walkTilt);
-  ctx.translate(-baseX, -(bodyY + 8));
+  const charSprite = getOrBakeCharacterUpperSprite(agent, showRearBackOnly, isSideSeated, dirSign, seasonId);
 
-  drawRoleOutfit(ctx, baseX, bodyY, agent, showRearBackOnly, dirSign, seasonId);
-
+  if (walkTilt !== 0) {
+    ctx.save();
+    ctx.translate(baseX, bodyY + 8);
+    ctx.rotate(walkTilt);
+    ctx.translate(-baseX, -(bodyY + 8));
+  }
+  ctx.drawImage(
+    charSprite,
+    baseX - CHAR_ANCHOR_X,
+    bodyY - CHAR_ANCHOR_BODY_Y,
+    CHAR_SPRITE_W,
+    CHAR_SPRITE_H
+  );
   if (
     (agent.kind === 'waiter' ||
       agent.platingPhase === 'to_counter' ||
@@ -120,38 +186,10 @@ export function renderSceneAgent(
     const sweep = agent.state === 'working' ? Math.sin(timeSec * 12) * 3.5 : 0;
     drawJanitorBroom(ctx, baseX + dirSign * 11.5 + sweep, bodyY - 4);
   }
-
-  const headY = bodyY - 20;
-  // Chuyển sắc da mặt ấm nhẹ giúp khuôn mặt Chibi có khối tròn tự nhiên
-  const skinGrad = ctx.createRadialGradient(baseX - 3.5, headY - 4.5, 2, baseX, headY, 15);
-  skinGrad.addColorStop(0, shadeHex(agent.appearance.skinColor, 10));
-  skinGrad.addColorStop(0.7, agent.appearance.skinColor);
-  skinGrad.addColorStop(1, shadeHex(agent.appearance.skinColor, -10));
-  ctx.fillStyle = skinGrad;
-  ctx.beginPath();
-  ctx.arc(baseX, headY, 13.8, 0, Math.PI * 2);
-  ctx.fill();
-  strokeHandDrawn(ctx, 2, ART_PALETTE.outlineDark);
-
-  // Vẽ tai nhỏ màu da tự nhiên ở góc nghiêng/sau giúp đầu có chiều sâu rõ ràng
-  if (showRearBackOnly || isSideSeated) {
-    ctx.fillStyle = agent.appearance.skinColor;
-    ctx.beginPath();
-    ctx.ellipse(baseX + dirSign * 12.2, headY + 2, 2.8, 3.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
-  }
-
-  drawChibiHairAndHat(ctx, baseX, headY, agent, showRearBackOnly, isSideSeated, dirSign, seasonId);
-
-  if (!showRearBackOnly) {
-    const faceOffsetX = isSideSeated ? dirSign * 3.8 : dirSign * 2.2;
-    drawChibiFace(ctx, baseX + faceOffsetX, headY + 2, agent.bubble, agent.state === 'eating');
-  }
-  ctx.restore();
+  if (walkTilt !== 0) ctx.restore();
 
   if (agent.kind === 'owner') {
-    drawOwnerNameplate(ctx, baseX, headY - 29, agent.name);
+    drawCachedOwnerNameplate(ctx, baseX, headY - 29, agent.name);
   }
 
   if (agent.bubble) {
@@ -162,41 +200,13 @@ export function renderSceneAgent(
   ctx.restore();
 }
 
-function drawOwnerNameplate(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  rawName: string
-): void {
-  const cleanName = rawName.trim() || 'Chủ Quán';
-  const display = cleanName.length > 18 ? `${cleanName.slice(0, 17)}…` : cleanName;
-  const label = `★ ${display}`;
-
-  ctx.save();
-  ctx.font = '800 10px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-  const textW = ctx.measureText(label).width;
-  const pillW = textW + 14;
-  const pillH = 16;
-
-  ctx.fillStyle = 'rgba(54, 30, 14, 0.22)';
-  ctx.beginPath();
-  ctx.roundRect(cx - pillW * 0.5 + 1, cy - pillH * 0.5 + 2, pillW, pillH, 8);
-  ctx.fill();
-
-  const plateGrad = ctx.createLinearGradient(cx, cy - pillH * 0.5, cx, cy + pillH * 0.5);
-  plateGrad.addColorStop(0, '#FFFDF7');
-  plateGrad.addColorStop(1, '#FDECC8');
-  ctx.fillStyle = plateGrad;
-  ctx.beginPath();
-  ctx.roundRect(cx - pillW * 0.5, cy - pillH * 0.5, pillW, pillH, 8);
-  ctx.fill();
-  strokeHandDrawn(ctx, 1.7, ART_PALETTE.outlineDark);
-
-  ctx.fillStyle = '#4A2E1B';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, cx, cy + 0.5);
-  ctx.restore();
+const hairToneCache = new Map<string, string>();
+function getWarmHairFill(hair: string): string {
+  const hit = hairToneCache.get(hair);
+  if (hit) return hit;
+  const col = shadeHex(hair, 8);
+  hairToneCache.set(hair, col);
+  return col;
 }
 
 function drawChibiHairAndHat(
@@ -211,12 +221,8 @@ function drawChibiHairAndHat(
 ): void {
   const hair = agent.appearance.hairColor;
   const style = agent.appearance.hairStyle;
-
-  // Gradient tóc có sắc độ sáng-tối tự nhiên để tóc sẫm màu không bao giờ bết thành cục đen đặc
-  const hairGrad = ctx.createLinearGradient(hx - 10, hy - 15, hx + 10, hy + 10);
-  hairGrad.addColorStop(0, shadeHex(hair, 24));
-  hairGrad.addColorStop(0.55, shadeHex(hair, 6));
-  hairGrad.addColorStop(1, shadeHex(hair, -10));
+  // Tông tóc sáng ấm kết hợp 2 lớp vầng sáng (0 createLinearGradient mỗi frame)
+  const hairGrad = getWarmHairFill(hair);
 
   if (showRearBackOnly) {
     // Tóc nhìn từ phía sau chéo: chừa đường gáy và má bên màu da ấm + highlight bóng tóc

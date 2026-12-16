@@ -9,7 +9,12 @@ import {
 } from './furnitureCoreShapes';
 import { drawChairBody, drawDecorBody, drawWcBooth } from './furnitureDecorShapes';
 import { renderFurnitureGameplayOverlay } from './furnitureOverlays';
-import { getScultaFurnitureSprite } from './furnitureScultaRenderer';
+import { drawScultaFurnitureTrimmed } from './furnitureScultaRenderer';
+import {
+  drawRadialSprite,
+  getFlameGlowSprite,
+  getLanternGlowSprite,
+} from './fxSpriteCache';
 import { drawGachaLuxurySurfaceMotif } from './gachaLuxuryMotifs';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 
@@ -81,28 +86,9 @@ export function renderPlacedFurniture(
   const footCx = drawOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
   const footCy = drawOrigin.wy + (spanX + spanY) * (HALF_H * 0.5);
 
-  // Bóng đổ tiếp xúc mềm đồng nhất dưới chân mọi món nội thất Isometric
-  const shRadX = (catalog.category === 'chair' ? 18 : 29) * Math.max(spanX, spanY);
-  const shRadY = shRadX * 0.5;
-  const shGrad = ctx.createRadialGradient(footCx, footCy + 2, 3, footCx, footCy + 2, shRadX);
-  shGrad.addColorStop(0, 'rgba(54, 30, 14, 0.30)');
-  shGrad.addColorStop(0.62, 'rgba(54, 30, 14, 0.14)');
-  shGrad.addColorStop(1, 'rgba(54, 30, 14, 0)');
-  ctx.fillStyle = shGrad;
-  ctx.beginPath();
-  ctx.ellipse(footCx, footCy + 2, shRadX, shRadY, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const scultaSprite = getScultaFurnitureSprite(catalog, rot);
-  if (scultaSprite) {
-    ctx.drawImage(
-      scultaSprite,
-      drawOrigin.wx - FURN_ANCHOR_X,
-      drawOrigin.wy - FURN_ANCHOR_Y,
-      SPRITE_W,
-      SPRITE_H
-    );
-  } else {
+  const drawX = drawOrigin.wx - FURN_ANCHOR_X;
+  const drawY = drawOrigin.wy - FURN_ANCHOR_Y;
+  if (!drawScultaFurnitureTrimmed(ctx, catalog, rot, drawX, drawY)) {
     const spriteKey = `furn_v213:${catalog.id}:rot${rot}`;
     const sprite = getCachedSprite(spriteKey, SPRITE_W * SPRITE_HI_DPI, SPRITE_H * SPRITE_HI_DPI, (sCtx) => {
       sCtx.save();
@@ -110,7 +96,7 @@ export function renderPlacedFurniture(
       drawFurnitureSprite(sCtx, catalog, rot);
       sCtx.restore();
     });
-    ctx.drawImage(sprite, drawOrigin.wx - FURN_ANCHOR_X, drawOrigin.wy - FURN_ANCHOR_Y, SPRITE_W, SPRITE_H);
+    ctx.drawImage(sprite, drawX, drawY, SPRITE_W, SPRITE_H);
   }
 
   if (catalog.gachaRarity) {
@@ -154,19 +140,12 @@ export function renderBuildGhost(
   drawFootprintOutline(ctx, gx, gy, spanX, spanY, stroke, fill);
 
   const topOrigin = gridToWorld(gx, gy);
-  const scultaSprite = getScultaFurnitureSprite(catalog, rotation);
+  const drawX = topOrigin.wx - FURN_ANCHOR_X;
+  const drawY = topOrigin.wy - FURN_ANCHOR_Y;
 
   ctx.save();
   ctx.globalAlpha = isValid ? 0.85 : 0.48;
-  if (scultaSprite) {
-    ctx.drawImage(
-      scultaSprite,
-      topOrigin.wx - FURN_ANCHOR_X,
-      topOrigin.wy - FURN_ANCHOR_Y,
-      SPRITE_W,
-      SPRITE_H
-    );
-  } else {
+  if (!drawScultaFurnitureTrimmed(ctx, catalog, rotation, drawX, drawY)) {
     const spriteKey = `furn_v213:${catalog.id}:rot${rotation}`;
     const sprite = getCachedSprite(spriteKey, SPRITE_W * SPRITE_HI_DPI, SPRITE_H * SPRITE_HI_DPI, (sCtx) => {
       sCtx.save();
@@ -174,7 +153,7 @@ export function renderBuildGhost(
       drawFurnitureSprite(sCtx, catalog, rotation);
       sCtx.restore();
     });
-    ctx.drawImage(sprite, topOrigin.wx - FURN_ANCHOR_X, topOrigin.wy - FURN_ANCHOR_Y, SPRITE_W, SPRITE_H);
+    ctx.drawImage(sprite, drawX, drawY, SPRITE_W, SPRITE_H);
   }
   ctx.restore();
 
@@ -231,29 +210,30 @@ function drawAnimatedCookingFlames(
   wy: number,
   timeSec: number
 ): void {
-  ctx.save();
-  const glow = ctx.createRadialGradient(wx, wy, 2, wx, wy, 19);
-  glow.addColorStop(0, 'rgba(251, 146, 60, 0.45)');
-  glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.ellipse(wx, wy, 19, 9.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  drawRadialSprite(ctx, getFlameGlowSprite(), wx, wy, 19, 9.5);
 
+  // Gom 5 ngọn lửa ngoài + 5 lõi sáng vàng thành 2 lượt fill thay vì 10 lượt riêng lẻ
+  ctx.fillStyle = '#F97316';
+  ctx.beginPath();
   for (let i = -2; i <= 2; i++) {
     const flick = Math.sin(timeSec * 15 + i * 1.9) * 2.2;
     const fx = wx + i * 4.8;
-    const fy = wy + Math.abs(i) * 0.7;
-    ctx.fillStyle = i % 2 === 0 ? '#EA580C' : '#F97316';
-    ctx.beginPath();
-    ctx.ellipse(fx, fy - 2, 2.7, 4.1 + flick * 0.45, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#FEF08A';
-    ctx.beginPath();
-    ctx.ellipse(fx, fy - 1.2, 1.3, 2.1 + flick * 0.25, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const fy = wy + Math.abs(i) * 0.7 - 2;
+    ctx.moveTo(fx + 2.7, fy);
+    ctx.ellipse(fx, fy, 2.7, 4.1 + flick * 0.45, 0, 0, Math.PI * 2);
   }
-  ctx.restore();
+  ctx.fill();
+
+  ctx.fillStyle = '#FEF08A';
+  ctx.beginPath();
+  for (let i = -2; i <= 2; i++) {
+    const flick = Math.sin(timeSec * 15 + i * 1.9) * 2.2;
+    const fx = wx + i * 4.8;
+    const fy = wy + Math.abs(i) * 0.7 - 1.2;
+    ctx.moveTo(fx + 1.3, fy);
+    ctx.ellipse(fx, fy, 1.3, 2.1 + flick * 0.25, 0, 0, Math.PI * 2);
+  }
+  ctx.fill();
 }
 
 function drawAnimatedStoveSteam(
@@ -262,18 +242,18 @@ function drawAnimatedStoveSteam(
   wy: number,
   timeSec: number
 ): void {
-  ctx.save();
+  const prevAlpha = ctx.globalAlpha;
+  ctx.fillStyle = '#FFFDF6';
   for (let i = 0; i < 4; i++) {
     const phase = (timeSec * 0.85 + i * 0.25) % 1;
     const y = wy - 10 - phase * 27;
     const x = wx + Math.sin(timeSec * 2.6 + i * 1.8) * (4.5 + phase * 3.5);
-    const alpha = Math.sin(phase * Math.PI) * 0.56;
-    ctx.fillStyle = `rgba(255, 253, 246, ${alpha.toFixed(3)})`;
+    ctx.globalAlpha = prevAlpha * Math.sin(phase * Math.PI) * 0.56;
     ctx.beginPath();
     ctx.ellipse(x, y, 4.4 + phase * 4.8, 3.2 + phase * 3.4, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.restore();
+  ctx.globalAlpha = prevAlpha;
 }
 
 function drawLanternGlow(
@@ -283,13 +263,7 @@ function drawLanternGlow(
   timeSec: number
 ): void {
   const pulse = 24 + Math.sin(timeSec * 2.4) * 3;
-  const grad = ctx.createRadialGradient(wx, wy, 3, wx, wy, pulse);
-  grad.addColorStop(0, 'rgba(253, 224, 71, 0.38)');
-  grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(wx, wy, pulse, 0, Math.PI * 2);
-  ctx.fill();
+  drawRadialSprite(ctx, getLanternGlowSprite(), wx, wy, pulse, pulse);
 }
 
 export function drawFootprintOutline(

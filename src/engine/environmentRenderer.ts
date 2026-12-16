@@ -1,5 +1,5 @@
 import { KITCHEN_DEPTH } from '../constants/balance';
-import { CATALOG_MAP, getDoorSpan, isDoorGx, isKitchenDoorGy } from '../constants/starterData';
+import { getDoorSpan } from '../constants/starterData';
 import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, getCachedSprite, shadeHex, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
@@ -93,41 +93,32 @@ function getFloorTileSprite(floorItem: FurnitureCatalogItem, variantIdx: number)
   });
 }
 
-export function renderRestaurantEnvironment(
+// Vẽ toàn bộ lớp thế giới tĩnh (được gọi duy nhất khi bake chunk vào OffscreenCanvas)
+export function renderStaticRestaurantWorld(
   ctx: CanvasRenderingContext2D,
   gridSize: GridSize,
-  floorId: string,
-  wallId: string,
-  buildMode: boolean,
+  floorItem: FurnitureCatalogItem,
+  wallItem: FurnitureCatalogItem,
   cam: CameraState,
   viewW: number,
   viewH: number,
   restaurantName = 'VUI VẺ QUÁN',
-  seasonId: SeasonId | null = null,
-  timeSec = 0,
-  activeDraftCategory: FurnitureCatalogItem['category'] | null = null
-): number {
-  let drawnTiles = 0;
-  const floorItem = CATALOG_MAP.get(floorId) ?? CATALOG_MAP.get('floor_vn_terracotta')!;
-  const wallItem = CATALOG_MAP.get(wallId) ?? CATALOG_MAP.get('wall_vn_cream')!;
-
+  seasonId: SeasonId | null = null
+): void {
   drawOutdoorParkScenery(ctx, gridSize, cam, viewW, viewH, seasonId);
   drawFoundationSlabWithDoorGap(ctx, gridSize);
-  drawVolumetricBackWalls(ctx, gridSize, wallItem, restaurantName, seasonId, timeSec);
+  drawVolumetricBackWalls(ctx, gridSize, wallItem, restaurantName, seasonId);
 
-  // Viewport culling theo 4 góc màn hình (O(ô nhìn thấy), giữ mượt 60 FPS kể cả mốc 46×46)
   const halfWWorld = (viewW * 0.5) / cam.zoom + TILE_W;
   const halfHWorld = (viewH * 0.5) / cam.zoom + TILE_H * 2;
-  const corners = [
-    worldToGridFloat(cam.x - halfWWorld, cam.y - halfHWorld),
-    worldToGridFloat(cam.x + halfWWorld, cam.y - halfHWorld),
-    worldToGridFloat(cam.x - halfWWorld, cam.y + halfHWorld),
-    worldToGridFloat(cam.x + halfWWorld, cam.y + halfHWorld),
-  ];
-  const minGx = Math.max(0, Math.floor(Math.min(...corners.map((c) => c.gx))) - 1);
-  const maxGx = Math.min(gridSize - 1, Math.ceil(Math.max(...corners.map((c) => c.gx))) + 1);
-  const minGy = Math.max(0, Math.floor(Math.min(...corners.map((c) => c.gy))) - 1);
-  const maxGy = Math.min(gridSize - 1, Math.ceil(Math.max(...corners.map((c) => c.gy))) + 1);
+  const c0 = worldToGridFloat(cam.x - halfWWorld, cam.y - halfHWorld);
+  const c1 = worldToGridFloat(cam.x + halfWWorld, cam.y - halfHWorld);
+  const c2 = worldToGridFloat(cam.x - halfWWorld, cam.y + halfHWorld);
+  const c3 = worldToGridFloat(cam.x + halfWWorld, cam.y + halfHWorld);
+  const minGx = Math.max(0, Math.floor(Math.min(c0.gx, c1.gx, c2.gx, c3.gx)) - 1);
+  const maxGx = Math.min(gridSize - 1, Math.ceil(Math.max(c0.gx, c1.gx, c2.gx, c3.gx)) + 1);
+  const minGy = Math.max(0, Math.floor(Math.min(c0.gy, c1.gy, c2.gy, c3.gy)) - 1);
+  const maxGy = Math.min(gridSize - 1, Math.ceil(Math.max(c0.gy, c1.gy, c2.gy, c3.gy)) + 1);
 
   for (let gy = minGy; gy <= maxGy; gy++) {
     for (let gx = minGx; gx <= maxGx; gx++) {
@@ -135,37 +126,12 @@ export function renderRestaurantEnvironment(
       const variantIdx = ((gx + gy) % 2) * 2 + ((gx * 3 + gy * 7) & 1);
       const sprite = getFloorTileSprite(floorItem, variantIdx);
       ctx.drawImage(sprite, top.wx - HALF_W - 4, top.wy - 4);
-      drawnTiles++;
-
-      if (buildMode) {
-        const isDoorMat =
-          (gy === gridSize - 1 && isDoorGx(gridSize, gx)) ||
-          (gx === gridSize - 1 && isKitchenDoorGy(gridSize, gy));
-        ctx.beginPath();
-        ctx.moveTo(top.wx, top.wy);
-        ctx.lineTo(top.wx + HALF_W, top.wy + HALF_H);
-        ctx.lineTo(top.wx, top.wy + TILE_H);
-        ctx.lineTo(top.wx - HALF_W, top.wy + HALF_H);
-        ctx.closePath();
-        if (isDoorMat) {
-          ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
-          ctx.fill();
-        } else if (activeDraftCategory === 'stove') {
-          ctx.fillStyle = 'rgba(220, 38, 38, 0.1)';
-          ctx.fill();
-        } else if (activeDraftCategory) {
-          ctx.fillStyle = 'rgba(22, 163, 74, 0.08)';
-          ctx.fill();
-        }
-        strokeHandDrawn(ctx, 1.15, isDoorMat ? 'rgba(220, 38, 38, 0.65)' : 'rgba(74, 46, 27, 0.45)');
-      }
     }
   }
 
   drawWallAmbientOcclusion(ctx, gridSize, seasonId);
-  drawnTiles += renderKitchenRoom(ctx, gridSize, wallItem, buildMode, cam, viewW, viewH, activeDraftCategory);
-  drawFrontStreetAndPerimeter(ctx, gridSize, wallItem, cam, viewW, viewH, buildMode, seasonId, activeDraftCategory);
-  return drawnTiles;
+  renderKitchenRoom(ctx, gridSize, wallItem, false, cam, viewW, viewH, null);
+  drawFrontStreetAndPerimeter(ctx, gridSize, wallItem, cam, viewW, viewH, false, seasonId, null);
 }
 
 function drawOutdoorParkScenery(

@@ -1,6 +1,12 @@
 import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, strokeHandDrawn } from './artPalette';
 import { getScultaFurnitureSprite, SCULTA_SPRITE_LOGICAL_SIZE } from './furnitureScultaRenderer';
+import {
+  drawCachedGachaBoothLabel,
+  drawRadialSprite,
+  getLanternGlowSprite,
+  getRarityAuraSprite,
+} from './fxSpriteCache';
 import { drawGachaBoothFestiveDetails } from './gachaBoothDecor';
 import { gridToWorld } from './isoMath';
 
@@ -52,15 +58,16 @@ export function renderOutdoorGachaBooth(
   ctx.save();
   ctx.translate(anchor.wx, anchor.wy);
 
-  // Nền sân gạch đá tròn + viền ánh vàng dịu quanh gian hàng Quay Hòm
+  // Nền sân gạch đá tròn + viền ánh vàng dịu quanh gian hàng (sprite cache -> 0 gradient/frame)
   const glowR = isHovered ? 64 : 58;
-  const auraGrad = ctx.createRadialGradient(0, 6, 12, 0, 6, glowR);
-  auraGrad.addColorStop(0, isHovered ? 'rgba(250, 204, 21, 0.44)' : 'rgba(251, 191, 36, 0.24)');
-  auraGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
-  ctx.fillStyle = auraGrad;
-  ctx.beginPath();
-  ctx.ellipse(0, 6, glowR, glowR * 0.52, 0, 0, Math.PI * 2);
-  ctx.fill();
+  drawRadialSprite(
+    ctx,
+    getRarityAuraSprite(isHovered ? 'booth_hover' : 'booth'),
+    0,
+    6,
+    glowR,
+    glowR * 0.52
+  );
 
   ctx.fillStyle = isHovered ? 'rgba(254, 240, 138, 0.78)' : 'rgba(248, 236, 212, 0.88)';
   ctx.beginPath();
@@ -74,14 +81,8 @@ export function renderOutdoorGachaBooth(
   ctx.ellipse(0, 8, 46, 22.5, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Ánh đèn ấm tỏa ra dưới mái bạt gian hàng
-  const lampGrad = ctx.createRadialGradient(0, -34, 4, 0, -34, 42);
-  lampGrad.addColorStop(0, 'rgba(254, 240, 138, 0.36)');
-  lampGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
-  ctx.fillStyle = lampGrad;
-  ctx.beginPath();
-  ctx.arc(0, -34, 42, 0, Math.PI * 2);
-  ctx.fill();
+  // Ánh đèn ấm tỏa ra dưới mái bạt gian hàng (sprite cache)
+  drawRadialSprite(ctx, getLanternGlowSprite(), 0, -34, 42, 42);
 
   const scale = isHovered ? 1.18 : 1.12;
   ctx.save();
@@ -125,32 +126,8 @@ export function renderOutdoorGachaBooth(
     ctx.fill();
   }
 
-  // Nhãn nổi "🎁 Quay Hòm" nhấp nháy nhẹ kèm viền vàng nổi bật
+  // Nhãn nổi "🎁 Quay Hòm" đã pre-bake vào sprite cache (0 measureText/gradient mỗi frame)
   const bob = Math.sin(timeSec * 3.4) * 2.5;
-  const label = '🎁 Quay Hòm';
-  ctx.font = '800 11px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-  const tw = ctx.measureText(label).width;
-  const pw = tw + 20;
-  const ph = 22;
-  const py = -96 + bob;
-
-  ctx.fillStyle = 'rgba(58, 33, 16, 0.25)';
-  ctx.beginPath();
-  ctx.roundRect(-pw * 0.5 + 1, py - ph * 0.5 + 2.5, pw, ph, 11);
-  ctx.fill();
-
-  const pillGrad = ctx.createLinearGradient(0, py - ph * 0.5, 0, py + ph * 0.5);
-  pillGrad.addColorStop(0, isHovered ? '#FEF08A' : '#FFFDF5');
-  pillGrad.addColorStop(1, isHovered ? '#FACC15' : '#FDECC8');
-  ctx.fillStyle = pillGrad;
-  ctx.beginPath();
-  ctx.roundRect(-pw * 0.5, py - ph * 0.5, pw, ph, 11);
-  ctx.fill();
-  strokeHandDrawn(ctx, 1.9, isHovered ? '#B45309' : ART_PALETTE.outlineDark);
-
-  ctx.fillStyle = '#4A2E1B';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, 0, py + 0.5);
+  drawCachedGachaBoothLabel(ctx, 0, -96 + bob, isHovered);
   ctx.restore();
 }

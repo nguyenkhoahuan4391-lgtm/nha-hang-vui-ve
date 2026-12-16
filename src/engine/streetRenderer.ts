@@ -98,22 +98,30 @@ export function drawFrontStreetAndPerimeter(
   viewH: number,
   buildMode = false,
   seasonId: SeasonId | null = null,
-  activeDraftCategory: FurnitureCatalogItem['category'] | null = null
+  activeDraftCategory: FurnitureCatalogItem['category'] | null = null,
+  overlayOnly = false
 ): void {
   const door = getDoorSpan(gridSize);
   const lampCols = getFixedSidewalkLampTiles(gridSize);
-  const rows: { gy: number; kind: StreetRowKind }[] = [
-    { gy: gridSize, kind: 'patio' },
-    { gy: gridSize + 1, kind: 'patio' },
-    { gy: gridSize + 2, kind: 'sidewalk' },
-    { gy: gridSize + 3, kind: 'sidewalk' },
-    { gy: gridSize + 4, kind: 'road_top' },
-    { gy: gridSize + 5, kind: 'road_bottom' },
-    { gy: gridSize + 6, kind: 'curb_lawn' },
-  ];
+  const rows: { gy: number; kind: StreetRowKind }[] = overlayOnly
+    ? [
+        { gy: gridSize, kind: 'patio' },
+        { gy: gridSize + 1, kind: 'patio' },
+        { gy: gridSize + 2, kind: 'sidewalk' },
+        { gy: gridSize + 3, kind: 'sidewalk' },
+      ]
+    : [
+        { gy: gridSize, kind: 'patio' },
+        { gy: gridSize + 1, kind: 'patio' },
+        { gy: gridSize + 2, kind: 'sidewalk' },
+        { gy: gridSize + 3, kind: 'sidewalk' },
+        { gy: gridSize + 4, kind: 'road_top' },
+        { gy: gridSize + 5, kind: 'road_bottom' },
+        { gy: gridSize + 6, kind: 'curb_lawn' },
+      ];
 
-  const minGx = -14;
-  const maxGx = gridSize + KITCHEN_DEPTH + 14;
+  const minGx = overlayOnly ? 0 : -14;
+  const maxGx = overlayOnly ? gridSize - 1 : gridSize + KITCHEN_DEPTH + 14;
 
   for (const row of rows) {
     for (let gx = minGx; gx <= maxGx; gx++) {
@@ -129,9 +137,11 @@ export function drawFrontStreetAndPerimeter(
       const inPlayerCols = gx >= 0 && gx < gridSize;
       const isPlayerDiningTile = row.kind === 'patio' && inPlayerCols;
       const isPlayerDecorTile = row.kind === 'sidewalk' && inPlayerCols;
-      const tileKind = isPlayerDiningTile ? 'patio' : row.kind === 'patio' ? 'sidewalk' : row.kind;
-      const sprite = getStreetTileSprite(tileKind, (gx + row.gy) % 2 === 0);
-      ctx.drawImage(sprite, top.wx - HALF_W - 4, top.wy + 6);
+      if (!overlayOnly) {
+        const tileKind = isPlayerDiningTile ? 'patio' : row.kind === 'patio' ? 'sidewalk' : row.kind;
+        const sprite = getStreetTileSprite(tileKind, (gx + row.gy) % 2 === 0);
+        ctx.drawImage(sprite, top.wx - HALF_W - 4, top.wy + 6);
+      }
 
       if (buildMode && isPlayerDiningTile) {
         if (isDoorGx(gridSize, gx)) {
@@ -159,6 +169,8 @@ export function drawFrontStreetAndPerimeter(
       }
     }
   }
+
+  if (overlayOnly) return;
 
   drawSidewalkCurbs3D(ctx, gridSize, minGx, maxGx);
   drawLowPerimeterWallsWithDoorCutout(ctx, gridSize, door, wallItem, seasonId);

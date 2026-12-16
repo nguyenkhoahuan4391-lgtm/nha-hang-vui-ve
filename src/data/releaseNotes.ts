@@ -10,13 +10,10 @@ export interface ReleaseNoteEntry {
 }
 
 export const LATEST_RELEASE: ReleaseNoteEntry = {
-  version: 'v2.2.0',
+  version: 'v2.2.1',
   date: '16/12/2026',
   changes: [
-    'Mở rộng phòng Nhà bếp riêng gắn liền bên hông phải quán (sâu 5 ô, tự giãn 8–46 ô, cửa thông 2 ô) & tự động dời bếp Save cũ bảo toàn 100% món đang nấu/chín.',
-    'Bổ sung công tắc Tự động nấu thông minh 4 bộ lọc (Ngẫu nhiên, Ưu tiên lãi cao, Nấu nhanh ≤ 5p, Nấu lâu > 5p) chống trùng món và an toàn đáy nợ -500 Xu.',
-    'Thêm nút Bán vật phẩm trong Kho đồ (chọn số lượng, hoàn 50% giá mua hoặc 50% giá Hòm mở ra món độc quyền, kèm xác nhận chống bấm nhầm).',
-    'Bổ sung 30 món ăn mới vẽ tay độc lập (nâng thực đơn cơ bản 200 ➔ 230 món, nối dài tới Lv.95) & tăng thêm +10% số lượng thành phẩm lẫn tiền vốn nấu.',
-    'Ra mắt 2 Hòm Kho Báu mới theo chuẩn chống trượt sức mạnh: Hòm Dạ Tiệc Paris (9.000 Xu) & Hòm Đêm Kyoto (9.500 Xu) cùng 8 vật phẩm/nhân viên độc quyền mới.',
+    'Sửa triệt để lỗi Đầu bếp không lấy được món ở các bếp xếp phía trong phòng Nhà bếp: hỗ trợ với tới cụm bếp sâu 4–5 ô, ưu tiên bưng FIFO theo thời gian chín và tự chừa lối đi thoáng khi di chuyển bếp từ Save cũ.',
+    'Tối ưu toàn diện hiệu năng 60 FPS mà vẫn giữ nguyên 100% độ sắc nét đồ họa 2.5D: bake nền tĩnh bằng OffscreenCanvas, cache sprite bóng đổ & nhãn sàn (0 gradient/frame), nâng cấp A* Binary Min-Heap không cấp phát rác, và cắt giảm triệt để React re-render thừa.',
   ],
 };

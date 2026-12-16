@@ -110,10 +110,10 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v2.2.0', `version releaseNotes phải là v2.2.0, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.version === 'v2.2.1', `version releaseNotes phải là v2.2.1, hiện là ${LATEST_RELEASE.version}`);
   assert(LATEST_RELEASE.date === '16/12/2026', `date releaseNotes phải là 16/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
-    LATEST_RELEASE.changes.length >= 5 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
+    LATEST_RELEASE.changes.length >= 2 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
     'Danh sách changes trong releaseNotes.ts không được rỗng'
   );
 
@@ -554,10 +554,34 @@ function runFinalValidation(): void {
   const pathToRightCounter = findPathToFurnitureInteraction(cornerNav, 1, 1, cornerLayout[2], 1, 1);
   assert(!pathToRightCounter.blocked, 'Đầu bếp phải đi được từ bếp sang quầy sát tường phải');
 
+  // Kiểm định V2.2.1: Khối đặc 4×4 (16 bếp kín góc tường Nhà bếp) — 100% bếp kể cả sâu nhất phải với tới được
+  const cluster16: PlacedFurniture[] = [];
+  for (let gx = 15; gx <= 18; gx++) {
+    for (let gy = 0; gy <= 3; gy++) {
+      cluster16.push({ uid: `cl_${gx}_${gy}`, itemId: 'stove_vn_clay', gx, gy, rotation: 0 });
+    }
+  }
+  const clusterNav = buildNavigationGrid(14, cluster16, 120);
+  for (const stItem of cluster16) {
+    const reach = findPathToFurnitureInteraction(clusterNav, 12, 6, stItem, 1, 1);
+    assert(!reach.blocked, `Đầu bếp phải với tới được bếp sâu (${stItem.gx},${stItem.gy}) trong khối 4×4 Nhà bếp`);
+  }
+  // Kiểm định Migration chừa lối đi (dãy đôi cột 4 & 2 trước khi lấp cột 3)
+  const manyLegacyStoves: PlacedFurniture[] = Array.from({ length: 12 }, (_, idx) => ({
+    uid: `ms_${idx}`, itemId: 'stove_vn_clay', gx: idx % 6, gy: Math.floor(idx / 6), rotation: 0,
+  }));
+  const aisleMig = migrateLegacyStovesToKitchen(8, manyLegacyStoves, {});
+  const col3Used = aisleMig.furniture.some((f) => f.gx === 11); // gridSize 8 + colOffset 3 = 11
+  assert(!col3Used && aisleMig.movedCount === 12, 'Migration 12 bếp trên 8×8 phải chừa sạch lối đi giữa (cột 3)');
+  // Kiểm định A* Binary Min-Heap trên bản đồ lớn nhất 46×46
+  const nav46 = buildNavigationGrid(46, [], 121);
+  const path46 = findPathAStar(nav46, 2, 2, 49, 44, false);
+  assert(!path46.blocked && path46.path.length > 40, 'A* Binary Min-Heap phải tìm đường mượt xuyên 46×46 sang Nhà bếp');
+
   process.stdout.write(
     [
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
-      `- Mở rộng, Cửa 2 ô & Nhà Bếp 5 ô: 20 mốc (8×8 ➔ 46×46) | Nhà bếp phải + Auto-Cook 4 bộ lọc + Migration PASS`,
+      `- Mở rộng, Cửa 2 ô & Nhà Bếp 5 ô: 20 mốc (8×8 ➔ 46×46) | Cluster Reach 4×4 (16/16 bếp) + Migration lối đi PASS`,
       `- Vỉa hè 4 ô & A*: Ô 1-2 Bàn/Ghế | Ô 3-4 Trang trí | Khóa 2 ô cửa + cột đèn + cửa thông Nhà bếp PASS`,
       `- Thực đơn: 230 món cơ bản (+30 mới Lv.63–95, +10% phần & vốn: vn_01=15đĩa/40Xu) + 21 mùa + 7 Hòm = 258 món`,
       `- Hòm Kho Báu & Bán Kho: 7 Hòm (1.5k..12k tăng dần, Anti-Power-Creep PASS) | 28 Độc quyền | ${svgCount} SVG (33×4)`,

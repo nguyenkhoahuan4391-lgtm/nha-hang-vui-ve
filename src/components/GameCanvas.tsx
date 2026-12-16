@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { KITCHEN_DEPTH, SIDEWALK_OUTDOOR_ROWS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import {
@@ -10,7 +10,7 @@ import { findHazardAtTile } from '../engine/hazardRenderer';
 import { tileCenterToWorld, worldToGridTile } from '../engine/isoMath';
 import { findFurnitureAtTile, renderFullRestaurantScene } from '../engine/sceneRenderer';
 import { RestaurantSimulation, type SimulationCallbacks } from '../engine/sceneSimulation';
-import { gameActions, useGameStore } from '../store/useGameStore';
+import { gameActions, getGameState, useGameStore } from '../store/useGameStore';
 import type { CameraBridgeHandle } from './TutorialOverlay';
 
 // ============================================================================
@@ -40,22 +40,18 @@ const SIM_CALLBACKS: SimulationCallbacks = {
 export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const simRef = useRef<RestaurantSimulation>(new RestaurantSimulation());
-  const stateSnapshot = useGameStore((s) => s);
-  const latestStateRef = useRef(stateSnapshot);
-  latestStateRef.current = stateSnapshot;
-
-  const [hoveredGachaBooth, setHoveredGachaBooth] = useState(false);
+  // Chỉ subscribe đúng gridSize (không subscribe toàn store -> 0 React re-render trong vòng lặp game)
+  const gridSize = useGameStore((s) => s.gridSize);
   const hoveredGachaRef = useRef(false);
-  hoveredGachaRef.current = hoveredGachaBooth;
 
-  const camRef = useRef<CameraState>(createCameraForGrid(stateSnapshot.gridSize, window.innerHeight < 500));
+  const camRef = useRef<CameraState>(createCameraForGrid(gridSize, window.innerHeight < 500));
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const dragStartRef = useRef<{ x: number; y: number; moved: boolean }>({ x: 0, y: 0, moved: false });
   const pinchDistRef = useRef<number | null>(null);
 
   useEffect(() => {
-    camRef.current = createCameraForGrid(stateSnapshot.gridSize, window.innerHeight < 500);
-  }, [stateSnapshot.gridSize]);
+    camRef.current = createCameraForGrid(gridSize, window.innerHeight < 500);
+  }, [gridSize]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -78,11 +74,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         const rect = canvas.getBoundingClientRect();
         camRef.current = zoomCameraAtScreenPoint(
           camRef.current, camRef.current.zoom * factor,
-          rect.width * 0.5, rect.height * 0.5, rect.width, rect.height, latestStateRef.current.gridSize
+          rect.width * 0.5, rect.height * 0.5, rect.width, rect.height, getGameState().gridSize
         );
       },
       resetView() {
-        camRef.current = createCameraForGrid(latestStateRef.current.gridSize, window.innerHeight < 500);
+        camRef.current = createCameraForGrid(getGameState().gridSize, window.innerHeight < 500);
       },
       getTileScreenPos(gx: number, gy: number) {
         const canvas = canvasRef.current;
@@ -93,7 +89,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         return { sx: rect.left + scr.sx, sy: rect.top + scr.sy };
       },
       getTableDiningInfo(tableUid: string) {
-        return simRef.current.getTableDiningInfo(tableUid, latestStateRef.current.furniture);
+        return simRef.current.getTableDiningInfo(tableUid, getGameState().furniture);
       },
     };
   }, [cameraActionRef]);
@@ -119,7 +115,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
 
         const ctx = canvas.getContext('2d');
         if (ctx && viewW > 0 && viewH > 0) {
-          const st = latestStateRef.current;
+          const st = getGameState();
           const sim = simRef.current;
           const nowWall = Date.now();
           const isGoldenHour = st.goldenHourUntil > nowWall;
@@ -153,7 +149,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     const rect = e.currentTarget.getBoundingClientRect();
     camRef.current = zoomCameraAtScreenPoint(
       camRef.current, camRef.current.zoom * (e.deltaY < 0 ? 1.12 : 0.89),
-      e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height, latestStateRef.current.gridSize
+      e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height, getGameState().gridSize
     );
   };
 
@@ -176,7 +172,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const prev = pointersRef.current.get(e.pointerId);
-    const curSize = latestStateRef.current.gridSize;
+    const curState = getGameState();
+    const curSize = curState.gridSize;
 
     if (prev && pointersRef.current.size === 1) {
       const dx = e.clientX - prev.x;
@@ -218,11 +215,20 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
           (tile.gx <= maxPlaceGx && tile.gy < curSize));
       gameActions.setHoveredTile(inPlaceZone ? tile : null);
       const onBooth =
-        latestStateRef.current.draft.mode === 'none' &&
-        !latestStateRef.current.buildMode &&
+        curState.draft.mode === 'none' &&
+        !curState.buildMode &&
         isWorldPointOnGachaBooth(world.wx, world.wy, curSize);
-      if (onBooth !== hoveredGachaRef.current) setHoveredGachaBooth(onBooth);
-      if (latestStateRef.current.draft.mode !== 'none') {
+      hoveredGachaRef.current = onBooth;
+      const isInteractiveCursor =
+        onBooth ||
+        (inPlaceZone &&
+          (Boolean(findHazardAtTile(curState.floorHazards, tile.gx, tile.gy)) ||
+            Boolean(findFurnitureAtTile(curState.furniture, tile.gx, tile.gy))));
+      const nextCursor = isInteractiveCursor ? 'pointer' : 'grab';
+      if (e.currentTarget.style.cursor !== nextCursor) {
+        e.currentTarget.style.cursor = nextCursor;
+      }
+      if (curState.draft.mode !== 'none') {
         const clampedY = Math.min(maxPlaceGy, Math.max(0, tile.gy));
         const clampedX = Math.min(clampedY < curSize ? maxPlaceGx : curSize - 1, Math.max(0, tile.gx));
         gameActions.updateDraftHover(clampedX, clampedY, false);
@@ -237,7 +243,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     if (pointersRef.current.size < 2) pinchDistRef.current = null;
     if (!wasTap) return;
 
-    const st = latestStateRef.current;
+    const st = getGameState();
     const curSize = st.gridSize;
     const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camRef.current, rect.width, rect.height);
     const tile = worldToGridTile(world.wx, world.wy);
@@ -290,14 +296,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     if (st.inspectedFurnitureUid) gameActions.setInspectedFurniture(null);
   };
 
-  const hover = stateSnapshot.hoveredTile;
-  const hasInteractiveHover = Boolean(
-    hoveredGachaBooth ||
-      (hover &&
-        (findHazardAtTile(stateSnapshot.floorHazards, hover.gx, hover.gy) ||
-          Boolean(findFurnitureAtTile(stateSnapshot.furniture, hover.gx, hover.gy))))
-  );
-
   return (
     <div className="relative w-full h-full">
       <canvas
@@ -307,9 +305,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        onPointerLeave={() => gameActions.setHoveredTile(null)}
+        onPointerLeave={() => {
+          hoveredGachaRef.current = false;
+          gameActions.setHoveredTile(null);
+        }}
         aria-label="Không gian nhà hàng Isometric 2.5D"
-        className={`block w-full h-full touch-none ${hasInteractiveHover ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'}`}
+        className="block w-full h-full touch-none cursor-grab active:cursor-grabbing"
       />
     </div>
   );

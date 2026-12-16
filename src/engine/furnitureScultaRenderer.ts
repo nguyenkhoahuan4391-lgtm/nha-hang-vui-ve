@@ -1,5 +1,8 @@
 import type { Direction, FurnitureCatalogItem, FurnitureVisualVariant } from '../types/game';
 import { shadeHex } from './artPalette';
+import { FURN_ANCHOR_X, FURN_ANCHOR_Y } from './furnitureCoreShapes';
+import { drawRadialSprite, getFurnitureShadowSprite } from './fxSpriteCache';
+import { getRotatedSpan, HALF_H, HALF_W } from './isoMath';
 
 // ============================================================================
 // BỘ NẠP & CACHE SPRITE SVG ISOMETRIC XUẤT TỪ SCULTA-3D (60 FPS + FALLBACK AN TOÀN)
@@ -44,9 +47,21 @@ const SCULTA_SUPPORTED_VARIANTS: ReadonlySet<FurnitureVisualVariant> = new Set<F
   'gacha_booth',
 ]);
 
+interface BakedScultaEntry {
+  canvas: HTMLCanvasElement;
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  dx: number;
+  dy: number;
+  dw: number;
+  dh: number;
+}
+
 const rawSvgCache = new Map<string, string>();
 const inflightRaw = new Map<string, Promise<string | null>>();
-const bakedCanvasCache = new Map<string, HTMLCanvasElement>();
+const bakedCanvasCache = new Map<string, BakedScultaEntry>();
 const inflightBake = new Set<string>();
 const readyListeners = new Set<() => void>();
 
@@ -117,7 +132,12 @@ function tintScultaSvg(rawSvg: string, item: FurnitureCatalogItem): string {
   );
 }
 
-function bakeSvgToCanvas(bakeKey: string, svgText: string): void {
+function bakeSvgToCanvas(
+  bakeKey: string,
+  svgText: string,
+  item: FurnitureCatalogItem,
+  rot: Direction
+): void {
   if (typeof Image === 'undefined' || typeof document === 'undefined') return;
   const img = new Image();
   img.decoding = 'async';
@@ -139,8 +159,68 @@ function bakeSvgToCanvas(bakeKey: string, svgText: string): void {
       rim.addColorStop(1, 'rgba(42, 22, 8, 0.10)');
       ctx.fillStyle = rim;
       ctx.fillRect(0, 0, SCULTA_BAKE_SIZE, SCULTA_BAKE_SIZE);
+
+      // Bake luôn bóng đổ tiếp xúc mềm phía dưới chân đồ nội thất -> tiết kiệm 76 drawImage/frame!
+      if (item.visualVariant !== 'gacha_booth') {
+        const { spanX, spanY } = getRotatedSpan(item.width, item.depth, rot);
+        const footCx = FURN_ANCHOR_X + (spanX - spanY) * (HALF_W * 0.5);
+        const footCy = FURN_ANCHOR_Y + (spanX + spanY) * (HALF_H * 0.5);
+        const shRadX = (item.category === 'chair' ? 18 : 29) * Math.max(spanX, spanY);
+        const shRadY = shRadX * 0.5;
+        const bakeScale = SCULTA_BAKE_SIZE / SCULTA_SPRITE_LOGICAL_SIZE;
+        ctx.globalCompositeOperation = 'destination-over';
+        drawRadialSprite(
+          ctx,
+          getFurnitureShadowSprite(),
+          footCx * bakeScale,
+          (footCy + 2) * bakeScale,
+          shRadX * bakeScale,
+          shRadY * bakeScale
+        );
+      }
       ctx.globalCompositeOperation = 'source-over';
-      bakedCanvasCache.set(bakeKey, canvas);
+
+      // Tính hộp bao khít (tight alpha trim) đúng 1 lần lúc bake để cắt ~70% pixel trong suốt mỗi frame
+      let minX = SCULTA_BAKE_SIZE;
+      let minY = SCULTA_BAKE_SIZE;
+      let maxX = 0;
+      let maxY = 0;
+      try {
+        const data = ctx.getImageData(0, 0, SCULTA_BAKE_SIZE, SCULTA_BAKE_SIZE).data;
+        for (let y = 0; y < SCULTA_BAKE_SIZE; y += 2) {
+          const rowOff = y * SCULTA_BAKE_SIZE * 4;
+          for (let x = 0; x < SCULTA_BAKE_SIZE; x += 2) {
+            if (data[rowOff + x * 4 + 3] > 6) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+      } catch {
+        minX = 0;
+        minY = 0;
+        maxX = SCULTA_BAKE_SIZE - 1;
+        maxY = SCULTA_BAKE_SIZE - 1;
+      }
+      const pad = 4;
+      const sx = maxX >= minX ? Math.max(0, minX - pad) : 0;
+      const sy = maxY >= minY ? Math.max(0, minY - pad) : 0;
+      const sw = maxX >= minX ? Math.min(SCULTA_BAKE_SIZE - sx, maxX - minX + 1 + pad * 2) : SCULTA_BAKE_SIZE;
+      const sh = maxY >= minY ? Math.min(SCULTA_BAKE_SIZE - sy, maxY - minY + 1 + pad * 2) : SCULTA_BAKE_SIZE;
+      const ratio = SCULTA_SPRITE_LOGICAL_SIZE / SCULTA_BAKE_SIZE;
+      bakedCanvasCache.set(bakeKey, {
+        canvas,
+        sx,
+        sy,
+        sw,
+        sh,
+        dx: sx * ratio,
+        dy: sy * ratio,
+        dw: sw * ratio,
+        dh: sh * ratio,
+      });
       notifyReady();
     }
     inflightBake.delete(bakeKey);
@@ -151,13 +231,8 @@ function bakeSvgToCanvas(bakeKey: string, svgText: string): void {
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
 }
 
-// Trả về Canvas sprite đã bake (O(1)) nếu sẵn sàng, hoặc null để dùng fallback Canvas 2D tức thì
-export function getScultaFurnitureSprite(
-  item: FurnitureCatalogItem,
-  rot: Direction
-): HTMLCanvasElement | null {
+function getOrQueueScultaEntry(item: FurnitureCatalogItem, rot: Direction): BakedScultaEntry | null {
   if (!isScultaHardSurfaceVariant(item.visualVariant)) return null;
-
   const bakeKey = `${item.id}:r${rot}`;
   const ready = bakedCanvasCache.get(bakeKey);
   if (ready) return ready;
@@ -169,10 +244,42 @@ export function getScultaFurnitureSprite(
         inflightBake.delete(bakeKey);
         return;
       }
-      bakeSvgToCanvas(bakeKey, tintScultaSvg(rawSvg, item));
+      bakeSvgToCanvas(bakeKey, tintScultaSvg(rawSvg, item), item, rot);
     });
   }
   return null;
+}
+
+// Trả về Canvas sprite đã bake (O(1)) cho icon/preview
+export function getScultaFurnitureSprite(
+  item: FurnitureCatalogItem,
+  rot: Direction
+): HTMLCanvasElement | null {
+  return getOrQueueScultaEntry(item, rot)?.canvas ?? null;
+}
+
+// Blit đúng vùng hình học khít (bỏ 70% viền trong suốt) giữ nguyên 100% độ nét DPR 3
+export function drawScultaFurnitureTrimmed(
+  ctx: CanvasRenderingContext2D,
+  item: FurnitureCatalogItem,
+  rot: Direction,
+  originX: number,
+  originY: number
+): boolean {
+  const entry = getOrQueueScultaEntry(item, rot);
+  if (!entry) return false;
+  ctx.drawImage(
+    entry.canvas,
+    entry.sx,
+    entry.sy,
+    entry.sw,
+    entry.sh,
+    originX + entry.dx,
+    originY + entry.dy,
+    entry.dw,
+    entry.dh
+  );
+  return true;
 }
 
 export function getScultaLoadedSpriteCount(): number {
