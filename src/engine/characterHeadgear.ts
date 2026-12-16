@@ -59,6 +59,83 @@ export function drawAgentHeadgear(
     return;
   }
 
+  if (agent.exclusiveSkillId === 'arthur_platinum_aura') {
+    // Mũ Bếp Trưởng Chỉ Huy Bạch Kim đính ngọc bích của Tổng Quản Arthur
+    ctx.fillStyle = '#F8FAFC';
+    ctx.beginPath();
+    ctx.arc(hx - 6, hy - 20, 7, 0, Math.PI * 2);
+    ctx.arc(hx + 6, hy - 20, 7, 0, Math.PI * 2);
+    ctx.arc(hx, hy - 24, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.7, '#047857');
+    ctx.fillStyle = '#10B981';
+    ctx.beginPath();
+    ctx.roundRect(hx - 11, hy - 15.5, 22, 5.5, 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.4, ART_PALETTE.outlineDark);
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.arc(hx, hy - 13, 2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  if (agent.exclusiveSkillId === 'minjae_direct_table') {
+    // Băng đô đầu bếp Hanok đỏ-đen của Bếp Trưởng Min-Jae Seoul
+    ctx.fillStyle = '#1E1B4B';
+    ctx.beginPath();
+    ctx.roundRect(hx - 11.5, hy - 15, 23, 5, 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.4, '#EF4444');
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(hx, hy - 12.5, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  if (agent.exclusiveSkillId === 'elena_combo3_tip') {
+    // Băng đô lam ngọc Địa Trung Hải của Quý Cô Elena Santorini
+    ctx.fillStyle = '#0284C7';
+    ctx.beginPath();
+    ctx.ellipse(hx, hy - 13.5, 11.5, 3.8, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.3, '#FFFFFF');
+    ctx.fillStyle = '#FDE047';
+    ctx.beginPath();
+    ctx.arc(hx + 7, hy - 15, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  if (agent.exclusiveSkillId === 'minhchau_clean_fortune') {
+    // Trâm phượng hoàng vàng 24K của Tổng Quản Minh Châu
+    ctx.fillStyle = '#991B1B';
+    ctx.beginPath();
+    ctx.ellipse(hx, hy - 15, 10, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.5, '#FACC15');
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.moveTo(hx - 5, hy - 18);
+    ctx.lineTo(hx, hy - 25);
+    ctx.lineTo(hx + 5, hy - 18);
+    ctx.closePath();
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.2, ART_PALETTE.outlineDark);
+    return;
+  }
+
+  if (agent.exclusiveSkillId === 'mai_lemongrass_exp') {
+    // Khăn trùm đầu tím hoa vàng của Chị Mai Chợ Đêm
+    ctx.fillStyle = '#9333EA';
+    ctx.beginPath();
+    ctx.roundRect(hx - 11.5, hy - 15, 23, 5.5, 2.5);
+    ctx.fill();
+    strokeHandDrawn(ctx, 1.4, '#FDE047');
+    return;
+  }
+
   if (agent.exclusiveSkillId === 'kenji_dual_prep') {
     // Băng đô trắng viền chỉ vàng của Nghệ Nhân Kenji Kyoto
     ctx.fillStyle = '#FFFFFF';

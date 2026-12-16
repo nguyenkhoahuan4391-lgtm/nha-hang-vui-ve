@@ -1,4 +1,4 @@
-import { AlertTriangle, Coins, Hammer, MapPin, Minus, Package, Plus, Sparkles } from 'lucide-react';
+import { AlertTriangle, Coins, Hammer, Lock, MapPin, Minus, Package, Plus, Sparkles } from 'lucide-react';
 import React, { useState } from 'react';
 import { CATALOG_MAP } from '../../constants/starterData';
 import { GACHA_RARITY_META } from '../../data/gachaBoxes';
@@ -16,6 +16,7 @@ import {
 import {
   buildRareSellConfirmMessage,
   getInventoryItemSellPrice,
+  isInventoryItemLockedFromSale,
   needsRareSellConfirmation,
 } from '../../utils/inventorySell';
 import { FurnitureArtwork } from '../FurnitureArtwork';
@@ -47,8 +48,8 @@ export const InventoryModal: React.FC = () => {
       Boolean(entry.meta)
     )
     .sort((a, b) => {
-      const rarA = a.meta.gachaRarity ? 0 : 1;
-      const rarB = b.meta.gachaRarity ? 0 : 1;
+      const rarA = a.meta.isAchievementExclusive ? 0 : a.meta.gachaRarity ? 1 : 2;
+      const rarB = b.meta.isAchievementExclusive ? 0 : b.meta.gachaRarity ? 1 : 2;
       if (rarA !== rarB) return rarA - rarB;
       return a.meta.unlockLevel - b.meta.unlockLevel || a.meta.priceCoins - b.meta.priceCoins;
     });
@@ -171,6 +172,7 @@ export const InventoryModal: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {storedItems.map(({ meta, count }) => {
+              const isLockedSale = isInventoryItemLockedFromSale(meta);
               const rm =
                 meta.gachaRarity && meta.gachaRarity !== 'common'
                   ? GACHA_RARITY_META[meta.gachaRarity]
@@ -178,16 +180,22 @@ export const InventoryModal: React.FC = () => {
               const origin = getFurnitureOriginBadge(meta);
               const chips = getFurnitureStatChips(meta);
               const unitSell = getInventoryItemSellPrice(meta);
-              const isPickingQty = sellingId === meta.id && count > 1;
+              const isPickingQty = !isLockedSale && sellingId === meta.id && count > 1;
               const clampedQty = Math.min(count, Math.max(1, sellQty));
 
               return (
                 <div
                   key={meta.id}
                   data-testid={`inv-card-${meta.id}`}
-                  style={rm ? { borderColor: rm.border, backgroundColor: rm.bg } : undefined}
+                  style={
+                    isLockedSale
+                      ? { borderColor: '#10B981', backgroundColor: '#ECFDF5' }
+                      : rm
+                        ? { borderColor: rm.border, backgroundColor: rm.bg }
+                        : undefined
+                  }
                   className={`rounded-2xl p-2.5 border-2 border-[#5C3A21]/35 bg-white flex flex-col justify-between gap-2 ${
-                    rm ? 'ring-1 ring-inset ring-white/75' : ''
+                    rm || isLockedSale ? 'ring-1 ring-inset ring-white/75' : ''
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
@@ -267,18 +275,27 @@ export const InventoryModal: React.FC = () => {
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#5C3A21]/15">
-                      <button
-                        type="button"
-                        data-testid={`inv-sell-btn-${meta.id}`}
-                        onClick={() => handleOpenSell(meta, count)}
-                        className="min-h-8 px-2.5 rounded-xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#9A3412] border border-[#D97706] text-xs font-extrabold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Coins className="w-3.5 h-3.5" /> Bán (+{unitSell.toLocaleString('vi-VN')})
-                      </button>
+                      {isLockedSale ? (
+                        <span
+                          data-testid={`inv-sell-locked-${meta.id}`}
+                          className="min-h-8 px-2 py-1 rounded-xl bg-[#D1FAE5] text-[#065F46] border border-[#10B981] text-[10px] font-black inline-flex items-center gap-1"
+                        >
+                          <Lock className="w-3 h-3 shrink-0" /> Quà Thành tựu — Không thể bán
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid={`inv-sell-btn-${meta.id}`}
+                          onClick={() => handleOpenSell(meta, count)}
+                          className="min-h-8 px-2.5 rounded-xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#9A3412] border border-[#D97706] text-xs font-extrabold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Coins className="w-3.5 h-3.5" /> Bán (+{unitSell.toLocaleString('vi-VN')})
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => gameActions.startPlaceFromInventory(meta.id)}
-                        className="min-h-8 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white border border-[#4A2E1B] text-xs font-extrabold flex items-center gap-1 cursor-pointer"
+                        className="min-h-8 px-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white border border-[#4A2E1B] text-xs font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
                       >
                         <Hammer className="w-3.5 h-3.5" /> Đặt ra quán
                       </button>

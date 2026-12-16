@@ -14,7 +14,12 @@ export function findSourceGachaBoxForItem(itemId: string) {
   );
 }
 
+export function isInventoryItemLockedFromSale(item: FurnitureCatalogItem): boolean {
+  return Boolean(item.isAchievementExclusive);
+}
+
 export function getInventoryItemSellPrice(item: FurnitureCatalogItem): number {
+  if (item.isAchievementExclusive) return 0;
   if (item.gachaRarity && item.gachaRarity !== 'common') {
     const sourceBox = findSourceGachaBoxForItem(item.id);
     if (sourceBox) {

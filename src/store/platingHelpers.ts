@@ -6,8 +6,10 @@ import {
   FIVE_STAR_ZING_STAR_REWARD,
 } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
+import { applyAwakeningUnitPrice } from '../engine/dishAwakening';
 import type {
   CounterSlotState,
+  DishAwakeningBranch,
   PlacedFurniture,
   RecipeDef,
   RecipeMastery,
@@ -97,7 +99,8 @@ export function computeSplitBatchPlatingPlan(
   furniture: readonly PlacedFurniture[],
   staff: readonly StaffMember[],
   recipeMastery: Readonly<Record<string, RecipeMastery>>,
-  byStaffId?: string
+  byStaffId?: string,
+  awakenedDishes?: Readonly<Record<string, DishAwakeningBranch>>
 ): SplitBatchPlatingPlan | null {
   const st = stove.stoveState;
   if (!st || !isStovePlatableStatus(st.status) || st.servingsReady <= 0) return null;
@@ -133,7 +136,9 @@ export function computeSplitBatchPlatingPlan(
     fireBoostedStoveUid = skill.fireBoostedStoveUid;
 
     isFirstCook = prevCooks === 0;
-    const masteryDelta = recipe.exclusivePassive === 'pho_hot_stone' ? 1.5 : 1;
+    const stovePassive = CATALOG_MAP.get(stove.itemId)?.passiveId;
+    const eternalBonus = stovePassive === 'ach_eternal_flame_star' ? 1 : 0;
+    const masteryDelta = (recipe.exclusivePassive === 'pho_hot_stone' ? 1.5 : 1) + eternalBonus;
     nextMastery = evaluateMasteryProgress(recipe.cookTimeSec, prevCooks + masteryDelta);
     hitFiveStarFirstTime = (prevMastery?.starLevel ?? 1) < 5 && nextMastery.starLevel === 5;
     gainedExp = isFirstCook ? recipe.expReward * FIRST_COOK_EXP_MULTIPLIER : recipe.expReward;
@@ -145,7 +150,10 @@ export function computeSplitBatchPlatingPlan(
   const movedNow = Math.min(freeSpace, totalAvailable);
   const leftover = totalAvailable - movedNow;
 
-  const baseUnitPrice = calculateStarUnitPrice(recipe.basePricePerPlate, nextMastery.starLevel);
+  const baseUnitPrice = applyAwakeningUnitPrice(
+    calculateStarUnitPrice(recipe.basePricePerPlate, nextMastery.starLevel),
+    awakenedDishes?.[recipe.id]
+  );
   const unitPrice =
     counterMeta?.passiveId === 'coral_counter_20'
       ? Math.round(baseUnitPrice * 1.2)
@@ -157,6 +165,10 @@ export function computeSplitBatchPlatingPlan(
 
   const chefMember = byStaffId ? staff.find((m) => m.id === byStaffId) : undefined;
   const isKenjiPrep = chefMember?.exclusiveSkillId === 'kenji_dual_prep';
+  const isPhoenixStove = CATALOG_MAP.get(stove.itemId)?.passiveId === 'phoenix_free_4th_batch';
+  const nextPhoenixCounter = isPhoenixStove
+    ? Math.min(3, (st.phoenixBatchCounter ?? 0) + (isInitialServe ? 1 : 0))
+    : 0;
 
   const nextStoveState: StoveSlotState =
     leftover > 0
@@ -168,6 +180,9 @@ export function computeSplitBatchPlatingPlan(
           status: 'leftover',
           goldenStamped,
           prepDiscountReady: false,
+          queuedRecipeId: st.queuedRecipeId ?? null,
+          phoenixBatchCounter: nextPhoenixCounter,
+          leftoverSince: st.leftoverSince ?? Date.now(),
         }
       : {
           recipeId: null,
@@ -177,6 +192,9 @@ export function computeSplitBatchPlatingPlan(
           status: 'idle',
           goldenStamped: false,
           prepDiscountReady: isKenjiPrep,
+          queuedRecipeId: st.queuedRecipeId ?? null,
+          phoenixBatchCounter: nextPhoenixCounter,
+          leftoverSince: null,
         };
 
   const nextCounterState: CounterSlotState = {

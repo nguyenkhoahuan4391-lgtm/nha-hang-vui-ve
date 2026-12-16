@@ -1,5 +1,7 @@
+import { SCULTA_V222_MODELS } from './scultaGachaModelsV222.mjs';
+
 // ============================================================================
-// 11 BỘ MÔ HÌNH SCULTA-3D ĐỘC BẢN CHO GIAN HÀNG QUAY HÒM & 10 NỘI THẤT HÒM BÁU
+// 27 BỘ MÔ HÌNH SCULTA-3D ĐỘC BẢN CHO GIAN HÀNG QUAY HÒM, 11 HÒM & 4 QUÀ BẠCH KIM
 // Mỗi phần đặt tên tường minh, kín khít watertight & 0 PART_INTERSECTION lint
 // ============================================================================
 
@@ -227,4 +229,5 @@ l5_c_tray = box(0.30, 0.22, 0.02, z0=0.469)
 l6_s_teapot = sphere(0.06, segs=8, at=(0, 0, 0.549))
 `,
   },
+  ...SCULTA_V222_MODELS,
 ];

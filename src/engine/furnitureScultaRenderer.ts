@@ -45,6 +45,18 @@ const SCULTA_SUPPORTED_VARIANTS: ReadonlySet<FurnitureVisualVariant> = new Set<F
   'gacha_lantern_kyoto_moon',
   'gacha_table_kyoto_omakase',
   'gacha_booth',
+  'ach_counter_platinum_crystal',
+  'ach_stove_eternal_flame',
+  'ach_decor_michelin_trophy',
+  'ach_table_triumph_marble',
+  'gacha_decor_bangkok_cart',
+  'gacha_stove_bangkok_wok',
+  'gacha_stove_seoul_hanok',
+  'gacha_decor_seoul_neon',
+  'gacha_counter_santorini',
+  'gacha_table_santorini_dome',
+  'gacha_stove_phoenix_kiln',
+  'gacha_decor_phoenix_screen',
 ]);
 
 interface BakedScultaEntry {

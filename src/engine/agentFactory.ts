@@ -139,6 +139,7 @@ export function syncStaffSceneAgents(
         appearance: member.appearance,
         exclusiveSkillId: member.exclusiveSkillId,
         gachaRarity: member.gachaRarity,
+        isAchievementExclusive: member.isAchievementExclusive,
         bubble: isSleeping ? 'sleep' : prev.bubble === 'sleep' ? null : prev.bubble,
         state: isSleeping ? 'idle' : prev.state,
       };

@@ -52,6 +52,7 @@ export interface StaffMember {
   staminaDrainFactor?: number;
   workEfficiency?: number;
   gachaRarity?: GachaRarity;
+  isAchievementExclusive?: boolean;
   exclusiveSkillId?: ExclusiveStaffSkillId;
   exclusiveSkillName?: string;
   exclusiveSkillDesc?: string;
@@ -90,8 +91,13 @@ export interface SceneAgent {
   platingStoveUid?: string;
   platingSecondStoveUid?: string;
   platingCounterUid?: string;
-  platingPhase?: 'to_stove' | 'to_stove_2' | 'to_counter' | 'to_counter_2';
+  platingPhase?: 'to_stove' | 'to_stove_2' | 'to_counter' | 'to_counter_2' | 'to_direct_table';
+  directTableDeliveredCount?: number;
   isNobleCustomer?: boolean;
+  isAchievementExclusive?: boolean;
+  hadTipApplied?: boolean;
+  tableTipBonusPct?: number;
+  satisfactionPct?: number;
   exclusiveSkillId?: ExclusiveStaffSkillId;
   gachaRarity?: GachaRarity;
   targetCustomerAgentId?: string;

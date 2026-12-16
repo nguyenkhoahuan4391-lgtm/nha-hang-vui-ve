@@ -1,4 +1,4 @@
-import { Archive, Check, Hammer, Move, RotateCw, Trash2, X } from 'lucide-react';
+import { Archive, Check, Hammer, Lock, Move, RotateCw, Trash2, X } from 'lucide-react';
 import React from 'react';
 import { SELL_REFUND_RATIO } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
@@ -129,14 +129,21 @@ export const PlacementToolbar: React.FC = () => {
           <span>Cất kho</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => gameActions.sellSelectedFurniture()}
-          className="min-h-9 px-2.5 rounded-xl bg-[#FFE4E6] hover:bg-[#FECDD3] border border-[#5C3A21] text-xs font-bold text-[#9F1239] flex items-center gap-1 cursor-pointer"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          <span>+{refund.toLocaleString('vi-VN')}</span>
-        </button>
+        {selectedMeta.isAchievementExclusive ? (
+          <span className="min-h-9 px-2.5 rounded-xl bg-[#D1FAE5] border border-[#10B981] text-[11px] font-black text-[#065F46] flex items-center gap-1">
+            <Lock className="w-3.5 h-3.5" />
+            <span>Khóa bán</span>
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => gameActions.sellSelectedFurniture()}
+            className="min-h-9 px-2.5 rounded-xl bg-[#FFE4E6] hover:bg-[#FECDD3] border border-[#5C3A21] text-xs font-bold text-[#9F1239] flex items-center gap-1 cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>+{refund.toLocaleString('vi-VN')}</span>
+          </button>
+        )}
 
         <button
           type="button"

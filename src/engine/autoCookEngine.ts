@@ -1,13 +1,16 @@
 import { CATALOG_MAP, isKitchenTile } from '../constants/starterData';
 import {
   ALL_EXTENDED_RECIPES,
+  checkRecipeUnlocked,
   collectActiveStoveAndCounterDishes,
   isRecipeReadyForNewCook,
+  RECIPE_MAP,
 } from '../data/recipes';
 import { canAffordCookingIngredient } from '../store/financeAndPayroll';
 import type { GameStoreState } from '../store/useGameStore';
 import type {
   AutoCookFilterMode,
+  DishAwakeningBranch,
   PlacedFurniture,
   RecipeDef,
   StaffMember,
@@ -32,16 +35,30 @@ export function computeParisClockAdjacentAura(
   return 0;
 }
 
+export function hasActivePhoenixScreen(furniture: readonly PlacedFurniture[]): boolean {
+  return furniture.some((f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'phoenix_screen_10cost');
+}
+
+export function isPhoenixFreeBatchReady(stove: PlacedFurniture): boolean {
+  const meta = CATALOG_MAP.get(stove.itemId);
+  return meta?.passiveId === 'phoenix_free_4th_batch' && (stove.stoveState?.phoenixBatchCounter ?? 0) >= 3;
+}
+
 export function computeEffectiveStoveCookCost(
   recipe: RecipeDef,
-  stove: PlacedFurniture
+  stove: PlacedFurniture,
+  furniture?: readonly PlacedFurniture[]
 ): number {
+  if (isPhoenixFreeBatchReady(stove)) return 0;
   let cost = recipe.ingredientCost;
   if (recipe.exclusivePassive === 'chicken_hotpot_50cost') {
     cost = Math.max(1, Math.round(cost * 0.5));
   }
   if (stove.stoveState?.prepDiscountReady) {
     cost = Math.max(1, Math.round(cost * 0.7));
+  }
+  if (furniture && hasActivePhoenixScreen(furniture)) {
+    cost = Math.max(1, Math.round(cost * 0.9));
   }
   return cost;
 }
@@ -50,9 +67,10 @@ export function computeEffectiveStoveCookTimeWithAurasMs(
   recipe: RecipeDef,
   stove: PlacedFurniture,
   furniture: readonly PlacedFurniture[],
-  staff: readonly StaffMember[]
+  staff: readonly StaffMember[],
+  awakenedDishes?: Readonly<Record<string, DishAwakeningBranch>>
 ): number {
-  let ms = computeEffectiveCookTimeMs(recipe, stove.itemId, staff);
+  let ms = computeEffectiveCookTimeMs(recipe, stove.itemId, staff, awakenedDishes);
   const adjacentBonus = computeParisClockAdjacentAura(stove, furniture);
   if (adjacentBonus > 0) {
     ms = Math.round(ms * (1 - adjacentBonus));
@@ -63,9 +81,28 @@ export function computeEffectiveStoveCookTimeWithAurasMs(
   return Math.max(10_000, ms);
 }
 
+export function collectPlatinumRestockPriorityIds(
+  furniture: readonly PlacedFurniture[],
+  onStoveIds: ReadonlySet<string>,
+  extraExcludedIds: ReadonlySet<string>
+): string[] {
+  const priority: string[] = [];
+  for (const f of furniture) {
+    if (CATALOG_MAP.get(f.itemId)?.passiveId !== 'ach_platinum_restock') continue;
+    const cs = f.counterState;
+    if (!cs?.recipeId || cs.servingsRemaining <= 0 || cs.servingsRemaining >= 10) continue;
+    if (onStoveIds.has(cs.recipeId) || extraExcludedIds.has(cs.recipeId)) continue;
+    if (!priority.includes(cs.recipeId)) priority.push(cs.recipeId);
+  }
+  return priority;
+}
+
 export function listAutoCookEligibleRecipes(
   mode: AutoCookFilterMode,
-  state: Pick<GameStoreState, 'furniture' | 'level' | 'recipeMastery' | 'ownedGachaRecipes'>,
+  state: Pick<
+    GameStoreState,
+    'furniture' | 'level' | 'recipeMastery' | 'ownedGachaRecipes' | 'ownedAchievementRecipes'
+  >,
   extraExcludedIds: ReadonlySet<string> = new Set(),
   nowDate: Date = new Date()
 ): RecipeDef[] {
@@ -80,7 +117,8 @@ export function listAutoCookEligibleRecipes(
       state.recipeMastery,
       state.ownedGachaRecipes,
       combinedExcluded,
-      nowDate
+      nowDate,
+      state.ownedAchievementRecipes
     )
   );
 
@@ -103,10 +141,32 @@ export function listAutoCookEligibleRecipes(
 
 export function pickNextAutoCookRecipe(
   mode: AutoCookFilterMode,
-  state: Pick<GameStoreState, 'furniture' | 'level' | 'recipeMastery' | 'ownedGachaRecipes'>,
+  state: Pick<
+    GameStoreState,
+    'furniture' | 'level' | 'recipeMastery' | 'ownedGachaRecipes' | 'ownedAchievementRecipes'
+  >,
   extraExcludedIds: ReadonlySet<string> = new Set(),
   nowDate: Date = new Date()
 ): RecipeDef | null {
+  // Ưu tiên số 1: Quầy Pha Lê Bạch Kim (< 10 đĩa) tự gắn cờ ưu tiên nấu bổ sung ngay!
+  const { onStoveIds } = collectActiveStoveAndCounterDishes(state.furniture);
+  const restockIds = collectPlatinumRestockPriorityIds(state.furniture, onStoveIds, extraExcludedIds);
+  for (const id of restockIds) {
+    const rec = RECIPE_MAP.get(id);
+    if (
+      rec &&
+      checkRecipeUnlocked(
+        rec,
+        state.level,
+        state.recipeMastery,
+        state.ownedGachaRecipes,
+        nowDate,
+        state.ownedAchievementRecipes
+      ).unlocked
+    ) {
+      return rec;
+    }
+  }
   const candidates = listAutoCookEligibleRecipes(mode, state, extraExcludedIds, nowDate);
   if (candidates.length === 0) return null;
   if (mode === 'high_profit') return candidates[0];
@@ -145,6 +205,36 @@ export function runAutoCookCycle(
     const meta = CATALOG_MAP.get(stove.itemId);
     if (meta?.category !== 'stove') continue;
     if (!isKitchenTile(state.gridSize, stove.gx, stove.gy)) continue;
+
+    // Bếp Hanok đang nấu & chưa có món chờ -> Tự động xếp sẵn 1 món kế tiếp vào hàng chờ!
+    if (
+      meta.passiveId === 'seoul_hanok_queue' &&
+      stove.stoveState?.status === 'cooking' &&
+      !stove.stoveState.queuedRecipeId
+    ) {
+      const queuedPick = pickNextAutoCookRecipe(
+        state.autoCookFilter,
+        {
+          furniture: nextFurniture,
+          level: state.level,
+          recipeMastery: state.recipeMastery,
+          ownedGachaRecipes: state.ownedGachaRecipes,
+          ownedAchievementRecipes: state.ownedAchievementRecipes,
+        },
+        pickedThisTick,
+        nowDate
+      );
+      if (queuedPick) {
+        nextFurniture[i] = {
+          ...stove,
+          stoveState: { ...stove.stoveState, queuedRecipeId: queuedPick.id },
+        };
+        pickedThisTick.add(queuedPick.id);
+        startedCount += 1;
+      }
+      continue;
+    }
+
     if (stove.stoveState && stove.stoveState.status !== 'idle') continue;
 
     const chosen = pickNextAutoCookRecipe(
@@ -154,14 +244,16 @@ export function runAutoCookCycle(
         level: state.level,
         recipeMastery: state.recipeMastery,
         ownedGachaRecipes: state.ownedGachaRecipes,
+        ownedAchievementRecipes: state.ownedAchievementRecipes,
       },
       pickedThisTick,
       nowDate
     );
     if (!chosen) break;
 
-    const effectiveCost = computeEffectiveStoveCookCost(chosen, stove);
-    if (!canAffordCookingIngredient(runningCoins, effectiveCost)) {
+    const freePhoenix = isPhoenixFreeBatchReady(stove);
+    const effectiveCost = computeEffectiveStoveCookCost(chosen, stove, nextFurniture);
+    if (effectiveCost > 0 && !canAffordCookingIngredient(runningCoins, effectiveCost)) {
       pausedByDebt = true;
       continue;
     }
@@ -174,9 +266,10 @@ export function runAutoCookCycle(
       chosen,
       stove,
       nextFurniture,
-      state.staff
+      state.staff,
+      state.awakenedDishes
     );
-    const servings = computeBatchServings(chosen, state.recipeMastery);
+    const servings = computeBatchServings(chosen, state.recipeMastery, state.awakenedDishes, stove.itemId);
 
     nextFurniture[i] = {
       ...stove,
@@ -188,6 +281,9 @@ export function runAutoCookCycle(
         status: 'cooking',
         goldenStamped: false,
         prepDiscountReady: false,
+        queuedRecipeId: stove.stoveState?.queuedRecipeId ?? null,
+        phoenixBatchCounter: freePhoenix ? 0 : (stove.stoveState?.phoenixBatchCounter ?? 0),
+        leftoverSince: null,
       },
     };
     pickedThisTick.add(chosen.id);

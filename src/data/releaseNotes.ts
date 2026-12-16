@@ -10,10 +10,11 @@ export interface ReleaseNoteEntry {
 }
 
 export const LATEST_RELEASE: ReleaseNoteEntry = {
-  version: 'v2.2.1',
+  version: 'v2.2.2',
   date: '16/12/2026',
   changes: [
-    'Sửa triệt để lỗi Đầu bếp không lấy được món ở các bếp xếp phía trong phòng Nhà bếp: hỗ trợ với tới cụm bếp sâu 4–5 ô, ưu tiên bưng FIFO theo thời gian chín và tự chừa lối đi thoáng khi di chuyển bếp từ Save cũ.',
-    'Tối ưu toàn diện hiệu năng 60 FPS mà vẫn giữ nguyên 100% độ sắc nét đồ họa 2.5D: bake nền tĩnh bằng OffscreenCanvas, cache sprite bóng đổ & nhãn sàn (0 gradient/frame), nâng cấp A* Binary Min-Heap không cấp phát rác, và cắt giảm triệt để React re-render thừa.',
+    'Bổ sung 10 Thành tựu Khó ngay trong bảng Thành tựu hiện có (70 mốc) kèm 6 Quà Độc Quyền Bạch Kim/Ngọc Bích khóa bán cứng (Quầy Pha Lê 75 đĩa, Bếp Lửa Vĩnh Cửu, Cúp Michelin, Bàn Khải Hoàn 6 chỗ, Tháp Hải Sản & Tổng Quản Arthur).',
+    'Ra mắt Hệ thống Tinh Luyện Món Ăn 3 Nhánh khi đạt 5★: chọn vĩnh viễn ⚡ Hỏa Tốc (-20% giờ nấu), 🍲 Sung Túc (+20% đĩa không tăng vốn) hoặc 👑 Mỹ Vị (+15% giá & +20% tỷ lệ Tip), kèm bộ lọc Tinh Luyện trong Sổ Thực Đơn.',
+    'Thêm 4 Hòm Kho Báu mới nâng tổng lên 11 Hòm (1.500 -> 12.000 Xu): Đêm Bangkok, Hẻm Nướng Seoul (bếp Hanok xếp hàng 1 ô, biển Neon Spotlight ×2.5, sườn Galbi chia sẻ bàn, Bếp Trưởng Min-Jae bưng thẳng bàn kể cả khi 100% quầy đầy), Hoàng Hôn Santorini & Đế Chế Phượng Hoàng.',
   ],
 };

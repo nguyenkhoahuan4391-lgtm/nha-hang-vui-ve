@@ -3,12 +3,19 @@ import { CATALOG_MAP } from '../constants/starterData';
 import { RECIPE_MAP } from '../data/recipes';
 import { soundEngine } from '../engine/audio';
 import { applyExpAndLevelUp } from '../engine/cookingEngine';
-import type { OrderedDishItem } from '../types/game';
+import { applyCustomerPaidToHardTrackers } from '../engine/hardAchievementTracker';
+import type { OrderedDishItem, PlacedFurniture } from '../types/game';
+import {
+  computeCustomerBillBreakdown,
+  type CustomerPaymentExtras,
+  hasPhoenixBuddhaStocked,
+  isAsianCuisineRecipe,
+} from './billingCalculators';
 import { applyCoinIncomeWithDebtRepayment } from './financeAndPayroll';
 import type { GameStoreState } from './useGameStore';
 
 // ============================================================================
-// CHỌN MÓN RANDOM ĐỀU 1-4 MÓN & THANH TOÁN HÓA ĐƠN (TÍCH HỢP 20 MÓN GACHA + NỢ)
+// CHỌN MÓN RANDOM 1–4 MÓN (0 TRÙNG) + NEON SPOTLIGHT ×2.5 + THANH TOÁN V2.2.2
 // ============================================================================
 
 type StateGetter = () => GameStoreState;
@@ -17,17 +24,56 @@ type StateSetter = (
   skipSave?: boolean
 ) => void;
 
-function shuffleArray<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
 export function shouldPreserveSashimiServing(recipeId: string, roll = Math.random()): boolean {
   return recipeId === 'gacha_g3_dish' && roll < 0.15;
+}
+
+function pickWeightedRecipeId(
+  pool: readonly string[],
+  spotlightRecipeId: string | null
+): string {
+  if (!spotlightRecipeId || !pool.includes(spotlightRecipeId)) {
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  let totalW = 0;
+  for (const id of pool) totalW += id === spotlightRecipeId ? 2.5 : 1;
+  let roll = Math.random() * totalW;
+  for (const id of pool) {
+    roll -= id === spotlightRecipeId ? 2.5 : 1;
+    if (roll <= 0) return id;
+  }
+  return pool[pool.length - 1];
+}
+
+function pullSinglePlateFromCounter(
+  counter: PlacedFurniture,
+  hasPhoenixAura: boolean
+): OrderedDishItem | null {
+  const cs = counter.counterState;
+  if (!cs || !cs.recipeId || cs.servingsRemaining <= 0) return null;
+  const meta = CATALOG_MAP.get(counter.itemId);
+  const asianBoost =
+    hasPhoenixAura && cs.recipeId !== 'gacha_phoenix_dish' && isAsianCuisineRecipe(cs.recipeId);
+  const unitPrice = asianBoost ? Math.round(cs.unitPrice * 1.12) : cs.unitPrice;
+  const isSantoriniLast =
+    meta?.passiveId === 'santorini_last_plate_100' && cs.servingsRemaining === 1;
+
+  const item: OrderedDishItem = {
+    recipeId: cs.recipeId,
+    unitPrice,
+    starLevel: cs.starLevel,
+    goldenStamped: Boolean(cs.goldenStamped),
+    lastPlateBonusCoins: isSantoriniLast ? unitPrice : 0,
+  };
+
+  if (!shouldPreserveSashimiServing(cs.recipeId)) {
+    cs.servingsRemaining -= 1;
+    if (cs.servingsRemaining <= 0) {
+      cs.recipeId = null;
+      cs.goldenStamped = false;
+    }
+  }
+  return item;
 }
 
 export function createDiningBillingActions(
@@ -39,11 +85,13 @@ export function createDiningBillingActions(
   return {
     consumeRandomCustomerOrder(wantedCount: number, preferMostExpensive = false): OrderedDishItem[] {
       const s = getState();
+      const now = Date.now();
       const targetQty = Math.min(4, Math.max(1, Math.round(wantedCount)));
       const nextFurniture = s.furniture.map((f) => ({
         ...f,
         counterState: f.counterState ? { ...f.counterState } : undefined,
       }));
+      const hasPhoenixAura = hasPhoenixBuddhaStocked(nextFurniture);
 
       const stocked = () =>
         nextFurniture.filter(
@@ -56,37 +104,30 @@ export function createDiningBillingActions(
       const availableInitial = stocked();
       if (availableInitial.length === 0) return [];
 
+      // Kiểm tra Quầy đang được bật đèn Neon Spotlight (×2.5 trọng số ưu tiên chọn món)
+      const activeSpotUid =
+        s.seoulSpotlightCounterUid && s.seoulSpotlightUntil > now
+          ? s.seoulSpotlightCounterUid
+          : null;
+      const spotCounter = activeSpotUid ? availableInitial.find((c) => c.uid === activeSpotUid) : undefined;
+      const spotRecipeId = spotCounter?.counterState?.recipeId ?? null;
+
       const picked: OrderedDishItem[] = [];
       const pickedRecipeIds = new Set<string>();
-      const pullFromCounter = (counter: (typeof nextFurniture)[number]): boolean => {
-        const cs = counter.counterState;
-        if (!cs || !cs.recipeId || cs.servingsRemaining <= 0 || pickedRecipeIds.has(cs.recipeId)) {
-          return false;
-        }
-        pickedRecipeIds.add(cs.recipeId);
-        picked.push({
-          recipeId: cs.recipeId,
-          unitPrice: cs.unitPrice,
-          starLevel: cs.starLevel,
-          goldenStamped: Boolean(cs.goldenStamped),
-        });
-        // Sashimi Cá Ngừ Vây Xanh Omakase: 15% tỷ lệ không bị trừ đĩa trên quầy line (khách vẫn ăn & trả 100%)
-        if (!shouldPreserveSashimiServing(cs.recipeId)) {
-          cs.servingsRemaining -= 1;
-          if (cs.servingsRemaining <= 0) {
-            cs.recipeId = null;
-            cs.goldenStamped = false;
-          }
-        }
+      const tryPull = (counter: PlacedFurniture): boolean => {
+        const rid = counter.counterState?.recipeId;
+        if (!rid || pickedRecipeIds.has(rid)) return false;
+        const pulled = pullSinglePlateFromCounter(counter, hasPhoenixAura);
+        if (!pulled) return false;
+        pickedRecipeIds.add(rid);
+        picked.push(pulled);
         return true;
       };
 
-      // CẤM TUYỆT ĐỐI GỌI TRÙNG MÓN TRONG CÙNG 1 ĐƠN: giới hạn tối đa theo số loại món phân biệt trên quầy
       const distinctIds = Array.from(new Set(availableInitial.map((c) => c.counterState!.recipeId!)));
       const maxUniqueCount = Math.min(targetQty, distinctIds.length);
 
       if (preferMostExpensive) {
-        // Khách Quý Tộc: chọn tối đa min(targetQty, distinct) món đắt nhất KHÁC NHAU
         const bestPriceById = new Map<string, number>();
         for (const c of availableInitial) {
           const rid = c.counterState!.recipeId!;
@@ -101,33 +142,51 @@ export function createDiningBillingActions(
           const matching = stocked()
             .filter((c) => c.counterState?.recipeId === recId)
             .sort((a, b) => (b.counterState?.unitPrice ?? 0) - (a.counterState?.unitPrice ?? 0));
-          if (matching.length > 0) pullFromCounter(matching[0]);
+          if (matching.length > 0) tryPull(matching[0]);
         }
       } else {
-        // Khách thường & buff combo Cổng Vòm: rút mẫu không hoàn lại (sampling without replacement)
-        const shuffledUnique = shuffleArray(distinctIds);
-        for (const recId of shuffledUnique) {
-          if (picked.length >= maxUniqueCount) break;
+        const remainingIds = [...distinctIds];
+        while (picked.length < maxUniqueCount && remainingIds.length > 0) {
+          const recId = pickWeightedRecipeId(remainingIds, spotRecipeId);
+          const idx = remainingIds.indexOf(recId);
+          if (idx >= 0) remainingIds.splice(idx, 1);
           const matching = stocked().filter((c) => c.counterState?.recipeId === recId);
           if (matching.length === 0) continue;
-          pullFromCounter(matching[Math.floor(Math.random() * matching.length)]);
+          const prefSpot = activeSpotUid ? matching.find((c) => c.uid === activeSpotUid) : undefined;
+          tryPull(prefSpot ?? matching[Math.floor(Math.random() * matching.length)]);
         }
       }
 
-      // Vịt Quay Bắc Kinh: chỉ thêm +1 món phụ CHƯA CÓ TRONG ĐƠN HIỆN TẠI (không bao giờ thêm trùng!)
       if (pickedRecipeIds.has('gacha_r1_dish') && picked.length < 4) {
-        const unusedDistinctCounters = stocked().filter(
+        const unusedDistinct = stocked().filter(
           (c) => c.counterState?.recipeId && !pickedRecipeIds.has(c.counterState.recipeId)
         );
-        if (unusedDistinctCounters.length > 0) {
-          pullFromCounter(
-            unusedDistinctCounters[Math.floor(Math.random() * unusedDistinctCounters.length)]
-          );
+        if (unusedDistinct.length > 0) {
+          tryPull(unusedDistinct[Math.floor(Math.random() * unusedDistinct.length)]);
         }
       }
 
       if (picked.length > 0) setState({ furniture: nextFurniture }, true);
       return picked;
+    },
+
+    pullSpecificDishFromCounter(recipeId: string): OrderedDishItem | null {
+      const s = getState();
+      const nextFurniture = s.furniture.map((f) => ({
+        ...f,
+        counterState: f.counterState ? { ...f.counterState } : undefined,
+      }));
+      const counter = nextFurniture.find(
+        (f) =>
+          CATALOG_MAP.get(f.itemId)?.category === 'counter' &&
+          f.counterState?.recipeId === recipeId &&
+          f.counterState.servingsRemaining > 0
+      );
+      if (!counter) return null;
+      const pulled = pullSinglePlateFromCounter(counter, hasPhoenixBuddhaStocked(nextFurniture));
+      if (!pulled) return null;
+      setState({ furniture: nextFurniture }, true);
+      return pulled;
     },
 
     recordCustomerPayment(
@@ -136,65 +195,32 @@ export function createDiningBillingActions(
       gx: number,
       gy: number,
       isNobleCustomer = false,
-      otherEatingTablesCount = 0
+      otherEatingTablesCount = 0,
+      extras: CustomerPaymentExtras = {}
     ): void {
       const s = getState();
       const now = Date.now();
       const plateCount = Math.max(1, dishes.length);
       const table = tableUid ? s.furniture.find((f) => f.uid === tableUid) : undefined;
-      const tableMeta = table ? CATALOG_MAP.get(table.itemId) : undefined;
-      const isGoldenHour = s.goldenHourUntil > now;
-
-      let baseCoins = 0;
-      let baseExp = 0;
-      let hasLobsterFeast = false;
-      let hasAbalone = false;
-      let wellingtonCountInOrder = 0;
-      const distinctOrderIds = new Set<string>();
-
-      for (const d of dishes) {
-        const stampMult = d.goldenStamped ? 1.35 : 1;
-        baseCoins += Math.round(d.unitPrice * stampMult);
-        baseExp += Math.round(2 * stampMult);
-        distinctOrderIds.add(d.recipeId);
-        if (d.recipeId === 'gacha_r2_dish') hasLobsterFeast = true;
-        if (d.recipeId === 'gacha_g1_dish') hasAbalone = true;
-        if (d.recipeId === 'gacha_g2_dish') wellingtonCountInOrder += 1;
-      }
-      if (baseCoins <= 0) baseCoins = 12;
-
-      if (hasLobsterFeast) baseExp = Math.round(baseExp * 1.25);
-
-      // Bàn Trầm Hương Omakase: thưởng +8% tiền Tip cho mỗi món khác nhau trong đơn (tối đa +32%)
-      let omakaseTipPct = 0;
-      if (tableMeta?.passiveId === 'kyoto_omakase_tip' && distinctOrderIds.size > 0) {
-        omakaseTipPct = Math.min(32, distinctOrderIds.size * 8);
-        baseCoins += Math.round(baseCoins * (omakaseTipPct / 100));
-      }
-
-      if (tableMeta?.passiveId === 'royal_table_payroll') baseCoins = Math.round(baseCoins * 1.3);
-      if (isGoldenHour) {
-        baseCoins = Math.round(baseCoins * 1.2);
-        baseExp = Math.round(baseExp * 1.3);
-      }
-      if (isNobleCustomer) baseExp = Math.round(baseExp * 1.25);
-      if (hasAbalone && otherEatingTablesCount > 0) {
-        baseCoins += Math.round(baseCoins * 0.1 * otherEatingTablesCount);
-      }
-      const isOceanTable = tableMeta?.passiveId === 'ocean_table_x2exp';
-      if (isOceanTable) baseExp *= 2;
-
       const nextServedCount = s.customersServedCount + 1;
-      const hasKoi = s.furniture.some((f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'koi_tenth_bonus');
-      const koiBonus = hasKoi && nextServedCount % 10 === 0 ? Math.round(baseCoins * 1.5) : 0;
 
-      const totalCoins = baseCoins + koiBonus;
-      const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, totalCoins);
-      const lvRes = applyExpAndLevelUp(s.level, s.exp, baseExp);
-      const autoCleaned = tableMeta?.passiveId === 'auto_clean_60' && Math.random() < 0.6;
+      const bill = computeCustomerBillBreakdown(
+        table,
+        dishes,
+        s.furniture,
+        s.awakenedDishes,
+        s.goldenHourUntil > now,
+        isNobleCustomer,
+        otherEatingTablesCount,
+        nextServedCount,
+        extras
+      );
+
+      const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, bill.totalCoins);
+      const lvRes = applyExpAndLevelUp(s.level, s.exp, bill.baseExp);
 
       let nextMastery = s.recipeMastery;
-      if (isOceanTable && dishes.length > 0) {
+      if (bill.isOceanTable && dishes.length > 0) {
         nextMastery = { ...s.recipeMastery };
         for (const d of dishes) {
           const rec = RECIPE_MAP.get(d.recipeId);
@@ -204,53 +230,67 @@ export function createDiningBillingActions(
         }
       }
 
-      // Bò Wellington Nấm Truffle Đen: mỗi 5 đĩa bán ra thưởng thẳng +1 Zing Sao & +1 Danh tiếng
-      const totalWellington = (s.wellingtonPlatesCounter ?? 0) + wellingtonCountInOrder;
+      const totalWellington = (s.wellingtonPlatesCounter ?? 0) + bill.wellingtonCount;
       const wellingtonStars = Math.floor(totalWellington / 5);
       const nextWellingtonCounter = totalWellington % 5;
+      const gainedStars = wellingtonStars + bill.extraStars;
 
-      soundEngine.playSfx(lvRes.leveledUp || koiBonus > 0 || wellingtonStars > 0 ? 'fanfare' : 'coin_gain');
+      const isOutdoor = Boolean(table && table.gy >= s.gridSize);
+      const nextTrackers = applyCustomerPaidToHardTrackers(s.hardTrackers, {
+        isOutdoor,
+        distinctDishCount: bill.distinctCount,
+        seasonalPlatesCount: bill.seasonalPlatesCount,
+        hadTip: bill.hadTip,
+        satisfactionPct: extras.satisfactionPct ?? 90,
+      });
+
+      soundEngine.playSfx(lvRes.leveledUp || bill.koiBonus > 0 || gainedStars > 0 ? 'fanfare' : 'coin_gain');
       setState(
         {
           coins: repaid.coins,
           unpaidSalaryDebt: repaid.unpaidSalaryDebt,
           level: lvRes.level,
           exp: lvRes.exp,
-          zingStars: s.zingStars + wellingtonStars,
+          zingStars: s.zingStars + gainedStars,
           popularity: Math.min(100, s.popularity + 1 + wellingtonStars),
           customersServedCount: nextServedCount,
           wellingtonPlatesCounter: nextWellingtonCounter,
           recipeMastery: nextMastery,
+          hardTrackers: nextTrackers,
           stats: {
             ...s.stats,
             totalPlatesSold: s.stats.totalPlatesSold + plateCount,
-            totalCoinsEarned: s.stats.totalCoinsEarned + totalCoins,
+            totalCoinsEarned: s.stats.totalCoinsEarned + bill.totalCoins,
           },
-          furniture:
-            tableUid && !autoCleaned
-              ? s.furniture.map((f) =>
-                  f.uid === tableUid ? { ...f, dirtyPlates: (f.dirtyPlates ?? 0) + plateCount } : f
-                )
-              : s.furniture,
+          furniture: tableUid
+            ? s.furniture.map((f) =>
+                f.uid === tableUid
+                  ? {
+                      ...f,
+                      dirtyPlates: bill.autoCleaned ? (f.dirtyPlates ?? 0) : (f.dirtyPlates ?? 0) + plateCount,
+                      lastBillCoins: bill.totalCoins,
+                      maiExpBoostNext: bill.usedMaiBoost ? false : f.maiExpBoostNext,
+                    }
+                  : f
+              )
+            : s.furniture,
         },
         true
       );
 
       if (repaid.repaidDebt > 0) {
-        showToast(
-          `Đã tự động trả bù ${repaid.repaidDebt.toLocaleString('vi-VN')} Xu lương nhân viên còn thiếu`
-        );
+        showToast(`Đã tự động trả bù ${repaid.repaidDebt.toLocaleString('vi-VN')} Xu lương nhân viên còn thiếu`);
       }
-      if (wellingtonStars > 0) {
-        pushFloatingText(gx, gy, `⭐ +${wellingtonStars} Sao & +${totalCoins} Xu!`, '#CA8A04');
-      } else if (koiBonus > 0) {
-        pushFloatingText(gx, gy, `🧧 Lộc Cá Koi +${totalCoins} Xu!`, '#DC2626');
-      } else if (omakaseTipPct > 0) {
-        pushFloatingText(gx, gy, `+${totalCoins} Xu (+${omakaseTipPct}% Tip)`, '#D97706');
-      } else if (autoCleaned) {
-        pushFloatingText(gx, gy, `+${totalCoins} Xu ✨Tự sạch`, '#9333EA');
+      if (gainedStars > 0) {
+        pushFloatingText(gx, gy, `⭐ +${gainedStars} Sao & +${bill.totalCoins} Xu!`, '#CA8A04');
+      } else if (bill.koiBonus > 0) {
+        pushFloatingText(gx, gy, `🧧 Lộc Cá Koi +${bill.totalCoins} Xu!`, '#DC2626');
+      } else if (bill.tipAmount > 0) {
+        pushFloatingText(gx, gy, `+${bill.totalCoins} Xu (+${bill.tipAmount} Tip)`, '#D97706');
+      } else if (bill.autoCleaned) {
+        pushFloatingText(gx, gy, `+${bill.totalCoins} Xu ✨Tự sạch`, '#9333EA');
       } else {
-        const label = plateCount > 1 ? `+${totalCoins} Xu (${plateCount} món)` : `+${totalCoins} Xu`;
+        const label = plateCount > 1 ? `+${bill.totalCoins} Xu (${plateCount} món)` : `+${bill.totalCoins} Xu`;
         pushFloatingText(gx, gy, label, '#F59E0B');
       }
     },

@@ -1,7 +1,7 @@
 import { computeCustomerEatDurationSec } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import { RECIPE_MAP } from '../data/recipes';
-import type { FloorHazard, FurnitureCatalogItem, PlacedFurniture, SceneAgent, TutorialStep } from '../types/game';
+import type { FloorHazard, FurnitureCatalogItem, OrderedDishItem, PlacedFurniture, SceneAgent, TutorialStep } from '../types/game';
 import {
   findNearestWalkableTile,
   findPathAStar,
@@ -9,6 +9,11 @@ import {
   type NavigationGrid,
 } from './pathfinding';
 import type { SimulationCallbacks } from './sceneSimulation';
+import {
+  applyElenaCombo3TableBuff,
+  applyGalbiTableSharing,
+  clearMinJaeDirectPhase,
+} from './seoulMechanics';
 import { handleChefOrKenjiPlatingArrival } from './simExclusiveHelpers';
 
 // ============================================================================
@@ -84,19 +89,28 @@ export function findAvailableCounterForRecipe(
 }
 
 export function applyEatDurationWithTablePassive(
-  dishCount: number,
+  dishCountOrDishes: number | readonly OrderedDishItem[],
   tutorialStep: TutorialStep,
   tableUid: string | undefined,
   furniture: readonly PlacedFurniture[]
 ): number {
+  const dishCount = typeof dishCountOrDishes === 'number' ? dishCountOrDishes : dishCountOrDishes.length;
   const base = computeCustomerEatDurationSec(dishCount, tutorialStep === 3);
-  if (!tableUid || tutorialStep === 3) return base;
-  const tbl = furniture.find((f) => f.uid === tableUid);
-  const meta = tbl ? CATALOG_MAP.get(tbl.itemId) : undefined;
-  if (meta?.passiveId === 'fast_eat_25') {
-    return Number(Math.max(3, base * 0.75).toFixed(1));
+  if (tutorialStep === 3) return base;
+  let dur = base;
+  if (tableUid) {
+    const tbl = furniture.find((f) => f.uid === tableUid);
+    const meta = tbl ? CATALOG_MAP.get(tbl.itemId) : undefined;
+    if (meta?.passiveId === 'fast_eat_25') dur *= 0.75;
+    if (tbl?.minhChauFastEatNext) dur *= 0.7;
   }
-  return base;
+  if (
+    typeof dishCountOrDishes !== 'number' &&
+    dishCountOrDishes.some((d) => d.recipeId === 'gacha_bkk_dish')
+  ) {
+    dur *= 0.8;
+  }
+  return Number(Math.max(2.5, dur).toFixed(1));
 }
 
 export function routeStaffToFurnitureList(
@@ -162,8 +176,12 @@ export function handleStaffArrivalAtTarget(
   cb: SimulationCallbacks,
   tutorialStep: TutorialStep
 ): void {
-  if ((agent.kind === 'chef' || agent.exclusiveSkillId === 'henri_multitask_heal') && agent.platingStoveUid) {
-    handleChefOrKenjiPlatingArrival(navGrid, agent, furniture, cb);
+  if (
+    (agent.kind === 'chef' || agent.exclusiveSkillId === 'henri_multitask_heal') &&
+    agent.platingStoveUid &&
+    agent.platingPhase !== 'to_direct_table'
+  ) {
+    handleChefOrKenjiPlatingArrival(navGrid, agent, allAgents, furniture, cb);
     return;
   }
 
@@ -207,7 +225,7 @@ export function handleStaffArrivalAtTarget(
     if (cust && cust.state === 'sitting') {
       const dishes = agent.carryingDishes;
       const eatDur = applyEatDurationWithTablePassive(
-        dishes.length,
+        dishes,
         tutorialStep,
         cust.diningTableUid,
         furniture
@@ -218,10 +236,19 @@ export function handleStaffArrivalAtTarget(
       cust.eatDurationSec = eatDur;
       cust.bubble = 'heart';
       cust.bubbleTimer = 1.6;
-      if (cust.diningTableUid) cb.onSetTableActiveDishes(cust.diningTableUid, dishes);
+      if (cust.diningTableUid) {
+        cb.onSetTableActiveDishes(cust.diningTableUid, dishes);
+        cb.onConsumeMinhChauFastEat?.(cust.diningTableUid);
+      }
+      applyGalbiTableSharing(cust, dishes, allAgents, cb);
+      applyElenaCombo3TableBuff(agent, cust, dishes.length, allAgents);
       if (agent.exclusiveSkillId === 'henri_multitask_heal' && agent.staffId) {
         cb.onHenriHealStaff?.(agent.staffId, agent.gx, agent.gy);
       }
+    }
+
+    if (agent.platingPhase === 'to_direct_table') {
+      clearMinJaeDirectPhase(agent);
     }
 
     if (agent.carryingBatch2) {

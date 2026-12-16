@@ -51,7 +51,24 @@ export type AchievementMetric =
   | 'placed_decor_count'
   | 'stove_counter_count'
   | 'tables_cleaned'
-  | 'dining_tables_count';
+  | 'dining_tables_count'
+  | 'hard_five_continents_hold'
+  | 'hard_debt_free_payroll'
+  | 'hard_happy_streak_100'
+  | 'hard_outdoor_and_combo4'
+  | 'hard_8_cuisines_32_max'
+  | 'hard_grand_empire'
+  | 'hard_gacha_collector'
+  | 'hard_seasonal_150_plates'
+  | 'hard_session_100_tips'
+  | 'hard_max_grid_46';
+
+export interface AchievementExclusiveReward {
+  kind: 'furniture' | 'recipe' | 'staff';
+  targetId: string;
+  label: string;
+  summary: string;
+}
 
 export interface AchievementDef {
   id: string;
@@ -63,6 +80,8 @@ export interface AchievementDef {
   rewardCoins: number;
   rewardExp: number;
   rewardStars: number;
+  isHard?: boolean;
+  exclusiveReward?: AchievementExclusiveReward;
 }
 
 export interface PlayerStats {

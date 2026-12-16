@@ -1,5 +1,5 @@
 // ============================================================================
-// KIỂU DỮ LIỆU V2.1: 7 MÙA LỄ HỘI, LƯƠNG 15 PHÚT, NỢ -500 XU, VỈA HÈ 4 Ô & GACHA CS2
+// KIỂU DỮ LIỆU V2.2.2: 7 MÙA, 11 HÒM GACHA, QUÀ BẠCH KIM & TINH LUYỆN 3 NHÁNH
 // ============================================================================
 
 export type SeasonId =
@@ -39,6 +39,22 @@ export type GachaRewardKind = 'furniture' | 'recipe' | 'staff';
 
 export type AutoCookFilterMode = 'random_all' | 'high_profit' | 'fast_only' | 'slow_only';
 
+export type DishAwakeningBranch = 'speed' | 'yield' | 'luxury';
+
+export interface HardAchievementTrackers {
+  twentyDishHoldSec: number;
+  twentyDishBestSec: number;
+  debtFreePayrollStreak: number;
+  debtFreeBestStreak: number;
+  happyCustomerStreak: number;
+  happyCustomerBestStreak: number;
+  outdoorDinersServed: number;
+  fullCombo4Orders: number;
+  seasonalDishesSold: number;
+  sessionTippedCustomers: number;
+  sessionTippedBest: number;
+}
+
 export type ExclusiveItemPassiveId =
   | 'combo_boost_25'
   | 'fast_eat_25'
@@ -53,7 +69,19 @@ export type ExclusiveItemPassiveId =
   | 'paris_clock_cross_aura'
   | 'paris_counter_aroma'
   | 'kyoto_moon_patience'
-  | 'kyoto_omakase_tip';
+  | 'kyoto_omakase_tip'
+  | 'ach_platinum_restock'
+  | 'ach_eternal_flame_star'
+  | 'ach_michelin_trophy'
+  | 'ach_triumph_table_4combo'
+  | 'bangkok_night_cart'
+  | 'bangkok_fast_wok'
+  | 'seoul_hanok_queue'
+  | 'seoul_neon_spotlight'
+  | 'santorini_last_plate_100'
+  | 'santorini_4group_22'
+  | 'phoenix_free_4th_batch'
+  | 'phoenix_screen_10cost';
 
 export type ExclusiveDishPassiveId =
   | 'pho_hot_stone'
@@ -62,7 +90,12 @@ export type ExclusiveDishPassiveId =
   | 'alaska_lobster_feast'
   | 'abalone_gold_tip'
   | 'wellington_star_per5'
-  | 'sashimi_15_free_serve';
+  | 'sashimi_15_free_serve'
+  | 'ach_royal_tower_exp20'
+  | 'bangkok_padthai_fast20'
+  | 'seoul_galbi_share'
+  | 'santorini_lamb_lure30'
+  | 'phoenix_buddha_asian12';
 
 export type ExclusiveStaffSkillId =
   | 'dual_tray_carry'
@@ -71,7 +104,12 @@ export type ExclusiveStaffSkillId =
   | 'wave_noble_summon'
   | 'imperial_gold_plate'
   | 'henri_multitask_heal'
-  | 'kenji_dual_prep';
+  | 'kenji_dual_prep'
+  | 'arthur_platinum_aura'
+  | 'mai_lemongrass_exp'
+  | 'minjae_direct_table'
+  | 'elena_combo3_tip'
+  | 'minhchau_clean_fortune';
 
 export interface GachaBoxRewardEntry {
   kind: GachaRewardKind;

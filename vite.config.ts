@@ -14,6 +14,12 @@ export default defineConfig({
           if (normalized.includes('/node_modules/')) {
             return 'vendor';
           }
+          if (
+            (normalized.includes('/src/data/recipes/') && !normalized.endsWith('/index.ts')) ||
+            normalized.includes('/src/data/shopThemes')
+          ) {
+            return 'catalogdata';
+          }
           if (normalized.includes('/src/data/') || normalized.includes('/src/engine/')) {
             return 'gamecore';
           }

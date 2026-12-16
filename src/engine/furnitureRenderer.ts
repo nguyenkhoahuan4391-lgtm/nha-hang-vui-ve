@@ -31,6 +31,7 @@ export interface FurnitureRenderOptions {
   isHovered?: boolean;
   isTutorialTarget?: boolean;
   isGoldenHour?: boolean;
+  isSeoulSpotlight?: boolean;
   offsetGx?: number;
   offsetGy?: number;
   effectiveRotation?: Direction;
@@ -70,6 +71,17 @@ export function renderPlacedFurniture(
       '#F59E0B',
       'rgba(245, 158, 11, 0.28)'
     );
+  } else if (opts.isSeoulSpotlight) {
+    const pulse = 0.24 + Math.abs(Math.sin(timeSec * 4.5)) * 0.2;
+    drawFootprintOutline(
+      ctx,
+      placed.gx,
+      placed.gy,
+      spanX,
+      spanY,
+      '#38BDF8',
+      `rgba(244, 63, 94, ${pulse.toFixed(3)})`
+    );
   } else if (opts.isHovered) {
     drawFootprintOutline(
       ctx,
@@ -99,7 +111,7 @@ export function renderPlacedFurniture(
     ctx.drawImage(sprite, drawX, drawY, SPRITE_W, SPRITE_H);
   }
 
-  if (catalog.gachaRarity) {
+  if (catalog.gachaRarity || catalog.isAchievementExclusive) {
     drawGachaLuxurySurfaceMotif(
       ctx,
       catalog,
@@ -122,7 +134,15 @@ export function renderPlacedFurniture(
     drawLanternGlow(ctx, drawOrigin.wx, drawOrigin.wy - 46, timeSec);
   }
 
-  renderFurnitureGameplayOverlay(ctx, placed, catalog, nowMs, timeSec, Boolean(opts.isHovered));
+  renderFurnitureGameplayOverlay(
+    ctx,
+    placed,
+    catalog,
+    nowMs,
+    timeSec,
+    Boolean(opts.isHovered),
+    Boolean(opts.isSeoulSpotlight)
+  );
 }
 
 export function renderBuildGhost(

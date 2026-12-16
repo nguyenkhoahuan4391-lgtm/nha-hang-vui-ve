@@ -28,7 +28,8 @@ export function renderFurnitureGameplayOverlay(
   catalog: FurnitureCatalogItem,
   nowMs: number,
   timeSec: number,
-  isHovered = false
+  isHovered = false,
+  isSeoulSpotlight = false
 ): void {
   const topOrigin = gridToWorld(placed.gx, placed.gy);
 
@@ -38,7 +39,7 @@ export function renderFurnitureGameplayOverlay(
   }
 
   if (catalog.category === 'counter') {
-    renderCounterOverlay(ctx, topOrigin.wx, topOrigin.wy, placed, isHovered);
+    renderCounterOverlay(ctx, topOrigin.wx, topOrigin.wy, placed, isHovered, isSeoulSpotlight);
     return;
   }
 
@@ -95,6 +96,19 @@ function renderStoveOverlay(
   } else if (st.status === 'leftover') {
     drawCachedStatusBubble(ctx, wx, wy - 37, `Chờ bưng ×${st.servingsReady}`, '#E0F2FE', '#0C4A6E', '#0284C7');
   }
+
+  // Biểu tượng món chờ nhỏ của Bếp Nướng Đá Liên Hoàn Hanok (1-Slot Auto-Queue)
+  if (st.queuedRecipeId) {
+    const qRec = RECIPE_MAP.get(st.queuedRecipeId);
+    if (qRec) {
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.94)';
+      ctx.beginPath();
+      ctx.arc(wx + 21, wy - 20, 10, 0, Math.PI * 2);
+      ctx.fill();
+      strokeHandDrawn(ctx, 1.3, '#0284C7');
+      drawDishOnWorldSurface(ctx, qRec, wx + 21, wy - 19, 17, false);
+    }
+  }
   ctx.restore();
 }
 
@@ -103,7 +117,8 @@ function renderCounterOverlay(
   wx: number,
   wy: number,
   placed: PlacedFurniture,
-  isHovered: boolean
+  isHovered: boolean,
+  isSeoulSpotlight = false
 ): void {
   const cs = placed.counterState;
   if (!cs || !cs.recipeId || cs.servingsRemaining <= 0) {
@@ -139,6 +154,9 @@ function renderCounterOverlay(
 
   // Đặt badge số đĩa chính giữa mặt đáy quầy -> không đè bảng hiệu và không bị quầy kề bên che mép
   drawStatusBubble(ctx, wx, wy + 12, `×${cs.servingsRemaining}`, '#4A2E1B', '#FEF3C7', '#F59E0B');
+  if (isSeoulSpotlight) {
+    drawStatusBubble(ctx, wx, wy - 40, 'NEON ×2.5', '#1E1B4B', '#38BDF8', '#F43F5E');
+  }
 }
 
 function getTablePlateLayout(

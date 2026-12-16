@@ -21,12 +21,15 @@ export const ActionDock: React.FC = () => {
   const buildMode = useGameStore((s) => s.buildMode);
   const activeModal = useGameStore((s) => s.activeModal);
   const furniture = useGameStore((s) => s.furniture);
+  const inventory = useGameStore((s) => s.inventory);
   const claimed = useGameStore((s) => s.claimedAchievements);
   const level = useGameStore((s) => s.level);
   const gridSize = useGameStore((s) => s.gridSize);
   const popularity = useGameStore((s) => s.popularity);
   const staff = useGameStore((s) => s.staff);
   const recipeMastery = useGameStore((s) => s.recipeMastery);
+  const ownedGachaRecipes = useGameStore((s) => s.ownedGachaRecipes);
+  const hardTrackers = useGameStore((s) => s.hardTrackers);
   const stats = useGameStore((s) => s.stats);
   const tutorialStep = useGameStore((s) => s.tutorialStep);
   const luxuryScore = useGameStore(computeLuxuryScore);
@@ -56,11 +59,37 @@ export const ActionDock: React.FC = () => {
   }, [collapsed]);
 
   const achReady = useMemo(() => {
-    const metricCtx = { level, gridSize, popularity, luxuryScore, furniture, staff, recipeMastery, stats };
+    const metricCtx = {
+      level,
+      gridSize,
+      popularity,
+      luxuryScore,
+      furniture,
+      inventory,
+      staff,
+      recipeMastery,
+      ownedGachaRecipes,
+      claimedAchievements: claimed,
+      hardTrackers,
+      stats,
+    };
     return ACHIEVEMENTS.some(
       (a) => !claimed.includes(a.id) && getAchievementMetricValue(a.metric, metricCtx) >= a.target
     );
-  }, [level, gridSize, popularity, luxuryScore, furniture, staff, recipeMastery, stats, claimed]);
+  }, [
+    level,
+    gridSize,
+    popularity,
+    luxuryScore,
+    furniture,
+    inventory,
+    staff,
+    recipeMastery,
+    ownedGachaRecipes,
+    hardTrackers,
+    stats,
+    claimed,
+  ]);
 
   return (
     <nav

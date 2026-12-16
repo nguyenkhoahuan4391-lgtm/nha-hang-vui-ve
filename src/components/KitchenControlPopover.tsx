@@ -53,6 +53,7 @@ export const KitchenControlPopover: React.FC = () => {
   const coins = useGameStore((s) => s.coins);
   const recipeMastery = useGameStore((s) => s.recipeMastery);
   const ownedGachaRecipes = useGameStore((s) => s.ownedGachaRecipes);
+  const ownedAchievementRecipes = useGameStore((s) => s.ownedAchievementRecipes);
   const tutorialStep = useGameStore((s) => s.tutorialStep);
 
   const [open, setOpen] = useState(false);
@@ -64,8 +65,9 @@ export const KitchenControlPopover: React.FC = () => {
         level,
         recipeMastery,
         ownedGachaRecipes,
+        ownedAchievementRecipes,
       }).length,
-    [autoCookFilter, furniture, level, recipeMastery, ownedGachaRecipes]
+    [autoCookFilter, furniture, level, recipeMastery, ownedGachaRecipes, ownedAchievementRecipes]
   );
 
   const idleKitchenStoves = useMemo(

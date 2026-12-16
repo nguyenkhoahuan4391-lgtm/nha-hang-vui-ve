@@ -10,12 +10,14 @@ import {
 import { CATALOG_MAP } from '../constants/starterData';
 import { RECIPE_MAP } from '../data/recipes';
 import type {
+  DishAwakeningBranch,
   OfflineReport,
   PlacedFurniture,
   RecipeDef,
   RecipeMastery,
   StaffMember,
 } from '../types/game';
+import { applyAwakeningCookTimeMs, applyAwakeningServings } from './dishAwakening';
 
 // ============================================================================
 // ENGINE ĐỒNG HỒ THỰC TẾ V2.0.2 (DATE.NOW): MÓN CHÍN CHỜ VĨNH VIỄN, 0 THIU/CHÁY
@@ -24,7 +26,8 @@ import type {
 export function computeEffectiveCookTimeMs(
   recipe: RecipeDef,
   stoveItemId: string,
-  staff: readonly StaffMember[]
+  staff: readonly StaffMember[],
+  awakenedDishes?: Readonly<Record<string, DishAwakeningBranch>>
 ): number {
   const stoveMeta = CATALOG_MAP.get(stoveItemId);
   const isDragonStove = stoveMeta?.passiveId === 'dragon_stove_40';
@@ -33,22 +36,44 @@ export function computeEffectiveCookTimeMs(
     (s) => s.hired && !s.isReserve && !s.isResting && s.role === 'chef' && s.stamina > 0
   ).length;
   const chefBonus = Math.min(0.24, activeChefs * CHEF_COOK_SPEED_BONUS_EACH);
-  const maxCap = isDragonStove ? 0.68 : 0.55;
+  const maxCap = stoveBonus >= 0.4 ? 0.72 : 0.55;
   const totalSpeedUp = Math.min(maxCap, stoveBonus + chefBonus);
-  return Math.max(12_000, Math.round(recipe.cookTimeSec * 1000 * (1 - totalSpeedUp)));
+  let ms = Math.max(12_000, Math.round(recipe.cookTimeSec * 1000 * (1 - totalSpeedUp)));
+
+  // Hào quang Tổng Quản Bạch Kim Arthur: +15% tốc độ nấu toàn Nhà bếp khi đứng sàn
+  const hasArthurOnFloor = staff.some(
+    (s) =>
+      s.hired &&
+      !s.isReserve &&
+      !s.isResting &&
+      s.stamina > 0 &&
+      s.exclusiveSkillId === 'arthur_platinum_aura'
+  );
+  if (hasArthurOnFloor) {
+    ms = Math.max(10_000, Math.round(ms * 0.85));
+  }
+
+  return applyAwakeningCookTimeMs(ms, awakenedDishes?.[recipe.id]);
 }
 
 export function computeBatchServings(
   recipe: RecipeDef,
-  masteryMap: Record<string, RecipeMastery>
+  masteryMap: Record<string, RecipeMastery>,
+  awakenedDishes?: Readonly<Record<string, DishAwakeningBranch>>,
+  stoveItemId?: string
 ): number {
   const star = masteryMap[recipe.id]?.starLevel ?? 1;
-  const base = calculateStarServings(recipe.baseServings, star);
+  let total = calculateStarServings(recipe.baseServings, star);
   // Phở Bò Tái Lăn Đá Nóng: +40% số đĩa mỗi mẻ
   if (recipe.exclusivePassive === 'pho_hot_stone') {
-    return Math.round(base * 1.4);
+    total = Math.round(total * 1.4);
   }
-  return base;
+  // Chảo Gang Lửa Lớn Bangkok: món ngắn (<= 5 phút) +15% đĩa thành phẩm
+  const stoveMeta = stoveItemId ? CATALOG_MAP.get(stoveItemId) : undefined;
+  if (stoveMeta?.passiveId === 'bangkok_fast_wok' && recipe.cookTimeSec <= 300) {
+    total = Math.round(total * 1.15);
+  }
+  return applyAwakeningServings(total, awakenedDishes?.[recipe.id]);
 }
 
 export function applyExpAndLevelUp(
@@ -109,6 +134,7 @@ export function tickStovesByClock(
       return {
         ...item,
         stoveState: {
+          ...st,
           recipeId: st.recipeId,
           startedAt: st.startedAt,
           finishAt: st.finishAt,

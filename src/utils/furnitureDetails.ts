@@ -124,6 +124,15 @@ export function getFurnitureOriginBadge(item: FurnitureCatalogItem): {
   border: string;
   isLuxury: boolean;
 } | null {
+  if (item.isAchievementExclusive) {
+    return {
+      label: '❖ Bạch Kim Thành Tựu',
+      bg: '#047857',
+      text: '#ECFDF5',
+      border: '#10B981',
+      isLuxury: true,
+    };
+  }
   if (item.gachaRarity && item.gachaRarity !== 'common') {
     const rm = GACHA_RARITY_META[item.gachaRarity];
     return {

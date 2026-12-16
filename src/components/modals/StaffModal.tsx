@@ -1,25 +1,18 @@
-import {
-  ArrowLeftRight,
-  BatteryCharging,
-  Clock,
-  Coffee,
-  Coins,
-  Lock,
-  Sparkles,
-  UserCheck,
-  Users,
-} from 'lucide-react';
+import { ArrowLeftRight, BatteryCharging, Clock, Coffee, Coins, Lock, Sparkles, UserCheck, Users } from 'lucide-react';
 import React, { useState } from 'react';
 import { MAX_HIRED_STAFF, SALARY_CYCLE_SEC } from '../../constants/balance';
 import { GACHA_RARITY_META } from '../../data/gachaBoxes';
-import {
-  canAffordPositivePurchase,
-  computeTotalPayrollPerCycle,
-} from '../../store/financeAndPayroll';
+import { canAffordPositivePurchase, computeTotalPayrollPerCycle } from '../../store/financeAndPayroll';
 import { gameActions, useGameStore } from '../../store/useGameStore';
-import type { StaffRole } from '../../types/game';
+import type { StaffMember, StaffRole } from '../../types/game';
 import { LandscapeModal } from './LandscapeModal';
 import { OwnerProfilePane } from './OwnerProfilePane';
+
+function getStaffCardStyle(m: StaffMember): React.CSSProperties | undefined {
+  if (m.isAchievementExclusive) return { borderColor: '#10B981', backgroundColor: '#ECFDF5' };
+  const rm = m.gachaRarity ? GACHA_RARITY_META[m.gachaRarity] : null;
+  return rm ? { borderColor: rm.border, backgroundColor: rm.bg } : undefined;
+}
 
 // ============================================================================
 // QUẢN LÝ NHÂN VIÊN V2.1: LƯƠNG 15 PHÚT, ĐẾM NGƯỢC QUỸ LƯƠNG, DỰ BỊ & SKILL GACHA
@@ -54,7 +47,7 @@ export const StaffModal: React.FC = () => {
 
   const activeList = staff.filter((s) => s.hired && !s.isReserve);
   const reserveList = staff.filter((s) => s.hired && s.isReserve);
-  const shopCandidates = staff.filter((s) => !s.gachaRarity);
+  const shopCandidates = staff.filter((s) => !s.gachaRarity && !s.isAchievementExclusive);
   const payroll = computeTotalPayrollPerCycle(staff, furniture);
   const nextPayrollSec = Math.max(0, SALARY_CYCLE_SEC - payrollElapsedSec);
 
@@ -142,12 +135,10 @@ export const StaffModal: React.FC = () => {
             {activeList.map((member) => {
               const pct = Math.round(member.stamina);
               const barCol = pct <= 20 ? 'bg-[#DC2626]' : pct <= 50 ? 'bg-[#F59E0B]' : 'bg-[#16A34A]';
-              const rm = member.gachaRarity ? GACHA_RARITY_META[member.gachaRarity] : null;
-
               return (
                 <div
                   key={member.id}
-                  style={rm ? { borderColor: rm.border, backgroundColor: rm.bg } : undefined}
+                  style={getStaffCardStyle(member)}
                   className="rounded-2xl p-2.5 border-2 border-[#5C3A21]/35 bg-white flex flex-col gap-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -242,12 +233,10 @@ export const StaffModal: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {reserveList.map((member) => {
-              const rm = member.gachaRarity ? GACHA_RARITY_META[member.gachaRarity] : null;
-              return (
+            {reserveList.map((member) => (
                 <div
                   key={member.id}
-                  style={rm ? { borderColor: rm.border, backgroundColor: rm.bg } : undefined}
+                  style={getStaffCardStyle(member)}
                   className="rounded-2xl p-3 border-2 border-[#5C3A21]/35 bg-white flex flex-col justify-between gap-2"
                 >
                   <div>
@@ -272,8 +261,7 @@ export const StaffModal: React.FC = () => {
                     {activeList.length < MAX_HIRED_STAFF ? 'Đưa ra sàn làm việc' : 'Hoán đổi lên sàn (10/10)'}
                   </button>
                 </div>
-              );
-            })}
+            ))}
           </div>
         )
       ) : (

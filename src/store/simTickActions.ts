@@ -7,6 +7,11 @@ import { CATALOG_MAP } from '../constants/starterData';
 import { soundEngine } from '../engine/audio';
 import { runAutoCookCycle } from '../engine/autoCookEngine';
 import { applyExpAndLevelUp, tickStaffStamina, tickStovesByClock } from '../engine/cookingEngine';
+import {
+  pickSeoulNeonSpotlightCounter,
+  resetHappyStreakOnWalkout,
+  tickHardAchievementTrackers,
+} from '../engine/hardAchievementTracker';
 import type { OrderedDishItem } from '../types/game';
 import { createDiningBillingActions } from './diningBillingActions';
 import {
@@ -56,6 +61,8 @@ export function createSimTickActions(
 
       const staffMember = staffId ? s.staff.find((m) => m.id === staffId) : undefined;
       const isRadiusSweep = staffMember?.exclusiveSkillId === 'radius_clean_tip';
+      const isMai = staffMember?.exclusiveSkillId === 'mai_lemongrass_exp';
+      const isMinhChau = staffMember?.exclusiveSkillId === 'minhchau_clean_fortune';
 
       const cleanedUids = new Set<string>([tableUid]);
       let totalPlatesCleaned = tbl.dirtyPlates ?? 1;
@@ -70,7 +77,12 @@ export function createSimTickActions(
         }
       }
 
-      const tipCoins = isRadiusSweep ? Math.max(4, Math.round(totalPlatesCleaned * 6 * 0.15) + 4) : 0;
+      const minhChauCoins = isMinhChau
+        ? Math.max(8, Math.round((tbl.lastBillCoins ?? 40) * 0.2))
+        : 0;
+      const tipCoins =
+        (isRadiusSweep ? Math.max(4, Math.round(totalPlatesCleaned * 6 * 0.15) + 4) : 0) +
+        minhChauCoins;
       const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, tipCoins);
       const expGain = Math.max(1, Math.min(8, totalPlatesCleaned));
       const lvRes = applyExpAndLevelUp(s.level, s.exp, expGain);
@@ -93,7 +105,14 @@ export function createSimTickActions(
             totalCoinsEarned: s.stats.totalCoinsEarned + tipCoins,
           },
           furniture: s.furniture.map((f) =>
-            cleanedUids.has(f.uid) ? { ...f, dirtyPlates: 0 } : f
+            cleanedUids.has(f.uid)
+              ? {
+                  ...f,
+                  dirtyPlates: 0,
+                  maiExpBoostNext: isMai ? true : f.maiExpBoostNext,
+                  minhChauFastEatNext: isMinhChau ? true : f.minhChauFastEatNext,
+                }
+              : f
           ),
         },
         nextTut === s.tutorialStep
@@ -106,8 +125,14 @@ export function createSimTickActions(
       pushFloatingText(
         gx,
         gy,
-        tipCoins > 0 ? `🌪 Sạch ${cleanedUids.size} bàn (+${tipCoins} Xu)` : `+${expGain} EXP`,
-        tipCoins > 0 ? '#9333EA' : '#0EA5E9'
+        minhChauCoins > 0
+          ? `🪶 Minh Châu +${minhChauCoins} Xu!`
+          : isMai
+            ? '🌿 Sạch thơm (+20% EXP kế)'
+            : tipCoins > 0
+              ? `🌪 Sạch ${cleanedUids.size} bàn (+${tipCoins} Xu)`
+              : `+${expGain} EXP`,
+        minhChauCoins > 0 ? '#CA8A04' : isMai ? '#9333EA' : tipCoins > 0 ? '#9333EA' : '#0EA5E9'
       );
     },
 
@@ -141,6 +166,25 @@ export function createSimTickActions(
       const s = getState();
       const next = Math.min(100, Math.max(0, s.popularity + delta));
       if (next !== s.popularity) setState({ popularity: next }, true);
+    },
+
+    recordCustomerWalkout(): void {
+      const s = getState();
+      const nextTrackers = resetHappyStreakOnWalkout(s.hardTrackers);
+      if (nextTrackers !== s.hardTrackers) setState({ hardTrackers: nextTrackers }, true);
+    },
+
+    consumeMinhChauFastEatFlag(tableUid: string): void {
+      const s = getState();
+      if (!s.furniture.some((f) => f.uid === tableUid && f.minhChauFastEatNext)) return;
+      setState(
+        {
+          furniture: s.furniture.map((f) =>
+            f.uid === tableUid ? { ...f, minhChauFastEatNext: false } : f
+          ),
+        },
+        true
+      );
     },
 
     healTiredStaffByHenri(henriStaffId: string, gx: number, gy: number): void {
@@ -217,6 +261,22 @@ export function createSimTickActions(
         showToast('🦁 Lễ Hội Hoàng Kim! 30s Giờ Vàng: x2 khách, +20% tốc NV, +20% Xu & +30% EXP!');
       }
 
+      // Biển Hiệu Neon Hẻm Nướng Seoul: mỗi 45s bật Spotlight 30s lên Quầy tồn nhiều đĩa nhất (×2.5 chọn món)
+      const hasSeoulNeon = stoveTick.furniture.some(
+        (f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'seoul_neon_spotlight'
+      );
+      let nextSpotSec = hasSeoulNeon ? s.seoulSpotlightElapsedSec + 1 : 0;
+      let nextSpotUid = hasSeoulNeon && s.seoulSpotlightUntil > now ? s.seoulSpotlightCounterUid : null;
+      let nextSpotUntil = hasSeoulNeon && s.seoulSpotlightUntil > now ? s.seoulSpotlightUntil : 0;
+      if (hasSeoulNeon && nextSpotSec >= 45) {
+        nextSpotSec = 0;
+        const pickedSpot = pickSeoulNeonSpotlightCounter(stoveTick.furniture);
+        if (pickedSpot) {
+          nextSpotUid = pickedSpot;
+          nextSpotUntil = now + 30_000;
+        }
+      }
+
       const autoRes = runAutoCookCycle(
         { ...s, furniture: stoveTick.furniture, staff: nextStaff, coins: nextCoins },
         now
@@ -226,6 +286,15 @@ export function createSimTickActions(
         nextCoins = autoRes.coins;
         soundEngine.playSfx('cook_start');
       }
+
+      const nextTrackers = tickHardAchievementTrackers(
+        s.hardTrackers,
+        finalFurniture,
+        nextStaff,
+        nextCoins,
+        payrollFired,
+        now
+      );
 
       setState(
         {
@@ -238,6 +307,10 @@ export function createSimTickActions(
           payrollElapsedSec: nextPayrollSec,
           goldenFountainElapsedSec: nextFountainSec,
           goldenHourUntil: nextGoldenHourUntil,
+          seoulSpotlightElapsedSec: nextSpotSec,
+          seoulSpotlightCounterUid: nextSpotUid,
+          seoulSpotlightUntil: nextSpotUntil,
+          hardTrackers: nextTrackers,
         },
         !payrollFired && !autoRes.changed && nextTut === s.tutorialStep
       );

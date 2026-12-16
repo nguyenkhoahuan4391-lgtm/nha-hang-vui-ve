@@ -94,6 +94,18 @@ export type FurnitureVisualVariant =
   | 'gacha_counter_paris_glass'
   | 'gacha_lantern_kyoto_moon'
   | 'gacha_table_kyoto_omakase'
+  | 'ach_counter_platinum_crystal'
+  | 'ach_stove_eternal_flame'
+  | 'ach_decor_michelin_trophy'
+  | 'ach_table_triumph_marble'
+  | 'gacha_decor_bangkok_cart'
+  | 'gacha_stove_bangkok_wok'
+  | 'gacha_stove_seoul_hanok'
+  | 'gacha_decor_seoul_neon'
+  | 'gacha_counter_santorini'
+  | 'gacha_table_santorini_dome'
+  | 'gacha_stove_phoenix_kiln'
+  | 'gacha_decor_phoenix_screen'
   | 'gacha_booth'
   | 'seasonal_decor';
 
@@ -113,6 +125,7 @@ export interface FurnitureCatalogItem {
   maxSeats?: number;
   seasonId?: SeasonId;
   gachaRarity?: GachaRarity;
+  isAchievementExclusive?: boolean;
   passiveId?: ExclusiveItemPassiveId;
   passiveTitle?: string;
   passiveDescription?: string;
@@ -131,6 +144,9 @@ export interface StoveSlotState {
   status: 'idle' | 'cooking' | 'ready' | 'leftover';
   goldenStamped?: boolean;
   prepDiscountReady?: boolean;
+  queuedRecipeId?: string | null;
+  phoenixBatchCounter?: number;
+  leftoverSince?: number | null;
 }
 
 export interface OrderedDishItem {
@@ -138,6 +154,7 @@ export interface OrderedDishItem {
   unitPrice: number;
   starLevel: number;
   goldenStamped?: boolean;
+  lastPlateBonusCoins?: number;
 }
 
 export interface CounterSlotState {
@@ -159,6 +176,9 @@ export interface PlacedFurniture {
   counterState?: CounterSlotState;
   dirtyPlates?: number;
   activeDishes?: OrderedDishItem[];
+  maiExpBoostNext?: boolean;
+  minhChauFastEatNext?: boolean;
+  lastBillCoins?: number;
 }
 
 // 8 nền ẩm thực chuẩn Sổ Thực Đơn 200 món
@@ -239,6 +259,7 @@ export interface RecipeDef {
   isLegendary?: boolean;
   seasonId?: SeasonId;
   gachaRarity?: GachaRarity;
+  isAchievementExclusive?: boolean;
   exclusivePassive?: ExclusiveDishPassiveId;
   exclusivePassiveDesc?: string;
   description: string;

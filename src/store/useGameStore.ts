@@ -2,12 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { AUTO_SAVE_INTERVAL_MS, getExpRequiredForLevel } from '../constants/balance';
 import { soundEngine } from '../engine/audio';
 import { getEffectiveVisualSeason, getSeasonDef } from '../engine/seasonEngine';
-import type {
-  AppScreen, AudioSettings, AutoCookFilterMode, BuildDraft, ChibiAppearance, ConsumableId,
-  FloatingText, FloorHazard, GridPos, GridSize,
-  OfflineReport, OwnerProfile, PlacedFurniture,
-  PlayerStats, RecipeMastery, SeasonId, StaffMember, TutorialStep,
-} from '../types/game';
+import type { AudioSettings, AutoCookFilterMode, ChibiAppearance, GridPos, SeasonId } from '../types/game';
+import { createAwakeningAndSeoulActions } from './awakeningAndSeoulActions';
 import { createBuildAndSimActions } from './buildAndSimActions';
 import { createCookingAndStaffActions } from './cookingAndStaffActions';
 import { createGachaActions } from './gachaActions';
@@ -17,76 +13,14 @@ import {
   createFreshGameState, extractPersistedPayload, loadInitialGameState,
   persistGameState, SAVE_KEY,
 } from './storeHelpers';
+import type { ActiveModalId, GameStoreState } from './storeTypes';
 import { createVipAndAchievementActions } from './vipAndAchievementActions';
 
-export { canPlaceFurnitureAt, computeLuxuryScore };
+export { canPlaceFurnitureAt, computeLuxuryScore, type ActiveModalId, type GameStoreState };
 
 // ============================================================================
-// STORE TRUNG TÂM V2.0.2 (SOLO EDITION, TỐI GIẢN UX SẮP XẾP QUÁN & INSPECT BÀN/QUẦY)
+// STORE TRUNG TÂM V2.2.2 (SOLO EDITION, THÀNH TỰU BẠCH KIM, TINH LUYỆN & 11 HÒM)
 // ============================================================================
-
-export type ActiveModalId =
-  | 'none'
-  | 'cookbook'
-  | 'shop'
-  | 'inventory'
-  | 'staff'
-  | 'expansion'
-  | 'achievements'
-  | 'settings'
-  | 'offline_summary'
-  | 'season_catalog'
-  | 'gacha';
-
-export interface GameStoreState {
-  appScreen: AppScreen;
-  isCreateModalOpen: boolean;
-  isPlayerInitialized: boolean;
-  tutorialStep: TutorialStep;
-  restaurantName: string;
-  level: number;
-  exp: number;
-  coins: number;
-  zingStars: number;
-  popularity: number;
-  gridSize: GridSize;
-  floorId: string;
-  wallId: string;
-  furniture: PlacedFurniture[];
-  inventory: Record<string, number>;
-  consumables: Record<ConsumableId, number>;
-  ownedSurfaces: string[];
-  ownedGachaRecipes: string[];
-  recipeMastery: Record<string, RecipeMastery>;
-  owner: OwnerProfile;
-  staff: StaffMember[];
-  floorHazards: FloorHazard[];
-  claimedAchievements: string[];
-  stats: PlayerStats;
-  audio: AudioSettings;
-  rushBoostUntil: number;
-  payrollElapsedSec: number;
-  unpaidSalaryDebt: number;
-  customersServedCount: number;
-  wellingtonPlatesCounter: number;
-  goldenFountainElapsedSec: number;
-  goldenHourUntil: number;
-  autoCookEnabled: boolean;
-  autoCookFilter: AutoCookFilterMode;
-  previewSeasonId: SeasonId | null;
-  lastSavedAt: number;
-  offlineReport: OfflineReport | null;
-  layoutVersion: number;
-  buildMode: boolean;
-  selectedPlacedUid: string | null;
-  selectedStoveUid: string | null;
-  inspectedFurnitureUid: string | null;
-  hoveredTile: GridPos | null;
-  draft: BuildDraft;
-  activeModal: ActiveModalId;
-  toastMessage: string | null;
-  floatingTexts: FloatingText[];
-}
 
 let state: GameStoreState = loadInitialGameState();
 const listeners = new Set<() => void>();
@@ -114,6 +48,12 @@ function showToast(msg: string): void {
 }
 
 const cookingStaffActions = createCookingAndStaffActions(() => state, setState, showToast);
+const awakeningSeoulActions = createAwakeningAndSeoulActions(
+  () => state,
+  setState,
+  showToast,
+  cookingStaffActions.pushFloatingText
+);
 const vipAchActions = createVipAndAchievementActions(() => state, setState, showToast);
 const gachaActions = createGachaActions(() => state, setState, showToast);
 const buildSimActions = createBuildAndSimActions(
@@ -129,6 +69,7 @@ const buildSimActions = createBuildAndSimActions(
 
 export const gameActions = {
   ...cookingStaffActions,
+  ...awakeningSeoulActions,
   ...vipAchActions,
   ...gachaActions,
   ...buildSimActions,

@@ -24,15 +24,20 @@ interface GameCanvasProps {
 const SIM_CALLBACKS: SimulationCallbacks = {
   onConsumeCustomerOrder: (wanted, preferExpensive) =>
     gameActions.consumeRandomCustomerOrder(wanted, preferExpensive),
+  onPullSpecificDishFromCounter: (recipeId) => gameActions.pullSpecificDishFromCounter(recipeId),
   onSetTableActiveDishes: (uid, dishes) => gameActions.setTableActiveDishes(uid, dishes),
-  onCustomerPaid: (uid, dishes, gx, gy, isNoble, otherEating) =>
-    gameActions.recordCustomerPayment(uid, dishes, gx, gy, isNoble, otherEating),
+  onCustomerPaid: (uid, dishes, gx, gy, isNoble, otherEating, extras) =>
+    gameActions.recordCustomerPayment(uid, dishes, gx, gy, isNoble, otherEating, extras),
   onCleanTablePlates: (uid, gx, gy, staffId) =>
     gameActions.cleanTablePlates(uid, gx, gy, staffId),
   onChefAutoServeStove: (stoveUid, staffId, preferredCounterUid) =>
     gameActions.serveStoveToCounter(stoveUid, staffId, preferredCounterUid),
+  onMinJaeDirectServeStove: (stoveUid, staffId) =>
+    gameActions.directServeFromStoveToCustomer(stoveUid, staffId),
   onHenriHealStaff: (henriStaffId, gx, gy) =>
     gameActions.healTiredStaffByHenri(henriStaffId, gx, gy),
+  onConsumeMinhChauFastEat: (tableUid) => gameActions.consumeMinhChauFastEatFlag(tableUid),
+  onCustomerWalkout: () => gameActions.recordCustomerWalkout(),
   onCleanFloorHazard: (hid) => gameActions.cleanOwnFloorHazard(hid, true),
   onPopularityDelta: (d) => gameActions.adjustPopularity(d),
 };

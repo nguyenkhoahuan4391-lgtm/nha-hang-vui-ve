@@ -1,38 +1,38 @@
-# GACHA LEDGER — Sổ Cái Cân Bằng Hòm Kho Báu & Luật Chống Trượt Sức Mạnh (`Nhà Hàng Vui Vẻ`)
+# SỔ CÁI CÂN BẰNG HÒM KHO BÁU — `GACHA_LEDGER.md` (v2.2.2)
 
-> **Tài liệu chuẩn gốc cho lộ trình mở rộng từ 7 Hòm lên 100 Hòm Kho Báu.**
-> Mọi Hòm mới phát hành trong tương lai **BẮT BUỘC** đối chiếu và ghi bổ sung vào bảng dưới đây trước khi đưa vào `src/data/gachaBoxes.ts`.
+> **Quy tắc bất biến (Anti-Power-Creep & 0 Pity):**
+> 1. Mỗi Hòm có tổng trọng số chính xác `100.0%` (thuần nhân phẩm 0 Pity, quay bằng Xu dương).
+> 2. **Trật tự sức mạnh tuyệt đối theo giá Hòm tăng dần (`1.500 -> 12.000 Xu`):** Giá món độc quyền, EXP, Lương NV/15p và trần sức chứa Quầy (`72 < 73 < 74 < 75 Bạch Kim`) tăng đơn điệu chặt chẽ; **Hòm Hoàng Kim (`12.000 Xu`) luôn giữ đỉnh sức mạnh cao nhất trong 11 Hòm**.
+> 3. **Hoàn trả 50% khi bán trong Kho đồ / quay trùng món hoặc NV:** Tính chuẩn bằng `50%` giá Hòm mở ra món đó (`750` -> `6.000 Xu`). Riêng **6 Quà Thành tựu Bạch Kim** nằm ngoài Sổ Gacha và **khóa cứng không thể bán**.
 
----
+## 1. Bảng Sổ Cái Toàn Bộ 11 Hòm Kho Báu (`44` Độc Quyền = `22` Nội Thất + `11` Món + `11` NV)
 
-## 1. Quy Chuẩn Chống Trượt Sức Mạnh (Anti-Power-Creep Rules)
+| # | Tên Hòm | Giá (Xu) | Khung | Tỷ lệ VIP / Shop | 50% Hoàn/Bán | Món Độc Quyền (Giá / EXP / Đĩa) | Nhân Viên Độc Quyền (Vai trò • Lương/15p) | Nội thất 1 & Nội thất 2 (Chức năng) |
+|:-:|:---|---:|:---:|:---:|---:|:---|:---|:---|
+| 1 | **Hòm Phố Quen** | `1.500` | Tím | `25% / 75%` | `750` | Phở Bò Tái Lăn Đá Nóng (`38` / `78` / `33`) | Anh Tư Phố Cổ (Phục vụ • `45`) | Cổng Đèn Lồng (`+25% combo`) • Bàn Gạch Bông (`-25% ăn`) |
+| 2 | **Hòm Vườn Xanh** | `2.000` | Tím | `25% / 75%` | `1.000` | Lẩu Gà Lá É (`42` / `84` / `30`) | Cô Ba Vườn Xanh (Lao công • `50`) | Giàn Hoa Giấy (`+50% bền sức`) • Bàn Mây Dù (`60% tự dọn`) |
+| 3 | **Hòm Đêm Bangkok** | `3.500` | Tím | `22% / 78%` | `1.750` | Pad Thai Tôm Càng (`54` / `112` / `32`) | Chị Mai Chợ Đêm (Lao công • `60`) | Xe Đẩy Thái (`+20% bàn vỉa hè`) • Chảo Gang (`+28%`, món ≤5p `+15% đĩa`) |
+| 4 | **Hòm Á Đông** | `4.500` | Đỏ | `20% / 80%` | `2.250` | Vịt Quay Bắc Kinh (`64` / `135` / `33`) | Sư Phụ Hỏa Long (Đầu bếp • `70`) | Hòn Non Bộ Koi (`khách thứ 10 +150%`) • Bếp Rồng (`+40%`, hoàn `25%` vốn) |
+| 5 | **Hòm Hẻm Nướng Seoul** | `5.500` | Đỏ | `20% / 80%` | `2.750` | Sườn Bò Galbi (`72` / `150` / `33`) | Bếp Trưởng Min-Jae (Đầu bếp • `75`) | Bếp Hanok (`+25%` + **1-Slot Auto-Queue**) • Biển Neon (**Spotlight Flush ×2.5**) |
+| 6 | **Hòm Đại Dương** | `6.000` | Đỏ | `20% / 80%` | `3.000` | Tôm Hùm Alaska (`78` / `165` / `33`) | Hải Vương Thủy Thủ (Phục vụ • `80`) | Quầy San Hô (`72 đĩa`, `+20% giá`) • Bàn Pha Lê (`6 chỗ`, `×2 EXP`) |
+| 7 | **Hòm Hoàng Hôn Santorini** | `8.000` | Đỏ | `19% / 81%` | `4.000` | Sườn Cừu Thảo Mộc (`92` / `192` / `34`) | Quý Cô Elena (Phục vụ • `88`) | Quầy Lam Ngọc (`73 đĩa`, đĩa cuối `+100%`) • Bàn Mái Vòm (`6 chỗ`, ≥4 khách `+22% Xu`) |
+| 8 | **Hòm Dạ Tiệc Paris** | `9.000` | Vàng | `18% / 82%` | `4.500` | Bò Wellington Truffle (`102` / `215` / `34`) | Quản Gia Henri (Đa nhiệm • `95`) | Lò Đồng Hồ (`+35%`, chữ thập `+20%`) • Tủ Pha Lê (`74 đĩa`, hút khách `20s`) |
+| 9 | **Hòm Đêm Kyoto** | `9.500` | Vàng | `17% / 83%` | `4.750` | Sashimi Omakase (`110` / `230` / `35`) | Nghệ Nhân Kenji (Đầu bếp • `100`) | Đèn Đá Trăng (`-40% tụt kiên nhẫn`) • Bàn Omakase (`6 chỗ`, `+8% Tip/món`) |
+| 10 | **Hòm Đế Chế Phượng Hoàng** | `10.000` | Vàng | `16% / 84%` | `5.000` | Phật Nhảy Tường (`120` / `252` / `35`) | Tổng Quản Minh Châu (Lao công • `105`) | Lò Phượng Hoàng (`+45%`, mẻ 4 miễn phí vốn) • Bình Phong (`-10%` vốn toàn bếp) |
+| 11 | **Hòm Hoàng Kim** | `12.000` | Vàng | `15% / 85%` | `6.000` | Bào Ngư Vi Cá 24K (`138` / `290` / `35`) | Vua Bếp Hoàng Kim (Đầu bếp • `110`) | Đài Sư Tử (`30s Giờ Vàng/3p`) • Bàn 24K (`-15% lương`, `+30% Xu`) |
 
-1. **Tỷ lệ sức mạnh theo Mốc Giá — TUYỆT ĐỐI không theo thứ tự ra mắt:**
-   - Hòm mới ra mắt sau nhưng giá thấp hơn **KHÔNG ĐƯỢC** vượt trần chỉ số lõi của hòm có giá cao hơn.
-   - Thang giá hiển thị trong `GachaModal.tsx` luôn sắp xếp **tăng dần từ thấp đến cao** (`1.500 ➔ 2.000 ➔ 4.500 ➔ 6.000 ➔ 9.000 ➔ 9.500 ➔ 12.000 ...`).
-2. **Trần chỉ số lõi theo bậc giá (Core Stat Ceilings):**
-   - **Tốc độ Bếp:** Shop tối đa `+25%`; Hòm Đỏ `4.500` tối đa `+40%`; Hòm Vàng `9.000` tự thân `+35%` (đổi lấy cơ chế chiến thuật chữ thập `+20%` cho 4 bếp kề trong Nhà bếp).
-   - **Sức chứa Quầy trưng bày:** Shop tối đa `68 đĩa`; Hòm Đỏ `6.000` = `72 đĩa`; Hòm Vàng `9.000` = `74 đĩa` (chừa trần `>= 76–80 đĩa` cho các hòm `>= 12.000 Xu`).
-   - **Giá bán & EXP Món ăn độc quyền:** Bắt buộc tăng đơn điệu theo bậc giá:
-     `1.500 (38 Xu / 78 EXP) <= 2.000 (42 / 84) < 4.500 (64 / 135) < 6.000 (78 / 165) < 9.000 (102 / 215) < 9.500 (110 / 230) < 12.000 (138 / 290)`.
-   - **Lương Nhân viên độc quyền (mỗi 15 phút):** Tỷ lệ thuận sức mạnh & độ hiếm: `45 -> 50 -> 70 -> 80 -> 95 -> 100 -> 110 Xu`.
-3. **Đa dạng cơ chế (Horizontal Design, NOT Vertical Bloat):**
-   - Mỗi Hòm mới bắt buộc sở hữu chủ đề thẩm mỹ riêng và **cơ chế Skill / Nội tại độc lập** (vị trí chữ thập, đa nhiệm hồi thể lực, gom 2 bếp + dấu ấn Chuẩn Bị Sẵn, 15% không trừ đĩa, tip theo độ đa dạng món...), cấm lặp lại kiểu chỉ nâng `%` của skill cũ.
-4. **Quy tắc hoàn tiền & bán lại thống nhất (`50%`):**
-   - Quay trùng Món ăn / Nhân viên độc quyền: hoàn **`50%` giá mở Hòm** (`Math.floor(boxPrice * 0.5)`).
-   - Quay trùng Nội thất: cộng **`+1`** vào Kho đồ.
-   - Bán Nội thất Độc quyền trong Kho đồ: hoàn chính xác **`50%` giá Hòm mở ra món đó** (bắt buộc qua hộp thoại xác nhận).
+## 2. Cơ Chế Độc Bản Của Hòm #9 — Hẻm Nướng Seoul (`5.500 Xu`)
 
----
+1. **Bếp Nướng Đá Liên Hoàn Hanok (`seoul_hanok_queue` — 1-Slot Auto-Queue):** Cho phép xếp hàng sẵn `1` món kế tiếp (bằng tay trên bảng Inspect bếp hoặc tự động khi bật `Tự động nấu`). Ngay khoảnh khắc món cũ được bưng sạch khỏi bếp, bếp tự bật nấu món chờ không cần chạm tay; nếu món chờ khác nền ẩm thực (`cuisine`) với món vừa hoàn thành thì tự hoàn ngay `15%` tiền vốn nguyên liệu.
+2. **Biển Hiệu Neon Hẻm Nướng Seoul (`seoul_neon_spotlight` — Spotlight Flush):** Cứ mỗi `45s`, tự quét tìm Quầy line có `servingsRemaining` cao nhất trên sàn và bật viền sáng Neon trong `30s`, giúp toàn bộ khách vào bàn tăng trọng số `×2.5` ưu tiên gọi món từ quầy đó để xả nhanh hàng tồn.
+3. **Sườn Bò Galbi Nướng Đá Hoàng Gia (`seoul_galbi_share` — Table Sharing):** Khi một thực khách gọi Galbi tại bàn có `>= 2` người đang ngồi, tối đa `1` thực khách khác ngồi cùng bàn (đang `< 4` món và chưa có Galbi trong đơn) tự động gọi thêm ngay `+1` đĩa Galbi từ quầy mà vẫn giữ nguyên quy tắc `0` trùng món/cá nhân.
+4. **Bếp Trưởng Min-Jae Seoul (`minjae_direct_table` — Direct-to-Table Plating):** Khi lấy món chín/chờ bưng từ Nhà bếp, Min-Jae có thể mang trực tiếp tối đa `2` đĩa nóng từ bếp tới thẳng bàn khách đang chờ món, bỏ qua hoàn toàn Quầy line và Phục vụ — giúp quán vận hành xuyên suốt kể cả khi `100%` Quầy line đang đầy kín.
 
-## 2. Bảng Đối Chiếu Toàn Bộ 7 Hòm Hiện Hành (`v2.2.0`)
+## 3. Quà Thành Tựu Bạch Kim (Ngoài Sổ Gacha — Khóa Cứng Không Bán)
 
-| # | ID Hòm | Tên Hòm | Giá Mở | Khung | Tỷ lệ VIP / Shop | Giá Bán Lại Đồ VIP (50%) | 4 Vật Phẩm Độc Quyền (Chỉ Số & Skill / Nội Tại) |
-|---|---|---|---|---|---|---|---|
-| 1 | `box_pho_quen` | **Hòm Phố Quen** | `1.500 Xu` | Tím | `25%` / `75%` | `750 Xu` | • **Cổng Vòm Đèn Lồng Phố Cổ** (`8,5%`, Decor `+28`): +25% khách gọi combo 3–4 món.<br>• **Bàn Gạch Bông Khảm Xà Cừ** (`7,0%`, Bàn 4 chỗ `+24`): -25% thời gian khách ăn.<br>• **Phở Bò Tái Lăn Đá Nóng** (`5,5%`, `38 Xu`, `78 EXP`, `33 đĩa`): +40% số đĩa/mẻ, lên Sao x1,5.<br>• **Anh Tư Phố Cổ** (`4,0%`, Phục vụ, Lương `45`): Bưng đơn 2 bàn/lượt & giữ khách vui. |
-| 2 | `box_vuon_xanh` | **Hòm Vườn Xanh** | `2.000 Xu` | Tím | `25%` / `75%` | `1.000 Xu` | • **Giàn Hoa Giấy Tím Vỉa Hè** (`8,5%`, Decor `+30`): +50% thời gian làm việc liên tục (giảm hao thể lực).<br>• **Bàn Mây Đan Dù Vải Sân Vườn** (`7,0%`, Bàn 4 chỗ `+26`): 60% khách ăn xong tự dọn sạch đĩa.<br>• **Lẩu Gà Lá É Nồi Đất Cổ** (`5,5%`, `42 Xu`, `84 EXP`, `30 đĩa`): Tiết kiệm 50% tiền vốn đặt nấu.<br>• **Cô Ba Vườn Xanh** (`4,0%`, Lao công, Lương `50`): Dọn 1 bàn quét sạch bán kính 4 ô +15% Tip. |
-| 3 | `box_a_dong` | **Hòm Á Đông** | `4.500 Xu` | Đỏ | `20%` / `80%` | `2.250 Xu` | • **Hòn Non Bộ Cá Koi Mini** (`6,5%`, Decor `+42`): Mỗi 10 khách rời quán nổ Lì Xì +150% hóa đơn.<br>• **Bếp Lò Rồng Đỏ Thượng Hạng** (`5,5%`, Bếp `+44`): -40% giờ nấu + hoàn ngay 25% vốn nấu.<br>• **Vịt Quay Bắc Kinh Da Giòn Ngũ Vị** (`4,5%`, `64 Xu`, `135 EXP`, `33 đĩa`): Khách gọi món tự gọi thêm +1 món phụ khác.<br>• **Sư Phụ Hỏa Long** (`3,5%`, Đầu bếp, Lương `70`): 25% nhân đôi đĩa + Truyền Lửa -20% giờ nấu bếp gần nhất. |
-| 4 | `box_dai_duong` | **Hòm Đại Dương** | `6.000 Xu` | Đỏ | `20%` / `80%` | `3.000 Xu` | • **Quầy Hải Sản Kính San Hô** (`6,5%`, Quầy `72 đĩa`, `+46`): +20% giá bán mọi món đặt trên quầy.<br>• **Bàn Pha Lê Vỏ Sò Đại Dương** (`5,5%`, Bàn 6 chỗ `+45`): x2 EXP lên cấp & tiến độ Sao món ăn.<br>• **Tôm Hùm Alaska Đút Lò Phô Mai** (`4,5%`, `78 Xu`, `165 EXP`, `33 đĩa`): Thưởng +25% EXP khi khách dùng món.<br>• **Hải Vương Thủy Thủ** (`3,5%`, Phục vụ, Lương `80`): Lướt sóng siêu tốc + triệu hồi Khách Quý Tộc Đại Dương. |
-| 5 | `box_da_tiec_paris` | **Hòm Dạ Tiệc Paris** | `9.000 Xu` | Vàng | `18%` / `82%` | `4.500 Xu` | • **Lò Nướng Đồng Hồ Pháp** (`5,5%`, Bếp `+54`): Bản thân +35% tốc nấu; **Nhiệt Đồng Bộ** tỏa +20% tốc nấu cho tối đa 4 bếp đặt sát cạnh hình chữ thập trong Nhà bếp.<br>• **Tủ Kính Pha Lê Champs-Élysées** (`5,0%`, Quầy `74 đĩa`, `+56`): **Hương Thơm Lôi Cuốn** mỗi 20s tự kéo 1 khách bộ hành vào quán & giữ khách chờ không tụt hài lòng.<br>• **Bò Wellington Nấm Truffle Đen** (`4,5%`, `102 Xu`, `215 EXP`, `34 đĩa`): **Tinh Hoa Ẩm Thực** cứ mỗi 5 đĩa bán ra thưởng +1 Zing Sao & +1 Danh tiếng.<br>• **Quản Gia Henri Paris** (`3,0%`, Đa nhiệm, Lương `95`): Tự làm cả 3 việc (*Dọn bàn ➔ Phục vụ ➔ Bưng bếp*); xong mỗi lượt việc hồi +15% thể lực cho 1 NV mệt nhất. |
-| 6 | `box_dem_kyoto` | **Hòm Đêm Kyoto** | `9.500 Xu` | Vàng | `17%` / `83%` | `4.750 Xu` | • **Đèn Đá Vườn Trăng Kyoto** (`5,2%`, Decor `+58`): **Ánh Trăng Giữ Chân** giảm -40% tốc tụt hài lòng khách chờ & giảm -30% thời gian chờ khách mới lấp bàn trống.<br>• **Bàn Trầm Hương Omakase** (`4,8%`, Bàn 6 chỗ `+58`): **Thưởng Thức Tinh Tế** ưu tiên gọi >= 2 món khác nhau + thưởng +8% Tip mỗi món khác nhau trong đơn (tối đa +32%).<br>• **Sashimi Cá Ngừ Vây Xanh Omakase** (`4,2%`, `110 Xu`, `230 EXP`, `35 đĩa`): **Tươi Lạnh Vĩnh Cửu** có 15% tỷ lệ không bị trừ đĩa trên quầy khi phục vụ khách.<br>• **Nghệ Nhân Kenji Kyoto** (`2,8%`, Đầu bếp, Lương `100`): **Song Khay Đao Pháp** gom & bưng tối đa 2 bếp/chuyến; dọn bếp về trống cấp dấu ấn **Chuẩn Bị Sẵn** (-30% giờ nấu & -30% vốn mẻ kế tiếp). |
-| 7 | `box_hoang_kim` | **Hòm Hoàng Kim** | `12.000 Xu` | Vàng | `15%` / `85%` | `6.000 Xu` | • **Đài Phun Nước Sư Tử Vàng** (`4,5%`, Decor `+68`): Mỗi 3 phút bật 30s Giờ Vàng (x2 khách, +20% tốc NV, +20% Xu, +30% EXP).<br>• **Bàn Yến Tiệc Hoàng Gia 24K** (`4,2%`, Bàn 6 chỗ `+64`): Giảm -15% quỹ lương/bàn (tối đa -45%) + khách thưởng +30% Xu.<br>• **Bào Ngư Vi Cá Dát Vàng Cung Đình** (`3,8%`, `138 Xu`, `290 EXP`, `35 đĩa`): Đỉnh giá & EXP; mọi bàn quanh đó thưởng +10% Tip.<br>• **Vua Bếp Hoàng Kim** (`2,5%`, Đầu bếp, Lương `110`): 50% nhân đôi đĩa + Ấn Dát Vàng (+35% Xu & +35% EXP). |
+- `Quầy Pha Lê Bạch Kim` (`75 đĩa`, tự gắn cờ ưu tiên Tự động nấu khi `< 10 đĩa`)
+- `Bếp Lửa Vĩnh Cửu Huyền Thoại` (`+40% tốc nấu`, `+1` tiến độ Sao/mẻ)
+- `Cúp Sao Michelin Bạch Kim` (`+15%` hài lòng khởi điểm, `+10%` tỷ lệ Tip toàn quán)
+- `Bàn Khải Hoàn Cẩm Thạch` (`6 chỗ`, full 4 món khác nhau -> `+1 Sao` & `+20% EXP`)
+- `Tháp Hải Sản & Gan Ngỗng Hoàng Gia` (`130 Xu / 270 EXP / 38 đĩa`, `+20% EXP` quán mỗi đĩa bán)
+- `Tổng Quản Bạch Kim Arthur` (`90 Xu/15p`, bưng món siêu tốc + hào quang `+15%` tốc độ nấu toàn Nhà bếp)

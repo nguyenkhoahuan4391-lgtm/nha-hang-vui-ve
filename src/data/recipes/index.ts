@@ -1,5 +1,6 @@
 import { getSeasonDef, isSeasonalRecipeCookable } from '../../engine/seasonEngine';
 import type { CuisineId, PlacedFurniture, RecipeDef, RecipeMastery } from '../../types/game';
+import { ACHIEVEMENT_EXCLUSIVE_RECIPES } from '../achievementExclusives';
 import { GACHA_EXCLUSIVE_RECIPES } from '../gachaExclusives';
 import { SEASONAL_RECIPES } from '../seasonalRecipes';
 import { CHINESE_RECIPES } from './chinese';
@@ -17,9 +18,9 @@ import { WESTERN_RECIPES } from './western';
 // ============================================================================
 
 export const CUISINE_TABS: readonly { id: CuisineId | 'all' | 'seasonal' | 'gacha'; label: string; shortLabel: string }[] = [
-  { id: 'all', label: 'Tất cả món (258)', shortLabel: 'Tất cả' },
+  { id: 'all', label: 'Tất cả món (263)', shortLabel: 'Tất cả' },
   { id: 'seasonal', label: 'Lễ hội theo mùa (21)', shortLabel: 'Mùa lễ hội' },
-  { id: 'gacha', label: 'Độc quyền Hòm (7)', shortLabel: 'Hòm báu' },
+  { id: 'gacha', label: 'Độc quyền Hòm & Bạch Kim (12)', shortLabel: 'Độc quyền' },
   { id: 'vietnamese', label: 'Việt Nam (38)', shortLabel: 'Việt Nam' },
   { id: 'chinese', label: 'Trung Hoa (30)', shortLabel: 'Trung Hoa' },
   { id: 'japanese', label: 'Nhật Bản (28)', shortLabel: 'Nhật Bản' },
@@ -43,11 +44,12 @@ export const ALL_RECIPES: readonly RecipeDef[] = [
   ...ENDGAME_EXPANSION_RECIPES,
 ];
 
-// Toàn bộ món trong game (230 cơ bản + 21 Signature 7 mùa + 7 Độc quyền Hòm báu = 258 món)
+// Toàn bộ món trong game (230 cơ bản + 21 Signature 7 mùa + 11 Độc quyền Hòm + 1 Quà Thành tựu = 263 món)
 export const ALL_EXTENDED_RECIPES: readonly RecipeDef[] = [
   ...ALL_RECIPES,
   ...SEASONAL_RECIPES,
   ...GACHA_EXCLUSIVE_RECIPES,
+  ...ACHIEVEMENT_EXCLUSIVE_RECIPES,
 ];
 
 export const RECIPE_MAP: ReadonlyMap<string, RecipeDef> = new Map(
@@ -64,7 +66,8 @@ export function checkRecipeUnlocked(
   playerLevel: number,
   masteryMap: Record<string, RecipeMastery>,
   ownedGachaRecipeIds: readonly string[] = [],
-  nowDate: Date = new Date()
+  nowDate: Date = new Date(),
+  ownedAchievementRecipeIds: readonly string[] = []
 ): RecipeUnlockCheck {
   // 1. Món Signature theo mùa: CHỈ nấu được khi đúng mùa lễ hội thật đang diễn ra (Preview-only bị khóa cứng!)
   if (recipe.seasonId) {
@@ -78,7 +81,18 @@ export function checkRecipeUnlocked(
     return { unlocked: true, reason: null };
   }
 
-  // 2. Món Độc quyền Hòm báu: chỉ mở khi quay trúng Hòm tương ứng
+  // 2. Món Quà Thành tựu Bạch Kim: chỉ mở khi nhận thưởng Thành tựu tương ứng
+  if (recipe.isAchievementExclusive) {
+    if (!ownedAchievementRecipeIds.includes(recipe.id)) {
+      return {
+        unlocked: false,
+        reason: 'Quà Thành tựu Bách Khoa Ẩm Thực',
+      };
+    }
+    return { unlocked: true, reason: null };
+  }
+
+  // 3. Món Độc quyền Hòm báu: chỉ mở khi quay trúng Hòm tương ứng
   if (recipe.gachaRarity) {
     if (!ownedGachaRecipeIds.includes(recipe.id)) {
       return {
@@ -148,8 +162,16 @@ export function isRecipeReadyForNewCook(
   masteryMap: Record<string, RecipeMastery>,
   ownedGachaRecipeIds: readonly string[],
   activeDishIds: ReadonlySet<string>,
-  nowDate: Date = new Date()
+  nowDate: Date = new Date(),
+  ownedAchievementRecipeIds: readonly string[] = []
 ): boolean {
   if (activeDishIds.has(recipe.id)) return false;
-  return checkRecipeUnlocked(recipe, playerLevel, masteryMap, ownedGachaRecipeIds, nowDate).unlocked;
+  return checkRecipeUnlocked(
+    recipe,
+    playerLevel,
+    masteryMap,
+    ownedGachaRecipeIds,
+    nowDate,
+    ownedAchievementRecipeIds
+  ).unlocked;
 }

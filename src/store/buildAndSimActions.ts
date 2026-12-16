@@ -56,6 +56,7 @@ export function createBuildAndSimActions(
       const s = getState();
       const meta = CATALOG_MAP.get(itemId);
       if (!meta) return;
+      if (meta.isAchievementExclusive) return showToast('Quà Thành tựu độc quyền không bán tại Cửa hàng!');
       if (meta.gachaRarity) return showToast('Vật phẩm Độc quyền chỉ nhận từ Khu Quay Hòm!');
       if (!isSeasonalDecorBuyable(meta.seasonId)) {
         const sDef = getSeasonDef(meta.seasonId ?? null);
@@ -95,6 +96,7 @@ export function createBuildAndSimActions(
       const s = getState();
       const meta = CATALOG_MAP.get(itemId);
       if (!meta) return;
+      if (meta.isAchievementExclusive) return showToast('Quà Thành tựu độc quyền không bán tại Cửa hàng!');
       if (meta.gachaRarity) return showToast('Vật phẩm Độc quyền chỉ nhận từ Khu Quay Hòm!');
       if (!isSeasonalDecorBuyable(meta.seasonId)) {
         const sDef = getSeasonDef(meta.seasonId ?? null);
@@ -308,6 +310,9 @@ export function createBuildAndSimActions(
       const target = s.furniture.find((f) => f.uid === s.selectedPlacedUid);
       if (!target) return;
       const meta = CATALOG_MAP.get(target.itemId);
+      if (meta?.isAchievementExclusive) {
+        return showToast('🔒 Quà Thành tựu độc quyền — Không thể bán! Hãy cất vào Kho đồ nếu muốn dời.');
+      }
       const refund = Math.floor((meta?.priceCoins ?? 0) * SELL_REFUND_RATIO);
       const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, refund);
       setState({

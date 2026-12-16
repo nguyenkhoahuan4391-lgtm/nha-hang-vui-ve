@@ -4,25 +4,27 @@ import type {
   AchievementDef,
   AchievementMetric,
   GridSize,
+  HardAchievementTrackers,
   PlacedFurniture,
   PlayerStats,
   RecipeMastery,
   StaffMember,
 } from '../types/game';
+import { evaluateHardAchievementMetric, HARD_ACHIEVEMENTS } from './hardAchievements';
 import { ALL_RECIPES, checkRecipeUnlocked } from './recipes';
 
 // ============================================================================
-// ĐỦ CHÍNH XÁC 60 THÀNH TỰU DÀI HẠN (6 HẠNG MỤC × 10 MỐC = 60 THÀNH TỰU SOLO)
+// ĐỦ 70 THÀNH TỰU DÀI HẠN (60 THƯỜNG + 10 THÀNH TỰU KHÓ TRONG 6 HẠNG MỤC HIỆN CÓ)
 // ============================================================================
 
 export const ACHIEVEMENT_TABS: readonly { id: AchievementCategory | 'all'; label: string }[] = [
-  { id: 'all', label: 'Tất cả (60)' },
-  { id: 'chef', label: 'Đầu Bếp Tài Hoa (10)' },
-  { id: 'encyclopedia', label: 'Bách Khoa Ẩm Thực (10)' },
-  { id: 'tycoon', label: 'Đại Gia Nhà Hàng (10)' },
-  { id: 'manager', label: 'Quản Lý Tài Ba (10)' },
-  { id: 'interior', label: 'Không Gian & Vệ Sinh (10)' },
-  { id: 'prestige', label: 'Thương Hiệu Danh Gia (10)' },
+  { id: 'all', label: 'Tất cả (70)' },
+  { id: 'chef', label: 'Đầu Bếp Tài Hoa (12)' },
+  { id: 'encyclopedia', label: 'Bách Khoa Ẩm Thực (11)' },
+  { id: 'tycoon', label: 'Đại Gia Nhà Hàng (12)' },
+  { id: 'manager', label: 'Quản Lý Tài Ba (12)' },
+  { id: 'interior', label: 'Không Gian & Vệ Sinh (11)' },
+  { id: 'prestige', label: 'Thương Hiệu Danh Gia (12)' },
 ] as const;
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
@@ -97,6 +99,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'ach_58', category: 'prestige', title: 'Đại Tửu Lầu 40×40', description: 'Mở rộng mặt bằng quán đạt mốc 40×40 ô trở lên.', metric: 'grid_size', target: 40, rewardCoins: 95000, rewardExp: 19000, rewardStars: 8 },
   { id: 'ach_59', category: 'prestige', title: 'Kỳ Quan Ẩm Thực 46×46', description: 'Mở khóa mốc mặt bằng tối đa 46×46 ô!', metric: 'grid_size', target: 46, rewardCoins: 180000, rewardExp: 32000, rewardStars: 12 },
   { id: 'ach_60', category: 'prestige', title: 'Đỉnh Cao Phục Vụ 30.000 Đĩa', description: 'Phục vụ thực khách thưởng thức đủ 30.000 đĩa món ngon!', metric: 'total_plates_sold', target: 30000, rewardCoins: 240000, rewardExp: 45000, rewardStars: 15 },
+  ...HARD_ACHIEVEMENTS,
 ];
 
 export interface AchievementMetricContext {
@@ -105,8 +108,12 @@ export interface AchievementMetricContext {
   popularity: number;
   luxuryScore: number;
   furniture: readonly PlacedFurniture[];
+  inventory?: Record<string, number>;
   staff: readonly StaffMember[];
   recipeMastery: Record<string, RecipeMastery>;
+  ownedGachaRecipes?: readonly string[];
+  claimedAchievements?: readonly string[];
+  hardTrackers?: HardAchievementTrackers;
   stats: PlayerStats;
 }
 
@@ -149,5 +156,7 @@ export function getAchievementMetricValue(
       return ALL_RECIPES.filter((r) => checkRecipeUnlocked(r, ctx.level, ctx.recipeMastery).unlocked).length;
     case 'five_star_recipes':
       return Object.values(ctx.recipeMastery).filter((m) => m.cooksCompleted > 0 && m.starLevel >= 5).length;
+    default:
+      return evaluateHardAchievementMetric(metric, ctx);
   }
 }

@@ -45,6 +45,15 @@ export function sanitizeFurnitureState(furniture: readonly PlacedFurniture[]): P
           status: safeStatus,
           goldenStamped: Boolean(item.stoveState.goldenStamped),
           prepDiscountReady: Boolean(item.stoveState.prepDiscountReady),
+          queuedRecipeId: item.stoveState.queuedRecipeId ?? null,
+          phoenixBatchCounter:
+            typeof item.stoveState.phoenixBatchCounter === 'number'
+              ? Math.max(0, Math.floor(item.stoveState.phoenixBatchCounter))
+              : 0,
+          leftoverSince:
+            typeof item.stoveState.leftoverSince === 'number'
+              ? item.stoveState.leftoverSince
+              : null,
         },
       };
     }

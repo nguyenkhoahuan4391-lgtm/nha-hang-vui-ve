@@ -9,11 +9,13 @@ import { soundEngine } from '../engine/audio';
 import {
   computeEffectiveStoveCookCost,
   computeEffectiveStoveCookTimeWithAurasMs,
+  isPhoenixFreeBatchReady,
 } from '../engine/autoCookEngine';
 import { applyExpAndLevelUp, computeBatchServings } from '../engine/cookingEngine';
 import { findAvailableCounterForRecipe } from '../engine/simTaskRouter';
 import { findAvailableCountersForRecipe } from '../engine/simStaffActions';
 import type { FloatingText } from '../types/game';
+import { resolveHanokAutoQueueOnStoveCleared } from './awakeningAndSeoulActions';
 import { canAffordCookingIngredient } from './financeAndPayroll';
 import { computeSplitBatchPlatingPlan, isStovePlatableStatus } from './platingHelpers';
 import { createStaffAndConsumableActions } from './staffActions';
@@ -93,8 +95,10 @@ export function createCookingAndStaffActions(
       const recipe = RECIPE_MAP.get(recipeId);
       if (!recipe) return;
 
-      // KHÓA CỨNG Preview-only & Hòm độc quyền: dùng đúng ngày thực (không mở trái mùa khi Xem trước)
-      const unlock = checkRecipeUnlocked(recipe, s.level, s.recipeMastery, s.ownedGachaRecipes);
+      // KHÓA CỨNG Preview-only, Hòm độc quyền & Quà Thành tựu Bạch Kim
+      const unlock = checkRecipeUnlocked(
+        recipe, s.level, s.recipeMastery, s.ownedGachaRecipes, new Date(), s.ownedAchievementRecipes
+      );
       if (!unlock.unlocked) {
         showToast(unlock.reason ?? 'Món ăn chưa mở khóa!');
         return;
@@ -121,12 +125,13 @@ export function createCookingAndStaffActions(
       }
 
       const hadPrepBuff = Boolean(stove.stoveState?.prepDiscountReady);
-      const baseCost = computeEffectiveStoveCookCost(recipe, stove);
+      const freePhoenix = isPhoenixFreeBatchReady(stove);
+      const baseCost = computeEffectiveStoveCookCost(recipe, stove, s.furniture);
       const isDragonStove = CATALOG_MAP.get(stove.itemId)?.passiveId === 'dragon_stove_40';
       const dragonRefund = isDragonStove ? Math.round(baseCost * 0.25) : 0;
-      const netCost = Math.max(1, baseCost - dragonRefund);
+      const netCost = freePhoenix ? 0 : Math.max(1, baseCost - dragonRefund);
 
-      if (!canAffordCookingIngredient(s.coins, netCost)) {
+      if (netCost > 0 && !canAffordCookingIngredient(s.coins, netCost)) {
         showToast(
           `Vượt hạn mức nợ tối đa ${MAX_DEBT_COINS} Xu! Hãy chờ thu thêm Xu trước khi đặt nấu.`
         );
@@ -137,8 +142,10 @@ export function createCookingAndStaffActions(
       const isTutorialFirstBatch = s.tutorialStep === 1 && s.stats.totalBatchesCooked === 0;
       const cookMs = isTutorialFirstBatch
         ? 5_000
-        : computeEffectiveStoveCookTimeWithAurasMs(recipe, stove, s.furniture, s.staff);
-      const servings = computeBatchServings(recipe, s.recipeMastery);
+        : computeEffectiveStoveCookTimeWithAurasMs(
+            recipe, stove, s.furniture, s.staff, s.awakenedDishes
+          );
+      const servings = computeBatchServings(recipe, s.recipeMastery, s.awakenedDishes, stove.itemId);
 
       setState({
         coins: s.coins - netCost,
@@ -155,6 +162,9 @@ export function createCookingAndStaffActions(
                   servingsReady: servings,
                   status: 'cooking',
                   prepDiscountReady: false,
+                  queuedRecipeId: stove.stoveState?.queuedRecipeId ?? null,
+                  phoenixBatchCounter: freePhoenix ? 0 : (stove.stoveState?.phoenixBatchCounter ?? 0),
+                  leftoverSince: null,
                 },
               }
             : f
@@ -164,21 +174,25 @@ export function createCookingAndStaffActions(
       pushFloatingText(
         stove.gx,
         stove.gy,
-        hadPrepBuff
-          ? `-${netCost} Xu (Chuẩn Bị Sẵn!)`
-          : dragonRefund > 0
-            ? `-${netCost} Xu (Hoàn 25%)`
-            : `-${netCost} Xu`,
-        '#EA580C'
+        freePhoenix
+          ? 'MIỄN PHÍ VỐN (Lò Phượng Hoàng!)'
+          : hadPrepBuff
+            ? `-${netCost} Xu (Chuẩn Bị Sẵn!)`
+            : dragonRefund > 0
+              ? `-${netCost} Xu (Hoàn 25%)`
+              : `-${netCost} Xu`,
+        freePhoenix ? '#CA8A04' : '#EA580C'
       );
       showToast(
         isTutorialFirstBatch
           ? `⚡ Tăng tốc hướng dẫn! ${recipe.name} sẽ chín sau 5 giây!`
-          : hadPrepBuff
-            ? `🔪 Chuẩn Bị Sẵn! Đang nấu ${recipe.name} (-30% giờ & -30% vốn)!`
-            : dragonRefund > 0
-              ? `🐉 Long Hỏa Cấp Tốc! Đang nấu ${recipe.name} (-40% giờ, hoàn ${dragonRefund} Xu)!`
-              : `Đang nấu ${recipe.name} (${servings} đĩa)!`
+          : freePhoenix
+            ? `🔥 Mẻ thứ 4 Lò Phượng Hoàng: MIỄN PHÍ 100% vốn nguyên liệu cho ${recipe.name}!`
+            : hadPrepBuff
+              ? `🔪 Chuẩn Bị Sẵn! Đang nấu ${recipe.name} (-30% giờ & -30% vốn)!`
+              : dragonRefund > 0
+                ? `🐉 Long Hỏa Cấp Tốc! Đang nấu ${recipe.name} (-40% giờ, hoàn ${dragonRefund} Xu)!`
+                : `Đang nấu ${recipe.name} (${servings} đĩa)!`
       );
     },
 
@@ -203,13 +217,7 @@ export function createCookingAndStaffActions(
       }
 
       const plan = computeSplitBatchPlatingPlan(
-        stove,
-        targetCounter,
-        recipe,
-        s.furniture,
-        s.staff,
-        s.recipeMastery,
-        byStaffId
+        stove, targetCounter, recipe, s.furniture, s.staff, s.recipeMastery, byStaffId, s.awakenedDishes
       );
       if (!plan) return;
 
@@ -218,6 +226,8 @@ export function createCookingAndStaffActions(
           ? applyExpAndLevelUp(s.level, s.exp, plan.gainedExp)
           : { level: s.level, exp: s.exp, leveledUp: false };
       const nowMs = Date.now();
+      const hanokAuto = resolveHanokAutoQueueOnStoveCleared(stove, plan.nextStoveState, recipe, s, nowMs);
+      const finalStoveState = hanokAuto.started ? hanokAuto.nextStoveState : plan.nextStoveState;
       const nextTutorialStep =
         s.tutorialStep === 1 || s.tutorialStep === 2 ? 3 : s.tutorialStep;
 
@@ -226,6 +236,7 @@ export function createCookingAndStaffActions(
       );
 
       setState({
+        coins: s.coins - hanokAuto.coinCost,
         level: lvRes.level,
         exp: lvRes.exp,
         zingStars: s.zingStars + plan.gainedStars,
@@ -240,7 +251,7 @@ export function createCookingAndStaffActions(
           : s.recipeMastery,
         furniture: s.furniture.map((f) => {
           if (f.uid === stove.uid) {
-            return { ...f, stoveState: plan.nextStoveState };
+            return { ...f, stoveState: finalStoveState };
           }
           if (f.uid === targetCounter.uid) {
             return { ...f, counterState: plan.nextCounterState };

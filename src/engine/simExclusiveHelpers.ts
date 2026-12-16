@@ -3,6 +3,10 @@ import { RECIPE_MAP } from '../data/recipes';
 import type { PlacedFurniture, SceneAgent } from '../types/game';
 import { findPathToFurnitureInteraction, type NavigationGrid } from './pathfinding';
 import type { SimulationCallbacks } from './sceneSimulation';
+import {
+  assignMinJaeDirectTableTask,
+  tryDispatchMinJaeDirectFromStove,
+} from './seoulMechanics';
 import { findAvailableCountersForRecipe } from './simStaffActions';
 
 // ============================================================================
@@ -51,6 +55,11 @@ export function assignChefOrHenriPlatingTask(
   furniture: readonly PlacedFurniture[],
   showBlockedOnFull: boolean
 ): boolean {
+  // Bếp Trưởng Min-Jae Seoul: ưu tiên bưng thẳng đĩa nóng tới bàn khách đang chờ (chạy tốt kể cả khi 100% Quầy đầy!)
+  if (agent.exclusiveSkillId === 'minjae_direct_table') {
+    if (assignMinJaeDirectTableTask(navGrid, agent, allAgents, furniture)) return true;
+  }
+
   const claimedStoves = new Set<string>();
   for (const a of allAgents) {
     if (a.id === agent.id) continue;
@@ -199,6 +208,7 @@ function routeToCounterForStove(
 export function handleChefOrKenjiPlatingArrival(
   navGrid: NavigationGrid,
   agent: SceneAgent,
+  allAgents: readonly SceneAgent[],
   furniture: readonly PlacedFurniture[],
   cb: SimulationCallbacks
 ): void {
@@ -209,6 +219,13 @@ export function handleChefOrKenjiPlatingArrival(
   if (!stove || !recipeId) {
     clearPlatingState(agent, false);
     return;
+  }
+
+  // Min-Jae Seoul vừa tới bếp -> nếu có khách ngồi bàn đang chờ & chưa giao quá 2 đĩa, bưng thẳng bàn!
+  if (agent.platingPhase === 'to_stove' && agent.exclusiveSkillId === 'minjae_direct_table') {
+    if (tryDispatchMinJaeDirectFromStove(navGrid, agent, allAgents, furniture, stove, cb)) {
+      return;
+    }
   }
 
   // Chặng 1 -> Chặng 1b (nếu là Kenji gom bếp 2 trong cùng 1 chuyến)

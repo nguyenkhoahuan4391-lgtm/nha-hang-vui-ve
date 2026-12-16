@@ -228,6 +228,10 @@ export function createGachaActions(
       const sellCount = Math.min(owned, Math.max(0, Math.floor(qty)));
       const meta = CATALOG_MAP.get(itemId);
       if (!meta || sellCount <= 0) return;
+      if (meta.isAchievementExclusive) {
+        showToast('🔒 Quà Thành tựu độc quyền — Không thể bán!');
+        return;
+      }
 
       const unitPrice = getInventoryItemSellPrice(meta);
       const totalGain = unitPrice * sellCount;

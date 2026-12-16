@@ -5,6 +5,7 @@ import { drawEndgameDishArtB } from './endgameDishArtB';
 import { drawEndgameDishArtC } from './endgameDishArtC';
 import { drawDishGarnishes } from './garnishes';
 import { drawDishMainSculpture } from './mains';
+import { drawV222DishArt } from './v222DishArt';
 import { drawDishVesselBase, drawTallGlassOverlay } from './vessels';
 
 // ============================================================================
@@ -15,16 +16,17 @@ export const DISH_SPRITE_SIZE = 192;
 const DISH_LOGICAL_BASE = 128;
 
 export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasElement {
-  const key = `dish192_v220:${recipe.id}:${isSpoiled ? 'spoiled' : 'fresh'}`;
+  const key = `dish192_v222:${recipe.id}:${isSpoiled ? 'spoiled' : 'fresh'}`;
   return getCachedSprite(key, DISH_SPRITE_SIZE, DISH_SPRITE_SIZE, (ctx) => {
     const scale = DISH_SPRITE_SIZE / DISH_LOGICAL_BASE;
     ctx.save();
     ctx.scale(scale, scale);
 
-    // Hào quang dịu riêng cho 5 món Độc quyền Hòm báu & 21 món Signature Lễ hội
-    if (!isSpoiled && (recipe.gachaRarity || recipe.seasonId)) {
-      const auraRgb =
-        recipe.gachaRarity === 'gold'
+    // Hào quang dịu riêng cho món Độc quyền Hòm, Quà Bạch Kim & 21 món Signature Lễ hội
+    if (!isSpoiled && (recipe.isAchievementExclusive || recipe.gachaRarity || recipe.seasonId)) {
+      const auraRgb = recipe.isAchievementExclusive
+        ? '16, 185, 129'
+        : recipe.gachaRarity === 'gold'
           ? '250, 204, 21'
           : recipe.gachaRarity === 'red'
             ? '239, 68, 68'
@@ -50,7 +52,8 @@ export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasE
 
     const drewBespoke =
       !isSpoiled &&
-      (drawEndgameDishArtA(ctx, recipe.id, foodCx, foodCy) ||
+      (drawV222DishArt(ctx, recipe.id, foodCx, foodCy) ||
+        drawEndgameDishArtA(ctx, recipe.id, foodCx, foodCy) ||
         drawEndgameDishArtB(ctx, recipe.id, foodCx, foodCy) ||
         drawEndgameDishArtC(ctx, recipe.id, foodCx, foodCy));
     if (!drewBespoke) {
@@ -99,7 +102,7 @@ export function getDishSprite(recipe: RecipeDef, isSpoiled = false): HTMLCanvasE
 const DISH_FLOOR_MIP_SIZE = 64;
 
 function getDishFloorMipSprite(recipe: RecipeDef, isSpoiled: boolean): HTMLCanvasElement {
-  const key = `dish64_v221:${recipe.id}:${isSpoiled ? 'spoiled' : 'fresh'}`;
+  const key = `dish64_v222:${recipe.id}:${isSpoiled ? 'spoiled' : 'fresh'}`;
   return getCachedSprite(key, DISH_FLOOR_MIP_SIZE, DISH_FLOOR_MIP_SIZE, (ctx) => {
     const full = getDishSprite(recipe, isSpoiled);
     ctx.imageSmoothingEnabled = true;

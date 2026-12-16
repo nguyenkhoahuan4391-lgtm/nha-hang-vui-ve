@@ -1,0 +1,94 @@
+import type {
+  AppScreen,
+  AudioSettings,
+  AutoCookFilterMode,
+  BuildDraft,
+  ConsumableId,
+  DishAwakeningBranch,
+  FloatingText,
+  FloorHazard,
+  GridPos,
+  GridSize,
+  HardAchievementTrackers,
+  OfflineReport,
+  OwnerProfile,
+  PlacedFurniture,
+  PlayerStats,
+  RecipeMastery,
+  SeasonId,
+  StaffMember,
+  TutorialStep,
+} from '../types/game';
+
+// ============================================================================
+// ĐỊNH NGHĨA STATE TRUNG TÂM V2.2.2 (THÀNH TỰU KHÓ, TINH LUYỆN, 11 HÒM, SEOUL)
+// ============================================================================
+
+export type ActiveModalId =
+  | 'none'
+  | 'cookbook'
+  | 'shop'
+  | 'inventory'
+  | 'staff'
+  | 'expansion'
+  | 'achievements'
+  | 'settings'
+  | 'offline_summary'
+  | 'season_catalog'
+  | 'gacha';
+
+export interface GameStoreState {
+  appScreen: AppScreen;
+  isCreateModalOpen: boolean;
+  isPlayerInitialized: boolean;
+  tutorialStep: TutorialStep;
+  restaurantName: string;
+  level: number;
+  exp: number;
+  coins: number;
+  zingStars: number;
+  popularity: number;
+  gridSize: GridSize;
+  floorId: string;
+  wallId: string;
+  furniture: PlacedFurniture[];
+  inventory: Record<string, number>;
+  consumables: Record<ConsumableId, number>;
+  ownedSurfaces: string[];
+  ownedGachaRecipes: string[];
+  ownedAchievementRecipes: string[];
+  awakenedDishes: Record<string, DishAwakeningBranch>;
+  recipeMastery: Record<string, RecipeMastery>;
+  owner: OwnerProfile;
+  staff: StaffMember[];
+  floorHazards: FloorHazard[];
+  claimedAchievements: string[];
+  hardTrackers: HardAchievementTrackers;
+  stats: PlayerStats;
+  audio: AudioSettings;
+  rushBoostUntil: number;
+  payrollElapsedSec: number;
+  unpaidSalaryDebt: number;
+  customersServedCount: number;
+  wellingtonPlatesCounter: number;
+  goldenFountainElapsedSec: number;
+  goldenHourUntil: number;
+  seoulSpotlightElapsedSec: number;
+  seoulSpotlightCounterUid: string | null;
+  seoulSpotlightUntil: number;
+  autoCookEnabled: boolean;
+  autoCookFilter: AutoCookFilterMode;
+  previewSeasonId: SeasonId | null;
+  lastSavedAt: number;
+  offlineReport: OfflineReport | null;
+  layoutVersion: number;
+  buildMode: boolean;
+  selectedPlacedUid: string | null;
+  selectedStoveUid: string | null;
+  inspectedFurnitureUid: string | null;
+  hoveredTile: GridPos | null;
+  draft: BuildDraft;
+  activeModal: ActiveModalId;
+  toastMessage: string | null;
+  floatingTexts: FloatingText[];
+}

@@ -1,21 +1,10 @@
 import { createInitialFurniture } from '../constants/starterData';
+import { createDefaultHardTrackers } from '../data/hardAchievements';
 import { createInitialStaffRoster, DEFAULT_OWNER_PROFILE } from '../data/staffCandidates';
 import { soundEngine } from '../engine/audio';
 import { simulateOfflineProgress } from '../engine/cookingEngine';
 import { getActiveRealSeason } from '../engine/seasonEngine';
-import type {
-  AudioSettings,
-  AutoCookFilterMode,
-  ConsumableId,
-  FloorHazard,
-  GridSize,
-  OwnerProfile,
-  PlacedFurniture,
-  PlayerStats,
-  RecipeMastery,
-  StaffMember,
-  TutorialStep,
-} from '../types/game';
+import type { AudioSettings, ConsumableId, GridSize, TutorialStep } from '../types/game';
 import { migrateStaffRosterWithSalaries } from './financeAndPayroll';
 import { migrateLegacyStovesToKitchen } from './kitchenMigration';
 import {
@@ -25,56 +14,29 @@ import {
   sanitizeFurnitureState,
 } from './placementHelpers';
 import { SAVE_SCHEMA_VERSION } from './saveExportImport';
-import type { GameStoreState } from './useGameStore';
+import {
+  extractPersistedPayload,
+  LEGACY_DEMO_KEYS,
+  persistGameState,
+  type PersistedSavePayload,
+  sanitizeAwakenedDishes,
+  SAVE_KEY,
+} from './savePersistence';
+import type { GameStoreState } from './storeTypes';
 
-export { canPlaceFurnitureAt, computeLuxuryScore, sanitizeFurnitureState };
+export {
+  canPlaceFurnitureAt,
+  computeLuxuryScore,
+  extractPersistedPayload,
+  persistGameState,
+  sanitizeFurnitureState,
+  SAVE_KEY,
+  type PersistedSavePayload,
+};
 
 // ============================================================================
-// LƯU TRỮ LOCALSTORAGE V4 (TƯƠNG THÍCH NGƯỢC V2.0.2 -> V2.1: LƯƠNG, NỢ, GACHA)
+// KHỞI TẠO & KHÔI PHỤC STATE V4 (TƯƠNG THÍCH NGƯỢC MỌI SAVE CŨ LÊN V2.2.2)
 // ============================================================================
-
-export const SAVE_KEY = 'nha_hang_vui_ve_hd_save_v4';
-const LEGACY_DEMO_KEYS = [
-  'nha_hang_vui_ve_hd_save_v3',
-  'nha_hang_vui_ve_hd_save_v2',
-  'nha_hang_vui_ve_hd_save_v1',
-] as const;
-
-export interface PersistedSavePayload {
-  schemaVersion: number;
-  isPlayerInitialized: boolean;
-  tutorialStep: TutorialStep;
-  restaurantName: string;
-  level: number;
-  exp: number;
-  coins: number;
-  zingStars: number;
-  popularity: number;
-  gridSize: GridSize;
-  floorId: string;
-  wallId: string;
-  furniture: PlacedFurniture[];
-  inventory: Record<string, number>;
-  consumables: Record<ConsumableId, number>;
-  ownedSurfaces: string[];
-  ownedGachaRecipes?: string[];
-  recipeMastery: Record<string, RecipeMastery>;
-  owner: OwnerProfile;
-  staff: StaffMember[];
-  floorHazards: FloorHazard[];
-  claimedAchievements: string[];
-  stats: PlayerStats;
-  audio: AudioSettings;
-  rushBoostUntil: number;
-  payrollElapsedSec?: number;
-  unpaidSalaryDebt?: number;
-  customersServedCount?: number;
-  wellingtonPlatesCounter?: number;
-  goldenFountainElapsedSec?: number;
-  autoCookEnabled?: boolean;
-  autoCookFilter?: AutoCookFilterMode;
-  lastSavedAt: number;
-}
 
 export function createFreshGameState(nowMs: number = Date.now()): GameStoreState {
   const defaultAudio: AudioSettings = {
@@ -106,11 +68,14 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     consumables: { spice_speed: 0, rush_ticket: 0, energy_drink: 0, feast_meal: 0 },
     ownedSurfaces: ['floor_vn_terracotta', 'wall_vn_cream'],
     ownedGachaRecipes: [],
+    ownedAchievementRecipes: [],
+    awakenedDishes: {},
     recipeMastery: {},
     owner: DEFAULT_OWNER_PROFILE,
     staff: createInitialStaffRoster(),
     floorHazards: [],
     claimedAchievements: [],
+    hardTrackers: createDefaultHardTrackers(),
     stats: {
       totalBatchesCooked: 0,
       totalPlatesSold: 0,
@@ -125,6 +90,9 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     wellingtonPlatesCounter: 0,
     goldenFountainElapsedSec: 0,
     goldenHourUntil: 0,
+    seoulSpotlightElapsedSec: 0,
+    seoulSpotlightCounterUid: null,
+    seoulSpotlightUntil: 0,
     autoCookEnabled: false,
     autoCookFilter: 'random_all',
     previewSeasonId: null,
@@ -182,7 +150,6 @@ export function applyPersistedPayloadToState(
   const savedExp = parsed.exp ?? base.exp;
   const savedCoins = parsed.coins ?? base.coins;
 
-  // Offline Catch-up: TUYỆT ĐỐI KHÔNG trừ lương định kỳ khi tắt game
   const sim = runOfflineSim
     ? simulateOfflineProgress(
         rescuedFurniture, savedStaff, savedPop, savedLv, savedExp, savedCoins, savedAt, nowMs
@@ -222,6 +189,9 @@ export function applyPersistedPayloadToState(
       ? parsed.tutorialStep
       : 'done';
 
+  const defTrackers = createDefaultHardTrackers();
+  const savedTrackers = parsed.hardTrackers ?? {};
+
   return {
     ...base,
     appScreen: 'title',
@@ -242,11 +212,20 @@ export function applyPersistedPayloadToState(
     consumables: migratedConsumables,
     ownedSurfaces: parsed.ownedSurfaces ?? base.ownedSurfaces,
     ownedGachaRecipes: Array.isArray(parsed.ownedGachaRecipes) ? parsed.ownedGachaRecipes : [],
+    ownedAchievementRecipes: Array.isArray(parsed.ownedAchievementRecipes)
+      ? parsed.ownedAchievementRecipes
+      : [],
+    awakenedDishes: sanitizeAwakenedDishes(parsed.awakenedDishes),
     recipeMastery: mastery,
     owner: parsed.owner ?? base.owner,
     staff: sim.staff,
     floorHazards: Array.isArray(parsed.floorHazards) ? parsed.floorHazards : [],
     claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
+    hardTrackers: {
+      ...defTrackers,
+      ...savedTrackers,
+      sessionTippedCustomers: 0,
+    },
     stats: {
       totalBatchesCooked: rawStats.totalBatchesCooked ?? 0,
       totalPlatesSold: (rawStats.totalPlatesSold ?? 0) + offlinePlates,
@@ -263,6 +242,9 @@ export function applyPersistedPayloadToState(
     goldenFountainElapsedSec:
       typeof parsed.goldenFountainElapsedSec === 'number' ? Math.max(0, parsed.goldenFountainElapsedSec) : 0,
     goldenHourUntil: 0,
+    seoulSpotlightElapsedSec: 0,
+    seoulSpotlightCounterUid: null,
+    seoulSpotlightUntil: 0,
     autoCookEnabled: Boolean(parsed.autoCookEnabled),
     autoCookFilter:
       parsed.autoCookFilter === 'high_profit' ||
@@ -298,52 +280,5 @@ export function loadInitialGameState(): GameStoreState {
     return applyPersistedPayloadToState(parsed, Date.now(), true);
   } catch {
     return createFreshGameState();
-  }
-}
-
-export function extractPersistedPayload(state: GameStoreState): PersistedSavePayload {
-  return {
-    schemaVersion: SAVE_SCHEMA_VERSION,
-    isPlayerInitialized: state.isPlayerInitialized,
-    tutorialStep: state.tutorialStep,
-    restaurantName: state.restaurantName,
-    level: state.level,
-    exp: state.exp,
-    coins: state.coins,
-    zingStars: state.zingStars,
-    popularity: state.popularity,
-    gridSize: state.gridSize,
-    floorId: state.floorId,
-    wallId: state.wallId,
-    furniture: state.furniture,
-    inventory: state.inventory,
-    consumables: state.consumables,
-    ownedSurfaces: state.ownedSurfaces,
-    ownedGachaRecipes: state.ownedGachaRecipes,
-    recipeMastery: state.recipeMastery,
-    owner: state.owner,
-    staff: state.staff,
-    floorHazards: state.floorHazards,
-    claimedAchievements: state.claimedAchievements,
-    stats: state.stats,
-    audio: state.audio,
-    rushBoostUntil: state.rushBoostUntil,
-    payrollElapsedSec: state.payrollElapsedSec,
-    unpaidSalaryDebt: state.unpaidSalaryDebt,
-    customersServedCount: state.customersServedCount,
-    wellingtonPlatesCounter: state.wellingtonPlatesCounter,
-    goldenFountainElapsedSec: state.goldenFountainElapsedSec,
-    autoCookEnabled: state.autoCookEnabled,
-    autoCookFilter: state.autoCookFilter,
-    lastSavedAt: Date.now(),
-  };
-}
-
-export function persistGameState(state: GameStoreState): void {
-  if (!state.isPlayerInitialized) return;
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(extractPersistedPayload(state)));
-  } catch {
-    // Bỏ qua nếu trình duyệt khóa localStorage
   }
 }

@@ -1,6 +1,7 @@
 import type { FurnitureCatalogItem } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, strokeHandDrawn } from './artPalette';
 import { drawRadialSprite, getKyotoMoonGlowSprite } from './fxSpriteCache';
+import { drawV222LuxurySurfaceMotif } from './gachaLuxuryMotifsV222';
 
 // ============================================================================
 // HỌA TIẾT LUXURY TINH TẾ (REFINED LUXURY — KHÔNG CHÓI, KHÔNG LỐ) CHO 10 NỘI THẤT HÒM
@@ -16,13 +17,14 @@ export function drawGachaLuxurySurfaceMotif(
   timeSec: number,
   isGoldenHour = false
 ): void {
-  if (!item.gachaRarity) return;
+  if (!item.gachaRarity && !item.isAchievementExclusive) return;
   const v = item.visualVariant;
   ctx.save();
 
-  // Viền chân đế ánh kim/ngọc trai mảnh rất tiết chế (thay cho vầng hào quang mờ dày)
-  const rimCol =
-    item.gachaRarity === 'gold'
+  // Viền chân đế ánh kim/ngọc bích mảnh rất tiết chế (thay cho vầng hào quang mờ dày)
+  const rimCol = item.isAchievementExclusive
+    ? 'rgba(16, 185, 129, 0.45)'
+    : item.gachaRarity === 'gold'
       ? 'rgba(217, 119, 6, 0.42)'
       : item.gachaRarity === 'red'
         ? 'rgba(190, 18, 60, 0.34)'
@@ -33,6 +35,11 @@ export function drawGachaLuxurySurfaceMotif(
   ctx.beginPath();
   ctx.ellipse(cx, cy + 3, rx, rx * 0.48, 0, 0, Math.PI * 2);
   ctx.stroke();
+
+  if (drawV222LuxurySurfaceMotif(ctx, item, cx, cy, spanX, spanY, timeSec)) {
+    ctx.restore();
+    return;
+  }
 
   if (v === 'gacha_table_imperial') {
     // Khăn nhung đỏ viền chỉ vàng 24K đôi & 4 đinh hoa góc cổ điển

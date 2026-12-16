@@ -159,6 +159,10 @@ export function renderFullRestaurantScene(
 ): void {
   const seasonId = getEffectiveVisualSeason(st.previewSeasonId);
   const isGoldenHour = st.goldenHourUntil > nowMs;
+  const activeSpotlightUid =
+    st.seoulSpotlightCounterUid && st.seoulSpotlightUntil > nowMs
+      ? st.seoulSpotlightCounterUid
+      : null;
 
   ctx.save();
   ctx.scale(dpr, dpr);
@@ -283,6 +287,7 @@ export function renderFullRestaurantScene(
         isHovered: e.isHovered,
         isTutorialTarget: e.isTutorialTarget,
         isGoldenHour,
+        isSeoulSpotlight: activeSpotlightUid === e.placed.uid,
         offsetGx: e.offGx,
         offsetGy: e.offGy,
         effectiveRotation: e.effRot,

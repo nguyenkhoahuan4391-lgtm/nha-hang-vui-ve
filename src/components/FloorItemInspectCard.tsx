@@ -13,6 +13,7 @@ import React, { useEffect, useState } from 'react';
 import { formatDurationVi } from '../constants/balance';
 import { GACHA_RARITY_META } from '../data/gachaBoxes';
 import { RECIPE_MAP } from '../data/recipes';
+import { AWAKENING_BRANCH_META } from '../engine/dishAwakening';
 import { findAdjacentTable } from '../engine/simTaskRouter';
 import { gameActions, useGameStore } from '../store/useGameStore';
 import type { FurnitureCatalogItem, PlacedFurniture } from '../types/game';
@@ -40,6 +41,7 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
   const consumables = useGameStore((s) => s.consumables);
   const furniture = useGameStore((s) => s.furniture);
   const gridSize = useGameStore((s) => s.gridSize);
+  const awakenedDishes = useGameStore((s) => s.awakenedDishes);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const stoveState = placed.stoveState;
@@ -58,6 +60,13 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
     meta.category === 'chair' ? findAdjacentTable(furniture, placed.gx, placed.gy, gridSize) : null;
 
   const stoveRecipe = stoveState?.recipeId ? RECIPE_MAP.get(stoveState.recipeId) : null;
+  const stoveBranch = stoveRecipe && awakenedDishes[stoveRecipe.id]
+    ? AWAKENING_BRANCH_META[awakenedDishes[stoveRecipe.id]]
+    : null;
+  const isHanokStove = meta.passiveId === 'seoul_hanok_queue';
+  const isPhoenixStove = meta.passiveId === 'phoenix_free_4th_batch';
+  const queuedRecipe = stoveState?.queuedRecipeId ? RECIPE_MAP.get(stoveState.queuedRecipeId) : null;
+  const phoenixCount = stoveState?.phoenixBatchCounter ?? 0;
   const remSec =
     isCooking && stoveState?.finishAt ? Math.max(0, Math.ceil((stoveState.finishAt - nowMs) / 1000)) : 0;
   const cookPct =
@@ -72,7 +81,7 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
       data-testid="floor-inspect-popover"
       style={{
         maxHeight: 'calc(var(--app-height) - 7.4rem)',
-        borderColor: rm ? rm.border : '#4A2E1B',
+        borderColor: meta.isAchievementExclusive ? '#10B981' : rm ? rm.border : '#4A2E1B',
       }}
       className={`pointer-events-auto fixed top-12 md:top-14 left-1/2 -translate-x-1/2 z-25 w-[min(430px,calc(100vw-var(--safe-left)-var(--safe-right)))] overflow-y-auto bg-[#FFF8EC]/98 border-2 rounded-2xl p-2.5 sm:p-3 shadow-[0_5px_0_#4A2E1B] space-y-2 ${
         rm ? 'ring-1 ring-inset ring-white/75' : ''
@@ -168,6 +177,13 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
                   🔪 Chuẩn Bị Sẵn (Kenji): Mẻ nấu kế tiếp giảm -30% giờ nấu & -30% vốn!
                 </div>
               )}
+              {isPhoenixStove && (
+                <div className="px-2 py-1 rounded-lg bg-[#FEFCE8] border border-[#EAB308]/60 text-[11px] font-black text-[#A16207]">
+                  {phoenixCount >= 3
+                    ? '🔥 Lò Phượng Hoàng sẵn sàng: Mẻ kế tiếp MIỄN PHÍ 100% vốn nguyên liệu!'
+                    : `🔥 Lò Phượng Hoàng: Tiến độ miễn phí vốn ${phoenixCount}/3 mẻ`}
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#7C5134] flex items-center gap-1.5">
                   <ChefHat className="w-4 h-4 text-[#EA580C]" /> Bếp đang trống — Sẵn sàng đỏ lửa!
@@ -189,8 +205,16 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
               <div className="flex items-center gap-2.5">
                 <DishArtwork recipe={stoveRecipe} size={44} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-black text-[#4A2E1B] truncate">
-                    Đang nấu: {stoveRecipe.name}
+                  <div className="text-xs font-black text-[#4A2E1B] truncate flex items-center gap-1">
+                    <span className="truncate">Đang nấu: {stoveRecipe.name}</span>
+                    {stoveBranch && (
+                      <span
+                        style={{ backgroundColor: stoveBranch.badgeBg, color: stoveBranch.badgeText, borderColor: stoveBranch.badgeBorder }}
+                        className="px-1 py-0.1 rounded border text-[9px] font-black shrink-0"
+                      >
+                        {stoveBranch.icon} {stoveBranch.shortLabel}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] font-bold text-[#B45309] flex items-center gap-1.5">
                     <Clock className="w-3 h-3" /> Còn {formatDurationVi(remSec)} • {stoveState.servingsReady} đĩa
@@ -216,6 +240,34 @@ export const FloorItemInspectCard: React.FC<FloorItemInspectCardProps> = ({ plac
                   Gia vị -35% [{consumables.spice_speed ?? 0}]
                 </button>
               </div>
+              {isHanokStove && (
+                <div className="rounded-lg bg-[#E0F2FE]/80 border border-[#0284C7]/50 px-2 py-1.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0 text-[10px] font-extrabold text-[#0369A1] truncate">
+                    {queuedRecipe
+                      ? `Hàng chờ Hanok: ${queuedRecipe.name}`
+                      : 'Hàng chờ Hanok (1 ô): Chưa xếp món kế tiếp'}
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {queuedRecipe && (
+                      <button
+                        type="button"
+                        onClick={() => gameActions.queueRecipeOnHanokStove(placed.uid, null)}
+                        className="min-h-7 px-2 rounded-lg bg-white border border-[#0284C7]/50 text-[10px] font-bold text-[#0369A1] cursor-pointer"
+                      >
+                        Bỏ chờ
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="hanok-queue-pick-btn"
+                      onClick={() => gameActions.openCookbookForStove(placed.uid)}
+                      className="min-h-7 px-2 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white border border-[#4A2E1B] text-[10px] font-extrabold cursor-pointer"
+                    >
+                      {queuedRecipe ? 'Đổi món chờ' : 'Xếp hàng 1 món'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

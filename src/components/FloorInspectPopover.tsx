@@ -4,15 +4,12 @@ import { CATALOG_MAP } from '../constants/starterData';
 import { GACHA_RARITY_META } from '../data/gachaBoxes';
 import { RECIPE_MAP } from '../data/recipes';
 import { countChairsAdjacentToTable, getTableMaxSeats } from '../engine/diningHelpers';
+import { AWAKENING_BRANCH_META } from '../engine/dishAwakening';
 import { gameActions, useGameStore } from '../store/useGameStore';
 import type { OrderedDishItem, TableDiningSnapshot } from '../types/game';
 import {
-  getCategoryLabelVi,
-  getFurnitureOriginBadge,
-  getFurnitureStatChips,
-  getPlacementZoneLabelVi,
-  getRegularItemFunctionSummary,
-  getStatChipClassName,
+  getCategoryLabelVi, getFurnitureOriginBadge, getFurnitureStatChips,
+  getPlacementZoneLabelVi, getRegularItemFunctionSummary, getStatChipClassName,
 } from '../utils/furnitureDetails';
 import { DishArtwork } from './DishArtwork';
 import { FloorItemInspectCard } from './FloorItemInspectCard';
@@ -52,18 +49,16 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
   const draftMode = useGameStore((s) => s.draft.mode);
   const furniture = useGameStore((s) => s.furniture);
   const gridSize = useGameStore((s) => s.gridSize);
+  const awakenedDishes = useGameStore((s) => s.awakenedDishes);
 
   const [tableSnap, setTableSnap] = useState<TableDiningSnapshot | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const placed = inspectedUid ? furniture.find((f) => f.uid === inspectedUid) : null;
   const meta = placed ? CATALOG_MAP.get(placed.itemId) : null;
-  const isVisible =
-    Boolean(placed && meta) && activeModal === 'none' && !buildMode && draftMode === 'none';
+  const isVisible = Boolean(placed && meta) && activeModal === 'none' && !buildMode && draftMode === 'none';
 
-  useEffect(() => {
-    setConfirmDiscard(false);
-  }, [inspectedUid]);
+  useEffect(() => { setConfirmDiscard(false); }, [inspectedUid]);
 
   useEffect(() => {
     if (!isVisible || !placed || meta?.category !== 'table') {
@@ -93,19 +88,17 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
   const chairsPlaced = isTable ? countChairsAdjacentToTable(furniture, placed, gridSize) : 0;
   const dishes = tableSnap?.dishes.length ? tableSnap.dishes : (placed.activeDishes ?? []);
   const grouped = groupOrderedDishes(dishes);
-  const tableStatus =
-    tableSnap?.status ?? (dishes.length > 0 ? 'eating' : dirtyCount > 0 ? 'dirty' : 'empty');
-  const totalCoins =
-    tableSnap && tableSnap.totalCoins > 0
-      ? tableSnap.totalCoins
-      : dishes.reduce((s, d) => s + d.unitPrice, 0);
-  const totalExp =
-    tableSnap && tableSnap.totalExp > 0 ? tableSnap.totalExp : Math.max(0, dishes.length * 2);
+  const tableStatus = tableSnap?.status ?? (dishes.length > 0 ? 'eating' : dirtyCount > 0 ? 'dirty' : 'empty');
+  const totalCoins = tableSnap && tableSnap.totalCoins > 0 ? tableSnap.totalCoins : dishes.reduce((s, d) => s + d.unitPrice, 0);
+  const totalExp = tableSnap && tableSnap.totalExp > 0 ? tableSnap.totalExp : Math.max(0, dishes.length * 2);
 
   const cs = placed.counterState;
   const maxCap = meta.counterCapacity ?? cs?.maxServings ?? 30;
   const servings = cs?.servingsRemaining ?? 0;
   const counterRecipe = cs?.recipeId ? RECIPE_MAP.get(cs.recipeId) : null;
+  const counterBranch = counterRecipe && awakenedDishes[counterRecipe.id]
+    ? AWAKENING_BRANCH_META[awakenedDishes[counterRecipe.id]]
+    : null;
 
   const subBadge = isTable
     ? tableStatus === 'eating'
@@ -125,7 +118,10 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
       role="dialog"
       aria-label={`Thông tin ${meta.name}`}
       data-testid="floor-inspect-popover"
-      style={{ maxHeight: 'calc(var(--app-height) - 7.4rem)', borderColor: rm ? rm.border : '#4A2E1B' }}
+      style={{
+        maxHeight: 'calc(var(--app-height) - 7.4rem)',
+        borderColor: meta.isAchievementExclusive ? '#10B981' : rm ? rm.border : '#4A2E1B',
+      }}
       className={`pointer-events-auto fixed top-12 md:top-14 left-1/2 -translate-x-1/2 z-25 w-[min(435px,calc(100vw-var(--safe-left)-var(--safe-right)))] overflow-y-auto bg-[#FFF8EC]/98 border-2 rounded-2xl p-2.5 sm:p-3 shadow-[0_5px_0_#4A2E1B] space-y-2 ${
         rm ? 'ring-1 ring-inset ring-white/75' : ''
       }`}
@@ -223,6 +219,7 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
                       <div className="min-w-0 flex-1">
                         <div className="text-[11px] font-extrabold text-[#4A2E1B] truncate">
                           {rec.name}{line.qty > 1 ? ` ×${line.qty}` : ''}
+                          {awakenedDishes[rec.id] ? ` ${AWAKENING_BRANCH_META[awakenedDishes[rec.id]].icon}` : ''}
                         </div>
                         <div className="flex items-center gap-2 text-[10px] font-bold">
                           <span className="text-[#D97706] flex items-center gap-0.5">
@@ -277,7 +274,10 @@ export const FloorInspectPopover: React.FC<FloorInspectPopoverProps> = ({ camera
             <DishArtwork recipe={counterRecipe} size={46} />
             <div className="min-w-0 flex-1 space-y-0.5">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-xs sm:text-sm font-black text-[#4A2E1B] truncate">{counterRecipe.name}</span>
+                <span className="text-xs sm:text-sm font-black text-[#4A2E1B] truncate">
+                  {counterRecipe.name}
+                  {counterBranch ? ` ${counterBranch.icon}` : ''}
+                </span>
                 <span className="text-xs font-extrabold text-[#D97706] flex items-center gap-0.5 shrink-0">
                   <Star className="w-3.5 h-3.5 fill-[#FACC15]" /> {cs.starLevel}★
                 </span>

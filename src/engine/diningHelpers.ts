@@ -46,6 +46,20 @@ export function collectFairFreeChairs(
       unpaired.push(f);
     }
   }
+  const hasBangkokCart = furniture.some(
+    (f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'bangkok_night_cart'
+  );
+  if (hasBangkokCart) {
+    const outdoor = shuffleArray(paired.filter((f) => f.gy >= gridSize));
+    const indoor = shuffleArray(paired.filter((f) => f.gy < gridSize));
+    if (outdoor.length > 0 && indoor.length > 0) {
+      const outdoorShare = outdoor.length / (outdoor.length + indoor.length);
+      const preferOutdoor = Math.random() < Math.min(0.95, outdoorShare + 0.2);
+      return preferOutdoor
+        ? [...outdoor, ...indoor, ...shuffleArray(unpaired)]
+        : [...indoor, ...outdoor, ...shuffleArray(unpaired)];
+    }
+  }
   return [...shuffleArray(paired), ...shuffleArray(unpaired)];
 }
 
