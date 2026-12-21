@@ -83,7 +83,10 @@ export function assignChefOrHenriPlatingTask(
     });
 
   let anyHasAvailableCounter = false;
+  let stovesChecked = 0;
   for (const stove of readyStoves) {
+    if (stovesChecked >= 4) break;
+    stovesChecked += 1;
     const recId = stove.stoveState!.recipeId!;
     const portionsToPlate = Math.max(1, stove.stoveState?.servingsReady ?? 1);
     const counters = findAvailableCountersForRecipe(furniture, recId, portionsToPlate, stove.gx, stove.gy);
@@ -98,7 +101,7 @@ export function assignChefOrHenriPlatingTask(
       gx: Math.round(agent.gx),
       gy: Math.round(agent.gy),
     };
-    const reachableCounter = counters.find((c) => {
+    const reachableCounter = counters.slice(0, 4).find((c) => {
       const cm = CATALOG_MAP.get(c.itemId);
       if (!cm) return false;
       return !findPathToFurnitureInteraction(navGrid, stoveStand.gx, stoveStand.gy, c, cm.width, cm.depth).blocked;

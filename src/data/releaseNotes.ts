@@ -10,12 +10,12 @@ export interface ReleaseNoteInfo {
 }
 
 export const LATEST_RELEASE: ReleaseNoteInfo = {
-  version: 'v2.2.5',
-  date: '17/12/2026',
+  version: 'v2.2.6',
+  date: '21/12/2026',
   changes: [
-    'Nâng cấp Vòng hào quang xoay Luxury 2 lớp kèm 6–8 hạt sao bay quanh Nhân viên Độc quyền và tăng +35% tương phản viền xoay cho Nội thất Độc quyền, nhận diện VIP rõ nét ở góc toàn quán mà vẫn mượt 60 FPS (OffscreenCanvas).',
-    'Đồng bộ 100% tên phân hạng Tier theo tên màu (Tím / Đỏ / Vàng / Xanh Lam), gỡ icon kim cương thừa và sửa chuẩn chấm màu đồng bộ trên dải nút lọc Hòm Kho Báu.',
-    'Sửa triệt để cơ chế mở rộng mặt bằng lấy cột 2 ô Cửa chính làm tâm trục ngang (nở đều +1 trái / +1 phải) và giữ bám khít tường hậu, tự động dịch đồng bộ Sảnh chính, Vỉa hè 4 ô, Nhà bếp và NPC chống lệch trục bố cục.',
-    'Ra mắt Hòm #18 Đài Thiên Văn Tinh Tú (15.000 Xu — Khung Xanh Lam) nâng tổng lên 18 Hòm & 270 món ăn với 4 cơ chế tinh tú: Lò Tinh Tú Nguyệt Thực (+48% & đẩy +20% 3 bếp khác), Thiên Cầu 3 pha 630s, Tôm Hùm Xanh Brittany (+5%/nền ẩm thực & +2s buff) và Bếp Trưởng Orion (cứu đơn -45s & Ấn Tinh Tú +20% đĩa).',
+    'Sửa triệt để lỗi định hướng 4 góc xoay, tọa độ neo đệm và thứ tự đè tựa lưng (z-index) cho ghế bành Tầng 2–5: khách ngồi hướng chuẩn vào bàn và không bị quay lưng hay lệch đệm.',
+    'Nâng trần nhân sự từ 10 lên tối đa 20 nhân viên (mở khóa dần theo 20 mốc mặt bằng 8×8 ➔ 46×46), bổ sung 20 ứng viên Shop và tối ưu lịch A* giữ vững 60 FPS khi đủ 20 nhân viên hoạt động.',
+    'Nâng cấp Quản lý Nhân viên: thêm thanh lọc 4 vai trò kèm bộ đếm (Tất cả / Đầu bếp / Phục vụ / Dọn dẹp), tính năng Sa thải giải phóng sạch đơn/bàn không kẹt, và Menu Hoán đổi có mục tiêu so sánh trực quan 2 nhân viên.',
+    'Ra mắt tab "Thử thách Danh vọng" với 20 Thành tựu cấp cao, 6 Phần thưởng Bạch Kim vẽ Canvas 2D khóa bán cứng (unsellable) và 6 Preset Hào Quang bay 2.5D "Hàng Rong HD" tách lớp trước–sau sắc nét kèm tùy chọn Cao / Tinh gọn / Tắt.',
   ],
 };

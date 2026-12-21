@@ -3,8 +3,10 @@ import { resolve } from 'node:path';
 import {
   computeCustomerEatDurationSec,
   EXPANSION_TIERS,
+  getMaxStaffForGridSize,
   MAX_COOK_TIME_SEC,
   MAX_DEBT_COINS,
+  MAX_HIRED_STAFF,
 } from '../src/constants/balance';
 import {
   ALL_FURNITURE_ITEMS,
@@ -20,6 +22,14 @@ import {
   ACHIEVEMENT_EXCLUSIVE_STAFF,
 } from '../src/data/achievementExclusives';
 import { ACHIEVEMENT_TABS, ACHIEVEMENTS, getAchievementMetricValue } from '../src/data/achievements';
+import { collectUnlockedAurasFromClaimed, FAME_CHALLENGES } from '../src/data/fameChallenges';
+import { ORBITAL_AURA_PRESET_LIST, PLATINUM_FAME_FURNITURE } from '../src/data/platinumRewardsV226';
+import {
+  getChairSeatAnchorOffset,
+  isTieredArmchairVariant,
+  resolveNormalizedFurnitureSpriteRotation,
+} from '../src/engine/chairOrientation';
+import { isPlatinumCanvas2DVariant } from '../src/engine/platinumCanvasArt';
 import { GACHA_BOXES, GACHA_RARITY_META } from '../src/data/gachaBoxes';
 import { buildDynamicGachaTierChips } from '../src/components/gacha/GachaBoxArtThemes';
 import {
@@ -119,6 +129,8 @@ import {
   applyPayrollCycleDeduction,
   canAffordCookingIngredient,
   canAffordPositivePurchase,
+  enforceActiveStaffCap,
+  migrateStaffRosterWithSalaries,
 } from '../src/store/financeAndPayroll';
 import { migrateLegacyStovesToKitchen, shiftKitchenAndSidewalkOnResize } from '../src/store/kitchenMigration';
 import {
@@ -128,7 +140,12 @@ import {
 } from '../src/store/placementHelpers';
 import { computeSplitBatchPlatingPlan } from '../src/store/platingHelpers';
 import { validateAndParseImportedSave } from '../src/store/saveExportImport';
-import { computeLuxuryScore, createFreshGameState, sanitizeFurnitureState } from '../src/store/storeHelpers';
+import {
+  applyPersistedPayloadToState,
+  computeLuxuryScore,
+  createFreshGameState,
+  sanitizeFurnitureState,
+} from '../src/store/storeHelpers';
 import type { FurnitureCategory, FurnitureVisualVariant, PlacedFurniture, ThemeId } from '../src/types/game';
 import { getInventoryItemSellPrice, isInventoryItemLockedFromSale } from '../src/utils/inventorySell';
 
@@ -169,8 +186,8 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v2.2.5', `version releaseNotes phải là v2.2.5, hiện là ${LATEST_RELEASE.version}`);
-  assert(LATEST_RELEASE.date === '17/12/2026', `date releaseNotes phải là 17/12/2026, hiện là ${LATEST_RELEASE.date}`);
+  assert(LATEST_RELEASE.version === 'v2.2.6', `version releaseNotes phải là v2.2.6, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.date === '21/12/2026', `date releaseNotes phải là 21/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
     LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
     'Danh sách changes trong releaseNotes.ts không được rỗng'
@@ -272,10 +289,12 @@ function runFinalValidation(): void {
     );
   }
   const regularStaff = createInitialStaffRoster();
-  assert(regularStaff.length === 10, 'Phải có đủ 10 Nhân viên Shop');
+  assert(regularStaff.length === 20, `Phải có đủ 20 Nhân viên Shop, hiện có ${regularStaff.length}`);
+  assert(MAX_HIRED_STAFF === 20, 'MAX_HIRED_STAFF phải bằng 20');
+  assert(getMaxStaffForGridSize(8) === 3 && getMaxStaffForGridSize(22) === 10 && getMaxStaffForGridSize(46) === 20, 'Sai công thức getMaxStaffForGridSize');
   for (let i = 0; i < regularStaff.length; i++) {
     const m = regularStaff[i];
-    assert(m.salaryPerCycle >= 15 && m.salaryPerCycle <= 65, `Lương NV thường ${m.id} ngoài [15..65]`);
+    assert(m.salaryPerCycle >= 15 && m.salaryPerCycle <= 115, `Lương NV thường ${m.id} ngoài [15..115]`);
     if (i > 0) {
       assert(m.salaryPerCycle >= regularStaff[i - 1].salaryPerCycle, 'Lương NV phải tăng dần theo bậc');
       assert((m.speedMultiplier ?? 1) >= (regularStaff[i - 1].speedMultiplier ?? 1), 'Tốc độ NV phải tương xứng lương');
@@ -570,11 +589,18 @@ function runFinalValidation(): void {
   const sidewalkToIndoor = findPathAStar(nav, door8.rightGx, 10, 1, 4, false);
   assert(!outdoorPath.blocked && !sidewalkToIndoor.blocked, 'A* phải đi xuyên 2 chiều qua cửa đôi 2 ô tới cả 4 hàng vỉa hè');
 
-  // 8. 70 Thành tựu (60 thường + 10 khó trong 6 mục cũ, 0 tab mới), Tinh Luyện 3 nhánh, Seoul & 180 SVG
-  assert(ACHIEVEMENTS.length === 70, `Phải có đúng 70 Thành tựu, hiện có ${ACHIEVEMENTS.length}`);
-  assert(new Set(ACHIEVEMENTS.map((a) => a.id)).size === 70, 'Trùng ID thành tựu');
-  assert(ACHIEVEMENT_TABS.length === 7, 'KHÔNG được tạo tab riêng cho Thành tựu khó (giữ nguyên 7 tab cũ)');
-  assert(ACHIEVEMENTS.filter((a) => Boolean(a.exclusiveReward)).length === 6, 'Phải có đúng 6 thành tựu có quà Bạch Kim');
+  // 8. 90 Thành tựu (60 thường + 10 khó v2.2.2 + 20 Thử thách Danh vọng v2.2.6), 8 tab & 6 Quà Bạch Kim mới
+  assert(ACHIEVEMENTS.length === 90, `Phải có đúng 90 Thành tựu, hiện có ${ACHIEVEMENTS.length}`);
+  assert(FAME_CHALLENGES.length === 20, `Phải có đúng 20 Thử thách Danh vọng, hiện có ${FAME_CHALLENGES.length}`);
+  assert(new Set(ACHIEVEMENTS.map((a) => a.id)).size === 90, 'Trùng ID thành tựu');
+  assert(ACHIEVEMENT_TABS.length === 8 && ACHIEVEMENT_TABS.some((t) => t.id === 'fame'), 'Phải có đủ 8 tab gồm Thử thách Danh vọng');
+  assert(ACHIEVEMENTS.filter((a) => Boolean(a.exclusiveReward)).length === 12, 'Phải có tổng 12 thành tựu có quà Bạch Kim (6 cũ + 6 Danh vọng mới)');
+  assert(PLATINUM_FAME_FURNITURE.length === 6 && ORBITAL_AURA_PRESET_LIST.length === 6, 'Phải có đúng 6 Phần thưởng Bạch Kim Danh vọng và 6 Preset Hào Quang');
+  for (const pf of PLATINUM_FAME_FURNITURE) {
+    assert(pf.unsellable === true && isInventoryItemLockedFromSale(pf) && getInventoryItemSellPrice(pf) === 0, `Quà Bạch Kim Danh vọng ${pf.id} phải unsellable: true`);
+    assert(isPlatinumCanvas2DVariant(pf.visualVariant), `Quà Bạch Kim ${pf.id} phải vẽ bằng Canvas 2D thuần`);
+    assert(!shopIds.has(pf.id) && !allGachaTargets.has(pf.id), `Quà Bạch Kim ${pf.id} không được xuất hiện trong Shop/Hòm`);
+  }
   const fresh = createFreshGameState();
   const metricCtx = {
     level: fresh.level, gridSize: fresh.gridSize, popularity: fresh.popularity,
@@ -984,14 +1010,66 @@ function runFinalValidation(): void {
   assert(orionSealPlan !== null && orionSealPlan.nextStoveState.status === 'idle' && orionSealPlan.nextStoveState.celestialStarSeal === true, 'Orion dọn sạch bếp về idle phải gắn Ấn Tinh Tú');
   assert(computeBatchServings(vn01, {}, {}, 'stove_vn_clay', false, true) === Math.round(computeBatchServings(vn01, {}, {}, 'stove_vn_clay', false, false) * 1.2), 'Ấn Tinh Tú phải tăng đúng +20% số đĩa thành phẩm');
 
+  // 12. Kiểm định V2.2.6: Ghế bành T2–T5 xoay chuẩn 4 hướng, trần 20 NV & Auto-Migrate Save cũ v4 -> v5
+  for (const chairVar of ['shop_chair_t2_mahogany', 'shop_chair_t3_alabaster', 'shop_chair_t4_grand', 'shop_chair_t5_diamond'] as const) {
+    assert(isTieredArmchairVariant(chairVar), `${chairVar} phải thuộc nhóm ghế bành chuẩn hóa trục`);
+    assert(
+      resolveNormalizedFurnitureSpriteRotation(chairVar, 0) === 3 &&
+        resolveNormalizedFurnitureSpriteRotation(chairVar, 1) === 0 &&
+        resolveNormalizedFurnitureSpriteRotation(chairVar, 2) === 1 &&
+        resolveNormalizedFurnitureSpriteRotation(chairVar, 3) === 2,
+      `Sai ánh xạ 4 góc xoay cho ${chairVar}`
+    );
+    const seatAnchor = getChairSeatAnchorOffset(chairVar, 0);
+    assert(seatAnchor.dx > 0 && seatAnchor.dy < 4, `Tọa độ neo ngồi cho ${chairVar} phải chuẩn đệm cao`);
+  }
+  assert(resolveNormalizedFurnitureSpriteRotation('wood_chair', 0) === 0, 'Ghế gỗ cơ bản giữ nguyên góc xoay');
+
+  const legacy10Staff = createInitialStaffRoster().slice(0, 10).map((m) => ({ ...m, hired: true, isReserve: false }));
+  const merged20 = migrateStaffRosterWithSalaries(legacy10Staff);
+  assert(merged20.length === 20 && merged20.filter((m) => m.hired).length === 10, 'Migrate Save cũ 10 NV phải tự bổ sung 10 ứng viên mới thành 20 NV');
+  const cappedAt12 = enforceActiveStaffCap(merged20, 12);
+  assert(
+    cappedAt12.staff.filter((m) => m.hired && !m.isReserve).length === getMaxStaffForGridSize(12) &&
+      cappedAt12.movedToReserveCount === 10 - getMaxStaffForGridSize(12),
+    'Enforce cap phải tự chuyển NV vượt trần về Dự bị an toàn không xóa mất'
+  );
+  const migratedOldV4 = applyPersistedPayloadToState(
+    {
+      schemaVersion: 4,
+      isPlayerInitialized: true,
+      restaurantName: 'Quán Cũ v2.2.5',
+      level: 45,
+      exp: 100,
+      coins: 50_000,
+      zingStars: 30,
+      popularity: 95,
+      gridSize: 26,
+      furniture: fresh.furniture,
+      staff: legacy10Staff,
+      claimedAchievements: ['ach_01', 'fame_04'],
+      stats: fresh.stats,
+      audio: { bgmEnabled: true, sfxEnabled: true, bgmVolume: 0.4, sfxVolume: 0.6, orientationHintEnabled: true },
+    },
+    now,
+    false
+  );
+  assert(
+    migratedOldV4.staff.length === 20 &&
+      migratedOldV4.audio.orbitalAuraQuality === 'high' &&
+      migratedOldV4.unlockedAuraPresets.includes('platinum_stars') &&
+      collectUnlockedAurasFromClaimed(['fame_04', 'fame_20']).length === 2,
+    'Auto-migrate Save v4 -> v5 (v2.2.6) phải bảo toàn dữ liệu và mở khóa đúng Hào Quang + 20 NV Shop'
+  );
+
   process.stdout.write(
     [
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
-      `- Mở rộng tâm 2 ô Cửa chính & Nhà Bếp 5 ô: 20 mốc (8×8 ➔ 46×46) | 14->16->18 giữ thẳng trục cửa + bám tường hậu PASS`,
-      `- Vỉa hè 4 ô & A*: Dọn bàn ×111 vỉa hè + Cluster Reach + Smart 2-Way Router PASS`,
+      `- Ghế bành T2–T5 & Nhân sự 20 NV: Chuẩn hóa 4 góc xoay + z-index | 20 mốc maxStaff (3 ➔ 20 NV) | 20 NV Shop PASS`,
+      `- Vỉa hè 4 ô & A*: Dọn bàn ×111 + Cluster Reach + Smart 2-Way Router + A* budget 20 NV PASS`,
       `- Thực đơn: 230 món cơ bản + 21 mùa + 18 Hòm + 1 Bạch Kim = 270 món | Tinh Luyện 3 nhánh + Brittany Galaxy PASS`,
-      `- Thành tựu & Đánh giá: 70 mốc | 6 Quà Bạch Kim khóa bán | Sở thích 30s -> Ăn tạm 100% Xu -> 2★ PASS`,
-      `- Hòm Kho Báu & Đồ họa: 18 Hòm (4 Tím/7 Đỏ/5 Vàng/2 Xanh Lam 14k–15k, 18 boxArtId, 5 tầng Shop) | 72 Độc quyền | ${svgCount} SVG | MP3 PASS`,
+      `- Thành tựu & Danh vọng: 90 mốc (8 tab, 20 Thử thách Danh vọng) | 6 Quà Bạch Kim Canvas 2D (unsellable) | 6 Preset Hào Quang 2.5D PASS`,
+      `- Save Migration v4 ➔ v5 & Hòm Kho Báu: Auto-migrate 100% PASS | 18 Hòm | ${svgCount} SVG | MP3 PASS`,
       '',
     ].join('\n')
   );

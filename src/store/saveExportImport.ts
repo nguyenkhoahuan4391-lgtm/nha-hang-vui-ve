@@ -7,7 +7,7 @@ import { type PersistedSavePayload, sanitizeFurnitureState } from './storeHelper
 // XUẤT / NHẬP FILE SAVE (.JSON) AN TOÀN + KIỂM ĐỊNH CẤU TRÚC CHỐNG FILE HỎNG
 // ============================================================================
 
-export const SAVE_SCHEMA_VERSION = 4;
+export const SAVE_SCHEMA_VERSION = 5; // v2.2.6 (hỗ trợ auto-migrate từ v4 trở xuống)
 
 export interface ExportedSaveEnvelope {
   game: 'NhaHangVuiVeHD';
@@ -67,8 +67,14 @@ export function validateAndParseImportedSave(
   }
 
   const env = parsedUnknown as Partial<ExportedSaveEnvelope>;
-  if (env.game !== 'NhaHangVuiVeHD' || typeof env.schemaVersion !== 'number' || !env.data) {
-    return { ok: false, error: 'File JSON này không phải bản lưu của Nhà Hàng Vui Vẻ HD!' };
+  if (
+    env.game !== 'NhaHangVuiVeHD' ||
+    typeof env.schemaVersion !== 'number' ||
+    env.schemaVersion < 1 ||
+    env.schemaVersion > SAVE_SCHEMA_VERSION ||
+    !env.data
+  ) {
+    return { ok: false, error: 'File JSON này không phải bản lưu hợp lệ của Nhà Hàng Vui Vẻ HD!' };
   }
 
   const d = env.data as Partial<PersistedSavePayload>;

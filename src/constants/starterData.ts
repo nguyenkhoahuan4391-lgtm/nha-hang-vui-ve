@@ -1,17 +1,19 @@
 import { KITCHEN_DEPTH } from './balance';
 import { ACHIEVEMENT_EXCLUSIVE_FURNITURE } from '../data/achievementExclusives';
 import { GACHA_EXCLUSIVE_FURNITURE } from '../data/gachaExclusives';
+import { PLATINUM_FAME_FURNITURE } from '../data/platinumRewardsV226';
 import { SEASONAL_DECOR_ITEMS } from '../data/seasonalEvents';
 import { SHOP_ITEMS } from '../data/shopItems';
 import type { FurnitureCatalogItem, GridSize, PlacedFurniture } from '../types/game';
 
-// Kết nối toàn bộ vật phẩm Shop + Đồ trang trí 7 mùa + Nội thất Độc quyền Hòm báu + 4 Quà Bạch Kim Thành tựu
+// Kết nối toàn bộ vật phẩm Shop + Đồ trang trí 7 mùa + Nội thất Độc quyền Hòm báu + Quà Bạch Kim Thành tựu
 export const STARTER_CATALOG: readonly FurnitureCatalogItem[] = SHOP_ITEMS;
 export const ALL_FURNITURE_ITEMS: readonly FurnitureCatalogItem[] = [
   ...SHOP_ITEMS,
   ...SEASONAL_DECOR_ITEMS,
   ...GACHA_EXCLUSIVE_FURNITURE,
   ...ACHIEVEMENT_EXCLUSIVE_FURNITURE,
+  ...PLATINUM_FAME_FURNITURE,
 ];
 export const CATALOG_MAP: ReadonlyMap<string, FurnitureCatalogItem> = new Map(
   ALL_FURNITURE_ITEMS.map((item) => [item.id, item])

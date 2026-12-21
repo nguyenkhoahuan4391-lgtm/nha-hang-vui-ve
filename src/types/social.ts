@@ -1,4 +1,5 @@
 import type { OrderedDishItem } from './game';
+import type { OrbitalAuraPresetId, OrbitalAuraQuality } from './v21';
 
 // ============================================================================
 // KIỂU DỮ LIỆU V2.1.5: MÀN HÌNH CHÀO, TUTORIAL, 60 THÀNH TỰU & INSPECT ĐỒ SÀN
@@ -35,7 +36,8 @@ export type AchievementCategory =
   | 'tycoon'
   | 'manager'
   | 'interior'
-  | 'prestige';
+  | 'prestige'
+  | 'fame';
 
 export type AchievementMetric =
   | 'total_batches_cooked'
@@ -61,13 +63,20 @@ export type AchievementMetric =
   | 'hard_gacha_collector'
   | 'hard_seasonal_150_plates'
   | 'hard_session_100_tips'
-  | 'hard_max_grid_46';
+  | 'hard_max_grid_46'
+  | 'active_staff_floor'
+  | 'fame_vip_feast_streak'
+  | 'fame_combo4_total'
+  | 'fame_prestige_tier1'
+  | 'fame_prestige_tier2'
+  | 'fame_prestige_legend';
 
 export interface AchievementExclusiveReward {
   kind: 'furniture' | 'recipe' | 'staff';
   targetId: string;
   label: string;
   summary: string;
+  auraPresetId?: OrbitalAuraPresetId;
 }
 
 export interface AchievementDef {
@@ -97,4 +106,5 @@ export interface AudioSettings {
   bgmVolume: number; // 0..1
   sfxVolume: number; // 0..1
   orientationHintEnabled: boolean;
+  orbitalAuraQuality?: OrbitalAuraQuality;
 }

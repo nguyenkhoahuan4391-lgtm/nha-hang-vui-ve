@@ -4,7 +4,7 @@ import { shiftRestaurantLayoutCenteredOnDoor } from '../engine/expansionShift';
 import { getRotatedSpan } from '../engine/isoMath';
 import { invalidateWorldLayerCache } from '../engine/worldLayerCache';
 import type { FurnitureCatalogItem, GridSize } from '../types/game';
-import { canAffordPositivePurchase } from './financeAndPayroll';
+import { canAffordPositivePurchase, enforceActiveStaffCap } from './financeAndPayroll';
 import { computeLuxuryScore } from './placementHelpers';
 import type { GameStoreState } from './useGameStore';
 
@@ -76,6 +76,7 @@ export function createExpansionAndSurfaceActions(
         s.floorHazards
       );
 
+      const cappedStaff = enforceActiveStaffCap(s.staff, targetSize);
       invalidateWorldLayerCache();
       setState({
         coins: sandboxFree ? s.coins : s.coins - tierInfo.priceCoins,
@@ -83,6 +84,7 @@ export function createExpansionAndSurfaceActions(
         furniture: migrated.furniture,
         inventory: migrated.inventory,
         floorHazards: migrated.floorHazards,
+        staff: cappedStaff.staff,
         layoutVersion: s.layoutVersion + 1,
         activeModal: 'none',
       });
@@ -90,7 +92,8 @@ export function createExpansionAndSurfaceActions(
         migrated.rescuedCount > 0
           ? ` — đã cất ${migrated.rescuedCount} đồ vướng lối cửa/đèn đường mới vào Kho`
           : '';
-      showToast(`Mặt bằng quán hiện tại: ${targetSize}×${targetSize} (${tierInfo.name})${rescueNote}!`);
+      const staffCapNote = ` • Trần nhân sự: ${tierInfo.maxStaff} NV`;
+      showToast(`Mặt bằng quán: ${targetSize}×${targetSize} (${tierInfo.name})${staffCapNote}${rescueNote}!`);
     },
   };
 }

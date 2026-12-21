@@ -26,7 +26,7 @@ export interface NavigationGrid {
   cells: Uint8Array; // 0 = đi được, 1 = vật cản cứng / góc ngoài Nhà bếp, 2 = ghế ngồi
 }
 
-const MAX_PATH_CACHE_SIZE = 1024;
+const MAX_PATH_CACHE_SIZE = 2048;
 const KITCHEN_CLUSTER_REACH_RADIUS = 5;
 const pathCache = new Map<string, PathResult>();
 let cachedVersion = -1;
@@ -236,7 +236,8 @@ export function findPathToFurnitureInteraction(
   startGy: number,
   target: PlacedFurniture,
   width: number,
-  depth: number
+  depth: number,
+  avoidTileKeys?: ReadonlySet<number>
 ): PathResult {
   const { spanX, spanY } = getRotatedSpan(width, depth, target.rotation);
   const orthoCandidates: GridPos[] = [];
@@ -266,6 +267,11 @@ export function findPathToFurnitureInteraction(
   };
   const sortCands = (list: GridPos[]) =>
     list.sort((a, b) => {
+      if (avoidTileKeys && avoidTileKeys.size > 0) {
+        const aBusy = avoidTileKeys.has(a.gy * nav.cols + a.gx) ? 1 : 0;
+        const bBusy = avoidTileKeys.has(b.gy * nav.cols + b.gx) ? 1 : 0;
+        if (aBusy !== bBusy) return aBusy - bBusy;
+      }
       const aFront = (a.gx + 0.5 - centerFx) * frontVec.gx + (a.gy + 0.5 - centerFy) * frontVec.gy;
       const bFront = (b.gx + 0.5 - centerFx) * frontVec.gx + (b.gy + 0.5 - centerFy) * frontVec.gy;
       if (Math.abs(bFront - aFront) > 0.25) return bFront - aFront;

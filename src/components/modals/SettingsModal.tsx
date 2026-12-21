@@ -1,16 +1,10 @@
 import {
-  AlertTriangle,
-  Calendar,
-  Download,
-  Home,
-  Music,
-  RotateCcw,
-  Settings,
-  Upload,
-  Volume2,
+  AlertTriangle, Calendar, Download, Home, Music,
+  RotateCcw, Settings, Sparkles, Upload, Volume2,
 } from 'lucide-react';
 import React, { useRef, useState } from 'react';
 import { gameActions, useGameStore } from '../../store/useGameStore';
+import type { OrbitalAuraQuality } from '../../types/game';
 import { LandscapeModal } from './LandscapeModal';
 
 // ============================================================================
@@ -115,21 +109,12 @@ export const SettingsModal: React.FC = () => {
             </div>
             <div className="flex items-center gap-3">
               <input
-                id="bgm-volume-slider"
-                name="bgmVolume"
-                type="range"
-                min={0}
-                max={100}
+                id="bgm-volume-slider" name="bgmVolume" type="range" min={0} max={100}
                 value={Math.round(audio.bgmVolume * 100)}
-                onChange={(e) =>
-                  gameActions.updateAudioSettings({ bgmVolume: Number(e.target.value) / 100 })
-                }
-                aria-label="Âm lượng nhạc nền"
-                className="flex-1 accent-[#EA580C] cursor-pointer"
+                onChange={(e) => gameActions.updateAudioSettings({ bgmVolume: Number(e.target.value) / 100 })}
+                aria-label="Âm lượng nhạc nền" className="flex-1 accent-[#EA580C] cursor-pointer"
               />
-              <span className="text-xs font-extrabold w-10 text-right">
-                {Math.round(audio.bgmVolume * 100)}%
-              </span>
+              <span className="text-xs font-extrabold w-10 text-right">{Math.round(audio.bgmVolume * 100)}%</span>
             </div>
           </div>
 
@@ -152,21 +137,47 @@ export const SettingsModal: React.FC = () => {
             </div>
             <div className="flex items-center gap-3">
               <input
-                id="sfx-volume-slider"
-                name="sfxVolume"
-                type="range"
-                min={0}
-                max={100}
+                id="sfx-volume-slider" name="sfxVolume" type="range" min={0} max={100}
                 value={Math.round(audio.sfxVolume * 100)}
-                onChange={(e) =>
-                  gameActions.updateAudioSettings({ sfxVolume: Number(e.target.value) / 100 })
-                }
-                aria-label="Âm lượng hiệu ứng"
-                className="flex-1 accent-[#0284C7] cursor-pointer"
+                onChange={(e) => gameActions.updateAudioSettings({ sfxVolume: Number(e.target.value) / 100 })}
+                aria-label="Âm lượng hiệu ứng" className="flex-1 accent-[#0284C7] cursor-pointer"
               />
-              <span className="text-xs font-extrabold w-10 text-right">
-                {Math.round(audio.sfxVolume * 100)}%
+              <span className="text-xs font-extrabold w-10 text-right">{Math.round(audio.sfxVolume * 100)}%</span>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white p-3.5 border-2 border-[#5C3A21]/30 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-extrabold text-xs sm:text-sm text-[#4A2E1B] flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-[#10B981]" /> Hiệu ứng Hào Quang bay (2.5D)
               </span>
+              <span className="text-[10px] font-bold text-[#7C5134]">Tối ưu 60 FPS</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  ['high', 'Cao'],
+                  ['compact', 'Tinh gọn'],
+                  ['off', 'Tắt'],
+                ] as readonly [OrbitalAuraQuality, string][]
+              ).map(([qVal, qLabel]) => {
+                const activeQ = (audio.orbitalAuraQuality ?? 'high') === qVal;
+                return (
+                  <button
+                    key={qVal}
+                    type="button"
+                    data-testid={`aura-quality-${qVal}`}
+                    onClick={() => gameActions.updateAudioSettings({ orbitalAuraQuality: qVal })}
+                    className={`min-h-8 rounded-xl border text-xs font-extrabold cursor-pointer ${
+                      activeQ
+                        ? 'bg-[#047857] text-white border-[#022C22]'
+                        : 'bg-[#FFF8EC] text-[#4A2E1B] border-[#5C3A21]/35 hover:bg-[#FEF3C7]'
+                    }`}
+                  >
+                    {qLabel}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

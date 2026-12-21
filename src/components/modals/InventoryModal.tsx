@@ -18,6 +18,7 @@ import {
   getInventoryItemSellPrice,
   isInventoryItemLockedFromSale,
   needsRareSellConfirmation,
+  UNSELLABLE_PLATINUM_TOOLTIP,
 } from '../../utils/inventorySell';
 import { FurnitureArtwork } from '../FurnitureArtwork';
 import { LandscapeModal } from './LandscapeModal';
@@ -282,9 +283,11 @@ export const InventoryModal: React.FC = () => {
                       {isLockedSale ? (
                         <span
                           data-testid={`inv-sell-locked-${meta.id}`}
+                          title={UNSELLABLE_PLATINUM_TOOLTIP}
+                          aria-label={UNSELLABLE_PLATINUM_TOOLTIP}
                           className="min-h-8 px-2 py-1 rounded-xl bg-[#D1FAE5] text-[#065F46] border border-[#10B981] text-[10px] font-black inline-flex items-center gap-1"
                         >
-                          <Lock className="w-3 h-3 shrink-0" /> Quà Thành tựu — Không thể bán
+                          <Lock className="w-3 h-3 shrink-0" /> ❖ Bạch Kim — Không thể bán
                         </span>
                       ) : (
                         <button

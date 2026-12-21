@@ -12,6 +12,7 @@ import type {
   GridSize,
   HardAchievementTrackers,
   OfflineReport,
+  OrbitalAuraPresetId,
   OwnerProfile,
   PlacedFurniture,
   PlayerStats,
@@ -64,6 +65,9 @@ export interface GameStoreState {
   staff: StaffMember[];
   floorHazards: FloorHazard[];
   claimedAchievements: string[];
+  unlockedAuraPresets: OrbitalAuraPresetId[];
+  ownerAuraPreset: OrbitalAuraPresetId | null;
+  staffAuraPresets: Record<string, OrbitalAuraPresetId | null>;
   recentReviews: CustomerReviewEntry[];
   hardTrackers: HardAchievementTrackers;
   stats: PlayerStats;

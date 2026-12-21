@@ -1,6 +1,6 @@
-import { CheckCircle2, Coins, Lock, Maximize2, Sparkles, Star } from 'lucide-react';
+import { CheckCircle2, Coins, Lock, Maximize2, Sparkles, Star, Users } from 'lucide-react';
 import React, { useState } from 'react';
-import { EXPANSION_TIERS } from '../constants/balance';
+import { EXPANSION_TIERS, getMaxStaffForGridSize } from '../constants/balance';
 import { computeLuxuryScore, gameActions, useGameStore } from '../store/useGameStore';
 import { LandscapeModal } from './modals/LandscapeModal';
 
@@ -20,6 +20,7 @@ export const ExpansionModal: React.FC = () => {
   if (activeModal !== 'expansion') return null;
 
   const currentTier = EXPANSION_TIERS.find((t) => t.size === gridSize)?.tier ?? 1;
+  const currentMaxStaff = getMaxStaffForGridSize(gridSize);
 
   const sidebar = (
     <div className="space-y-2 text-xs">
@@ -27,6 +28,9 @@ export const ExpansionModal: React.FC = () => {
         <div className="font-extrabold text-[#4A2E1B]">Quy mô hiện tại</div>
         <div className="text-base font-extrabold text-[#EA580C]">
           {gridSize}×{gridSize} ô (Mốc {currentTier}/20)
+        </div>
+        <div className="text-[#0369A1] font-extrabold flex items-center gap-1">
+          <Users className="w-3.5 h-3.5" /> Trần nhân sự: {currentMaxStaff} NV
         </div>
         <div className="text-[#5C3A21]">Cấp độ: Lv.{level}</div>
         <div className="text-[#D97706] font-bold">Zing Sao: {zingStars} ★</div>
@@ -72,9 +76,12 @@ export const ExpansionModal: React.FC = () => {
               }`}
             >
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-1">
                   <span className="text-xs font-extrabold px-2 py-0.5 rounded-lg bg-[#FDECC8] text-[#7C2D12]">
                     Mốc {tier.tier}/20 • {tier.size}×{tier.size}
+                  </span>
+                  <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-lg bg-[#E0F2FE] text-[#0369A1] flex items-center gap-0.5">
+                    <Users className="w-3 h-3" /> {tier.maxStaff} NV
                   </span>
                   {isCurrent && (
                     <span className="text-xs font-bold text-[#EA580C] flex items-center gap-1">

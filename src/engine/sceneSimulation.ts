@@ -38,6 +38,7 @@ export interface SimulationCallbacks {
     extras?: { tableActiveDinersCount?: number; satisfactionPct?: number; tableTipBonusPct?: number; reluctantFallback?: boolean; missingCuisineId?: CuisineId | null }
   ) => void;
   onEmptyCravingWalkout?: (missingCuisineId?: CuisineId | null) => void;
+  onReturnUndeliveredDishes?: (dishes: readonly OrderedDishItem[]) => void;
   onCleanTablePlates: (tableUid: string, gx: number, gy: number, staffId?: string) => void;
   onChefAutoServeStove: (stoveUid: string, staffId?: string, preferredCounterUid?: string) => void;
   onMinJaeDirectServeStove?: (stoveUid: string, staffId: string) => OrderedDishItem | null;
@@ -62,6 +63,7 @@ export class RestaurantSimulation {
   private lastMissingCravingAt = 0;
   private unlockedCuisines: readonly CuisineId[] = ['vietnamese'];
   private readonly toRemoveBuf = new Set<string>();
+  private taskDispatchCursor = 0;
 
   public getAgents(): readonly SceneAgent[] { return this.agents; }
   public getTableDiningInfo(tableUid: string, furniture: readonly PlacedFurniture[]): TableDiningSnapshot {
@@ -71,7 +73,8 @@ export class RestaurantSimulation {
   public syncState(
     gridSize: GridSize, furniture: readonly PlacedFurniture[], layoutVersion: number,
     owner: OwnerProfile, staff: readonly StaffMember[],
-    isGoldenHour = false, veniceSpeedMult = 1, unlockedCuisines?: readonly CuisineId[]
+    isGoldenHour = false, veniceSpeedMult = 1, unlockedCuisines?: readonly CuisineId[],
+    onReturnUndeliveredDishes?: (dishes: readonly OrderedDishItem[]) => void
   ): void {
     const prevGridSize = this.lastGridSize;
     const sizeChanged = prevGridSize !== gridSize;
@@ -92,7 +95,9 @@ export class RestaurantSimulation {
     }
     if (this.agents.length === 0 || staffSig !== this.lastStaffSignature) {
       this.lastStaffSignature = staffSig;
-      this.agents = syncStaffSceneAgents(this.agents, gridSize, this.navGrid, owner, staff, isGoldenHour, veniceSpeedMult);
+      this.agents = syncStaffSceneAgents(
+        this.agents, gridSize, this.navGrid, owner, staff, isGoldenHour, veniceSpeedMult, onReturnUndeliveredDishes
+      );
     }
   }
 
@@ -112,7 +117,14 @@ export class RestaurantSimulation {
 
     const toRemove = this.toRemoveBuf;
     toRemove.clear();
-    for (const agent of this.agents) {
+    const totalAgents = this.agents.length;
+    // Phân bổ ngân sách A* tối đa 4 lượt/frame theo vòng xoay -> 20 NV + khách vẫn ổn định 60 FPS
+    let astarDispatchBudget = 4;
+    const startOffset = totalAgents > 0 ? this.taskDispatchCursor % totalAgents : 0;
+    let nextCursor = startOffset;
+    for (let stepIdx = 0; stepIdx < totalAgents; stepIdx++) {
+      const idx = (startOffset + stepIdx) % totalAgents;
+      const agent = this.agents[idx];
       if (agent.bubbleTimer > 0) {
         agent.bubbleTimer -= dt;
         if (agent.bubbleTimer <= 0 && agent.bubble !== 'sleep') agent.bubble = null;
@@ -144,11 +156,14 @@ export class RestaurantSimulation {
         this.updateEatingCustomer(agent, dt, gridSize, furniture, cb, nowMs);
       } else {
         agent.waitTimer -= dt;
-        if (agent.waitTimer <= 0) {
+        if (agent.waitTimer <= 0 && astarDispatchBudget > 0) {
+          astarDispatchBudget -= 1;
+          nextCursor = idx + 1;
           assignAgentNextTask(this.navGrid, agent, this.agents, gridSize, furniture, hazards, cb, toRemove, tutorialStep);
         }
       }
     }
+    this.taskDispatchCursor = nextCursor;
     if (toRemove.size > 0) this.agents = this.agents.filter((a) => !toRemove.has(a.id));
   }
 

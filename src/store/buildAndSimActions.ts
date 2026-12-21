@@ -15,6 +15,7 @@ import {
 } from './placementHelpers';
 import { createSimTickActions } from './simTickActions';
 import type { GameStoreState } from './useGameStore';
+import { isInventoryItemLockedFromSale, UNSELLABLE_PLATINUM_TOOLTIP } from '../utils/inventorySell';
 
 // ============================================================================
 // ACTIONS SẮP XẾP QUÁN V2.0.2: TỰ ĐỘNG THOÁT SAU KHI ĐẶT XONG, KHÔNG BẬT DRAWER
@@ -310,8 +311,8 @@ export function createBuildAndSimActions(
       const target = s.furniture.find((f) => f.uid === s.selectedPlacedUid);
       if (!target) return;
       const meta = CATALOG_MAP.get(target.itemId);
-      if (meta?.isAchievementExclusive) {
-        return showToast('🔒 Quà Thành tựu độc quyền — Không thể bán! Hãy cất vào Kho đồ nếu muốn dời.');
+      if (meta && isInventoryItemLockedFromSale(meta)) {
+        return showToast(`🔒 ${UNSELLABLE_PLATINUM_TOOLTIP}! Hãy cất vào Kho đồ nếu muốn dời.`);
       }
       const refund = Math.floor((meta?.priceCoins ?? 0) * SELL_REFUND_RATIO);
       const repaid = applyCoinIncomeWithDebtRepayment(s.coins, s.unpaidSalaryDebt, refund);

@@ -3,6 +3,7 @@ import React from 'react';
 import { SELL_REFUND_RATIO } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import { canPlaceFurnitureAt, gameActions, useGameStore } from '../store/useGameStore';
+import { isInventoryItemLockedFromSale, UNSELLABLE_PLATINUM_TOOLTIP } from '../utils/inventorySell';
 
 // ============================================================================
 // THANH ĐẶT ĐỒ & SẮP XẾP QUÁN TỐI GIẢN V2.0.2 (GHIM CẠNH DƯỚI, KHÔNG CHE SÀN QUÁN)
@@ -129,10 +130,15 @@ export const PlacementToolbar: React.FC = () => {
           <span>Cất kho</span>
         </button>
 
-        {selectedMeta.isAchievementExclusive ? (
-          <span className="min-h-9 px-2.5 rounded-xl bg-[#D1FAE5] border border-[#10B981] text-[11px] font-black text-[#065F46] flex items-center gap-1">
+        {isInventoryItemLockedFromSale(selectedMeta) ? (
+          <span
+            title={UNSELLABLE_PLATINUM_TOOLTIP}
+            aria-label={UNSELLABLE_PLATINUM_TOOLTIP}
+            data-testid="placement-unsellable-badge"
+            className="min-h-9 px-2.5 rounded-xl bg-[#D1FAE5] border border-[#10B981] text-[11px] font-black text-[#065F46] flex items-center gap-1"
+          >
             <Lock className="w-3.5 h-3.5" />
-            <span>Khóa bán</span>
+            <span>❖ Bạch Kim</span>
           </span>
         ) : (
           <button

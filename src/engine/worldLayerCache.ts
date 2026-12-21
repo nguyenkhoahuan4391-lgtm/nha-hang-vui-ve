@@ -15,7 +15,7 @@ import { drawFrontStreetAndPerimeter } from './streetRenderer';
 
 const CHUNK_WORLD_SIZE = 1024;
 const CHUNK_PAD = 4;
-const MAX_CACHED_CHUNKS = 18;
+const MAX_CACHED_CHUNKS = 48; // Đủ chứa toàn bộ chunk 46×46 (5×4..6×5) không bao giờ bị thrash LRU!
 
 interface BakedChunk {
   key: string;
@@ -99,9 +99,9 @@ export function drawCachedStaticWorldLayer(
   viewW: number,
   viewH: number
 ): void {
-  // Khóa bakeScale sắc nét theo DPR (1.5 -> 2.0) để giữ nguyên độ nét Full HD+ / DPR 3 mà nhẹ VRAM
-  const bakeScale = dpr >= 1.5 ? 2 : 1;
-  const sig = `v223|${gridSize}|${floorId}|${wallId}|${restaurantName}|${seasonId ?? 'none'}|s${bakeScale}`;
+  // Khóa bakeScale sắc nét theo DPR & kích thước map: giữ nét tuyệt đối, tránh phình VRAM ở 46×46
+  const bakeScale = dpr >= 1.5 ? (gridSize >= 32 ? 1.5 : 2) : 1;
+  const sig = `v226|${gridSize}|${floorId}|${wallId}|${restaurantName}|${seasonId ?? 'none'}|s${bakeScale}`;
 
   if (sig !== activeSignature) {
     activeSignature = sig;

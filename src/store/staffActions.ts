@@ -1,7 +1,15 @@
-import { MAX_HIRED_STAFF, RUSH_TICKET_DURATION_MS } from '../constants/balance';
+import { getMaxStaffForGridSize, RUSH_TICKET_DURATION_MS } from '../constants/balance';
+import { CATALOG_MAP } from '../constants/starterData';
 import { CONSUMABLE_ITEMS } from '../data/shopItems';
 import { soundEngine } from '../engine/audio';
-import type { ChibiAppearance, ConsumableId, StaffRole } from '../types/game';
+import type {
+  ChibiAppearance,
+  ConsumableId,
+  OrbitalAuraPresetId,
+  OrderedDishItem,
+  StaffRole,
+} from '../types/game';
+import { ORBITAL_AURA_PRESET_MAP } from '../data/platinumRewardsV226';
 import { canAffordPositivePurchase } from './financeAndPayroll';
 import type { GameStoreState } from './useGameStore';
 
@@ -79,8 +87,9 @@ export function createStaffAndConsumableActions(
         );
         return;
       }
+      const maxStaff = getMaxStaffForGridSize(s.gridSize);
       const activeOnFloor = s.staff.filter((m) => m.hired && !m.isReserve).length;
-      const sendToReserve = activeOnFloor >= MAX_HIRED_STAFF;
+      const sendToReserve = activeOnFloor >= maxStaff;
       setState({
         coins: s.coins - target.hireCostCoins,
         staff: s.staff.map((m) =>
@@ -91,9 +100,148 @@ export function createStaffAndConsumableActions(
       });
       showToast(
         sendToReserve
-          ? `Đã tuyển ${target.name} vào Danh sách dự bị (sàn đủ 10/10 NV)!`
+          ? `Đã tuyển ${target.name} vào Danh sách dự bị (sàn đủ ${maxStaff}/${maxStaff} NV)!`
           : `Chào mừng ${target.name} gia nhập đội ngũ (Lương ${target.salaryPerCycle} Xu/15p)!`
       );
+    },
+
+    dismissStaffMember(staffId: string): void {
+      const s = getState();
+      const target = s.staff.find((m) => m.id === staffId && m.hired);
+      if (!target) return;
+      soundEngine.playSfx('place_item');
+      const nextAuras = { ...s.staffAuraPresets };
+      delete nextAuras[staffId];
+      setState({
+        staffAuraPresets: nextAuras,
+        staff: s.staff.map((m) =>
+          m.id === staffId
+            ? { ...m, hired: false, isReserve: false, isResting: false, stamina: 100 }
+            : m
+        ),
+      });
+      showToast(`Đã sa thải ${target.name} — toàn bộ tác vụ và bàn/đơn đã được trả về trạng thái hợp lệ!`);
+    },
+
+    setOwnerOrbitalAura(presetId: OrbitalAuraPresetId | null): void {
+      const s = getState();
+      if (presetId && !s.unlockedAuraPresets.includes(presetId)) {
+        showToast('Hãy hoàn thành mốc Thử thách Danh vọng tương ứng để mở khóa Hào Quang này!');
+        return;
+      }
+      soundEngine.playSfx('place_item');
+      setState({ ownerAuraPreset: presetId });
+      const meta = presetId ? ORBITAL_AURA_PRESET_MAP.get(presetId) : null;
+      showToast(meta ? `Chủ quán đã trang bị Hào Quang "${meta.name}"!` : 'Đã tắt Hào Quang bay của Chủ quán.');
+    },
+
+    setStaffOrbitalAura(staffId: string, presetId: OrbitalAuraPresetId | null): void {
+      const s = getState();
+      if (presetId && !s.unlockedAuraPresets.includes(presetId)) {
+        showToast('Chưa mở khóa Hào Quang này trong Thử thách Danh vọng!');
+        return;
+      }
+      const member = s.staff.find((m) => m.id === staffId && m.hired);
+      if (!member) return;
+      soundEngine.playSfx('place_item');
+      const nextMap = { ...s.staffAuraPresets, [staffId]: presetId };
+      setState({ staffAuraPresets: nextMap });
+      const meta = presetId ? ORBITAL_AURA_PRESET_MAP.get(presetId) : null;
+      showToast(
+        meta
+          ? `${member.name} đã trang bị Hào Quang "${meta.name}"!`
+          : `Đã tắt Hào Quang bay của ${member.name}.`
+      );
+    },
+
+    swapActiveStaffTargeted(
+      incomingStaffId: string,
+      outgoingStaffId: string,
+      options: { isNewHire?: boolean; dismissOutgoing?: boolean } = {}
+    ): void {
+      const s = getState();
+      if (incomingStaffId === outgoingStaffId) return;
+      const incoming = s.staff.find((m) => m.id === incomingStaffId);
+      const outgoing = s.staff.find((m) => m.id === outgoingStaffId && m.hired && !m.isReserve);
+      if (!incoming || !outgoing) return;
+
+      let nextCoins = s.coins;
+      if (options.isNewHire) {
+        if (incoming.hired) return;
+        if (s.level < incoming.unlockLevel) {
+          showToast(`Cần đạt Cấp ${incoming.unlockLevel} để tuyển ${incoming.name}!`);
+          return;
+        }
+        if (!canAffordPositivePurchase(s.coins, incoming.hireCostCoins)) {
+          showToast(
+            s.coins < 0
+              ? 'Không thể tuyển nhân viên mới khi số dư Xu đang âm!'
+              : `Cần ${incoming.hireCostCoins.toLocaleString('vi-VN')} Xu để tuyển ${incoming.name}!`
+          );
+          return;
+        }
+        nextCoins -= incoming.hireCostCoins;
+      } else if (!incoming.hired || !incoming.isReserve) {
+        return;
+      }
+
+      soundEngine.playSfx('place_item');
+      setState({
+        coins: nextCoins,
+        staff: s.staff.map((m) => {
+          if (m.id === incomingStaffId) {
+            return { ...m, hired: true, isReserve: false, isResting: false, stamina: options.isNewHire ? 100 : m.stamina };
+          }
+          if (m.id === outgoingStaffId) {
+            return options.dismissOutgoing
+              ? { ...m, hired: false, isReserve: false, isResting: false, stamina: 100 }
+              : { ...m, isReserve: true, isResting: false };
+          }
+          return m;
+        }),
+      });
+      const outAction = options.dismissOutgoing ? 'sa thải' : 'cất vào Dự bị';
+      showToast(`Đã hoán đổi ${incoming.name} lên sàn (${outAction} ${outgoing.name})!`);
+    },
+
+    returnUndeliveredDishes(dishes: readonly OrderedDishItem[]): void {
+      if (dishes.length === 0) return;
+      const s = getState();
+      let changed = false;
+      const nextFurniture = s.furniture.map((f) => ({
+        ...f,
+        counterState: f.counterState ? { ...f.counterState } : undefined,
+      }));
+      for (const dish of dishes) {
+        const target =
+          (dish.sourceCounterUid
+            ? nextFurniture.find(
+                (f) =>
+                  f.uid === dish.sourceCounterUid &&
+                  f.counterState &&
+                  (f.counterState.recipeId === dish.recipeId || f.counterState.servingsRemaining === 0) &&
+                  f.counterState.servingsRemaining < f.counterState.maxServings
+              )
+            : undefined) ??
+          nextFurniture.find(
+            (f) =>
+              CATALOG_MAP.get(f.itemId)?.category === 'counter' &&
+              f.counterState &&
+              f.counterState.recipeId === dish.recipeId &&
+              f.counterState.servingsRemaining < f.counterState.maxServings
+          );
+        if (target?.counterState) {
+          target.counterState.recipeId = dish.recipeId;
+          target.counterState.starLevel = dish.starLevel;
+          target.counterState.unitPrice = dish.unitPrice;
+          target.counterState.servingsRemaining = Math.min(
+            target.counterState.maxServings,
+            target.counterState.servingsRemaining + 1
+          );
+          changed = true;
+        }
+      }
+      if (changed) setState({ furniture: nextFurniture }, true);
     },
 
     setStaffRole(staffId: string, role: StaffRole): void {

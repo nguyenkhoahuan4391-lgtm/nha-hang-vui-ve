@@ -11,6 +11,7 @@ import { drawChairBody, drawDecorBody, drawWcBooth } from './furnitureDecorShape
 import { drawGachaLuxurySurfaceMotif } from './gachaLuxuryMotifs';
 import { getScultaFurnitureSprite, isScultaHardSurfaceVariant } from './furnitureScultaRenderer';
 import { HALF_H, HALF_W } from './isoMath';
+import { drawPlatinumFameFurniture, isPlatinumCanvas2DVariant } from './platinumCanvasArt';
 
 // ============================================================================
 // BỘ VẼ HÌNH THẬT NỘI THẤT 96x96 ĐỒNG BỘ 1:1 VỚI SCULTA-3D SVG (O(1) CACHE)
@@ -72,7 +73,25 @@ export function getFurnitureIconSprite(item: FurnitureCatalogItem): HTMLCanvasEl
     }
 
     ctx.save();
-    if (item.category === 'table') {
+    if (isPlatinumCanvas2DVariant(item.visualVariant)) {
+      if (item.category === 'table') {
+        const spanX = item.width;
+        const spanY = item.depth;
+        const origCx = FURN_ANCHOR_X + (spanX - spanY) * (HALF_W * 0.5);
+        const origCy = FURN_ANCHOR_Y + (spanX + spanY) * (HALF_H * 0.5);
+        ctx.translate(48, 56);
+        ctx.scale(0.72, 0.72);
+        ctx.translate(-origCx, -origCy + 8);
+        drawShadow(ctx, origCx, origCy + 2, 26 * Math.max(spanX, spanY), 12);
+        drawPlatinumFameFurniture(ctx, origCx, origCy, item, 0, spanX, spanY);
+      } else {
+        const isTallDecor = item.category === 'decor';
+        ctx.translate(48, isTallDecor ? 78 : 66);
+        ctx.scale(isTallDecor ? 1.04 : 1.02, isTallDecor ? 1.04 : 1.02);
+        drawShadow(ctx, 0, 3, 24, 11);
+        drawPlatinumFameFurniture(ctx, 0, 0, item, 0, item.width, item.depth);
+      }
+    } else if (item.category === 'table') {
       const spanX = item.width;
       const spanY = item.depth;
       const scale = spanX > 1 || spanY > 1 ? 0.72 : 0.96;

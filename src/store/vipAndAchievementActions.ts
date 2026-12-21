@@ -1,4 +1,4 @@
-import { MAX_HIRED_STAFF } from '../constants/balance';
+import { getMaxStaffForGridSize } from '../constants/balance';
 import { ACHIEVEMENT_EXCLUSIVE_STAFF_MAP } from '../data/achievementExclusives';
 import {
   ACHIEVEMENTS,
@@ -7,7 +7,7 @@ import {
 } from '../data/achievements';
 import { soundEngine } from '../engine/audio';
 import { applyExpAndLevelUp } from '../engine/cookingEngine';
-import type { AchievementDef, StaffMember } from '../types/game';
+import type { AchievementDef, OrbitalAuraPresetId, StaffMember } from '../types/game';
 import { applyCoinIncomeWithDebtRepayment } from './financeAndPayroll';
 import { computeLuxuryScore } from './storeHelpers';
 import type { GameStoreState } from './useGameStore';
@@ -45,17 +45,27 @@ function applyExclusiveRewards(
 ): {
   inventory: Record<string, number>;
   ownedAchievementRecipes: string[];
+  unlockedAuraPresets: OrbitalAuraPresetId[];
+  ownerAuraPreset: OrbitalAuraPresetId | null;
   staff: StaffMember[];
   notes: string[];
 } {
   const inventory: Record<string, number> = { ...s.inventory };
   const ownedAchievementRecipes = [...s.ownedAchievementRecipes];
+  const unlockedAuraPresets = [...s.unlockedAuraPresets];
+  let ownerAuraPreset = s.ownerAuraPreset;
   let staff = [...s.staff];
   const notes: string[] = [];
+  const maxStaff = getMaxStaffForGridSize(s.gridSize);
 
   for (const def of defs) {
     const ex = def.exclusiveReward;
     if (!ex) continue;
+
+    if (ex.auraPresetId && !unlockedAuraPresets.includes(ex.auraPresetId)) {
+      unlockedAuraPresets.push(ex.auraPresetId);
+      if (!ownerAuraPreset) ownerAuraPreset = ex.auraPresetId;
+    }
 
     if (ex.kind === 'furniture') {
       inventory[ex.targetId] = (inventory[ex.targetId] ?? 0) + 1;
@@ -69,7 +79,7 @@ function applyExclusiveRewards(
       const staffDef = ACHIEVEMENT_EXCLUSIVE_STAFF_MAP.get(ex.targetId);
       if (staffDef && !staff.some((m) => m.id === staffDef.id && m.hired)) {
         const activeCount = staff.filter((m) => m.hired && !m.isReserve).length;
-        const sentToReserve = activeCount >= MAX_HIRED_STAFF;
+        const sentToReserve = activeCount >= maxStaff;
         const member: StaffMember = {
           ...staffDef,
           hired: true,
@@ -81,14 +91,14 @@ function applyExclusiveRewards(
         staff = idx >= 0 ? staff.map((m, i) => (i === idx ? member : m)) : [...staff, member];
         notes.push(
           sentToReserve
-            ? `${staffDef.name} đã vào Danh sách dự bị (sàn đủ 10/10)!`
+            ? `${staffDef.name} đã vào Danh sách dự bị (sàn đủ ${maxStaff}/${maxStaff})!`
             : `${staffDef.name} đã ra sàn chỉ huy Nhà bếp!`
         );
       }
     }
   }
 
-  return { inventory, ownedAchievementRecipes, staff, notes };
+  return { inventory, ownedAchievementRecipes, unlockedAuraPresets, ownerAuraPreset, staff, notes };
 }
 
 export function createVipAndAchievementActions(
@@ -118,6 +128,8 @@ export function createVipAndAchievementActions(
         zingStars: s.zingStars + def.rewardStars,
         inventory: ex.inventory,
         ownedAchievementRecipes: ex.ownedAchievementRecipes,
+        unlockedAuraPresets: ex.unlockedAuraPresets,
+        ownerAuraPreset: ex.ownerAuraPreset,
         staff: ex.staff,
         claimedAchievements: [...s.claimedAchievements, achId],
         stats: { ...s.stats, totalCoinsEarned: s.stats.totalCoinsEarned + def.rewardCoins },
@@ -164,6 +176,8 @@ export function createVipAndAchievementActions(
         zingStars: s.zingStars + totalStars,
         inventory: ex.inventory,
         ownedAchievementRecipes: ex.ownedAchievementRecipes,
+        unlockedAuraPresets: ex.unlockedAuraPresets,
+        ownerAuraPreset: ex.ownerAuraPreset,
         staff: ex.staff,
         claimedAchievements: [...s.claimedAchievements, ...ids],
         stats: { ...s.stats, totalCoinsEarned: s.stats.totalCoinsEarned + totalCoins },

@@ -2,6 +2,7 @@ import type {
   ExclusiveDishPassiveId,
   ExclusiveItemPassiveId,
   GachaRarity,
+  OrbitalAuraPresetId,
   SeasonId,
 } from './v21';
 
@@ -141,6 +142,12 @@ export type FurnitureVisualVariant =
   | 'gacha_stove_celestial_eclipse'
   | 'gacha_decor_celestial_orb'
   | 'gacha_booth'
+  | 'plat_fame_star_pedestal'
+  | 'plat_fame_sakura_arch'
+  | 'plat_fame_jade_fountain'
+  | 'plat_fame_imperial_table'
+  | 'plat_fame_crystal_vitrine'
+  | 'plat_fame_phoenix_hearth'
   | 'seasonal_decor';
 
 export interface FurnitureCatalogItem {
@@ -160,6 +167,8 @@ export interface FurnitureCatalogItem {
   seasonId?: SeasonId;
   gachaRarity?: GachaRarity;
   isAchievementExclusive?: boolean;
+  unsellable?: boolean;
+  linkedAuraPresetId?: OrbitalAuraPresetId;
   passiveId?: ExclusiveItemPassiveId;
   passiveTitle?: string;
   passiveDescription?: string;

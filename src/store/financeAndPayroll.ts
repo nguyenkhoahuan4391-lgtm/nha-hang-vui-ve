@@ -1,9 +1,10 @@
-import { MAX_DEBT_COINS } from '../constants/balance';
+import { getMaxStaffForGridSize, MAX_DEBT_COINS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
+import { ACHIEVEMENT_EXCLUSIVE_STAFF_MAP } from '../data/achievementExclusives';
 import { GACHA_EXCLUSIVE_STAFF_MAP } from '../data/gachaExclusives';
 import { createInitialStaffRoster } from '../data/staffCandidates';
 import { getCelestialOrbStatus } from '../engine/v225CelestialMechanics';
-import type { PlacedFurniture, StaffMember } from '../types/game';
+import type { GridSize, PlacedFurniture, StaffMember } from '../types/game';
 
 // ============================================================================
 // HỆ THỐNG LƯƠNG 15 PHÚT, HẠN MỨC NỢ -500 XU & TỰ ĐỘNG TRỪ BÙ LƯƠNG CÒN THIẾU
@@ -93,11 +94,18 @@ export function canAffordPositivePurchase(coins: number, cost: number): boolean 
   return coins >= cost && coins >= 0;
 }
 
-// Chuẩn hóa danh sách nhân viên từ Save cũ lên v2.1 (gắn đủ lương 15p & thông số hiệu quả)
+// Chuẩn hóa danh sách nhân viên từ Save cũ lên v2.2.6 (gắn đủ 20 NV Shop, lương 15p & trần maxStaff)
 export function migrateStaffRosterWithSalaries(savedStaff: readonly StaffMember[]): StaffMember[] {
-  const defaults = new Map(createInitialStaffRoster().map((m) => [m.id, m]));
-  return savedStaff.map((member) => {
-    const base = defaults.get(member.id) ?? GACHA_EXCLUSIVE_STAFF_MAP.get(member.id);
+  const defaultList = createInitialStaffRoster();
+  const defaults = new Map(defaultList.map((m) => [m.id, m]));
+  const seenIds = new Set<string>();
+
+  const normalized: StaffMember[] = savedStaff.map((member): StaffMember => {
+    seenIds.add(member.id);
+    const base =
+      defaults.get(member.id) ??
+      GACHA_EXCLUSIVE_STAFF_MAP.get(member.id) ??
+      ACHIEVEMENT_EXCLUSIVE_STAFF_MAP.get(member.id);
     if (!base) {
       return {
         ...member,
@@ -115,9 +123,36 @@ export function migrateStaffRosterWithSalaries(savedStaff: readonly StaffMember[
       staminaDrainFactor: base.staminaDrainFactor,
       workEfficiency: base.workEfficiency,
       gachaRarity: base.gachaRarity,
+      isAchievementExclusive: base.isAchievementExclusive,
       exclusiveSkillId: base.exclusiveSkillId,
       exclusiveSkillName: base.exclusiveSkillName,
       exclusiveSkillDesc: base.exclusiveSkillDesc,
     };
   });
+
+  // Tự bổ sung các ứng viên Shop mới (staff_11..staff_20) vào Save cũ mà không làm thay đổi NV đã tuyển
+  for (const cand of defaultList) {
+    if (!seenIds.has(cand.id)) {
+      normalized.push(cand);
+    }
+  }
+  return normalized;
+}
+
+// Bảo đảm số nhân viên đang đứng sàn không vượt trần maxStaff theo mốc mở rộng hiện tại
+export function enforceActiveStaffCap(
+  staff: readonly StaffMember[],
+  gridSize: GridSize
+): { staff: StaffMember[]; movedToReserveCount: number } {
+  const cap = getMaxStaffForGridSize(gridSize);
+  let activeSeen = 0;
+  let moved = 0;
+  const next = staff.map((m) => {
+    if (!m.hired || m.isReserve) return m;
+    activeSeen += 1;
+    if (activeSeen <= cap) return m;
+    moved += 1;
+    return { ...m, isReserve: true };
+  });
+  return { staff: next, movedToReserveCount: moved };
 }

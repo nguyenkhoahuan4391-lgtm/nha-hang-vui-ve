@@ -7,6 +7,7 @@ import type {
   FloorHazard,
   GridSize,
   HardAchievementTrackers,
+  OrbitalAuraPresetId,
   OwnerProfile,
   PlacedFurniture,
   PlayerStats,
@@ -53,6 +54,9 @@ export interface PersistedSavePayload {
   staff: StaffMember[];
   floorHazards: FloorHazard[];
   claimedAchievements: string[];
+  unlockedAuraPresets?: OrbitalAuraPresetId[];
+  ownerAuraPreset?: OrbitalAuraPresetId | null;
+  staffAuraPresets?: Record<string, OrbitalAuraPresetId | null>;
   recentReviews?: CustomerReviewEntry[];
   hardTrackers?: Partial<HardAchievementTrackers>;
   stats: PlayerStats;
@@ -95,6 +99,9 @@ export function extractPersistedPayload(state: GameStoreState): PersistedSavePay
     staff: state.staff,
     floorHazards: state.floorHazards,
     claimedAchievements: state.claimedAchievements,
+    unlockedAuraPresets: state.unlockedAuraPresets,
+    ownerAuraPreset: state.ownerAuraPreset,
+    staffAuraPresets: state.staffAuraPresets,
     recentReviews: state.recentReviews.slice(0, 20),
     hardTrackers: state.hardTrackers,
     stats: state.stats,
@@ -130,6 +137,40 @@ export function sanitizeAwakenedDishes(
     if (v === 'speed' || v === 'yield' || v === 'luxury') {
       out[k] = v;
     }
+  }
+  return out;
+}
+
+const VALID_AURA_PRESETS: ReadonlySet<string> = new Set<OrbitalAuraPresetId>([
+  'platinum_stars',
+  'sakura_moon',
+  'jade_celestial',
+  'imperial_gold',
+  'ice_crystal_wings',
+  'phoenix_ember',
+]);
+
+export function isValidOrbitalAuraId(v: unknown): v is OrbitalAuraPresetId {
+  return typeof v === 'string' && VALID_AURA_PRESETS.has(v);
+}
+
+export function sanitizeAuraPresetList(raw: unknown): OrbitalAuraPresetId[] {
+  if (!Array.isArray(raw)) return [];
+  const out: OrbitalAuraPresetId[] = [];
+  for (const item of raw) {
+    if (isValidOrbitalAuraId(item) && !out.includes(item)) out.push(item);
+  }
+  return out;
+}
+
+export function sanitizeStaffAuraMap(
+  raw: unknown,
+  allowed: ReadonlySet<OrbitalAuraPresetId>
+): Record<string, OrbitalAuraPresetId | null> {
+  const out: Record<string, OrbitalAuraPresetId | null> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (isValidOrbitalAuraId(v) && allowed.has(v)) out[k] = v;
   }
   return out;
 }

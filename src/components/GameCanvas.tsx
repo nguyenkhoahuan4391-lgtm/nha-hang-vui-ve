@@ -34,6 +34,7 @@ const SIM_CALLBACKS: SimulationCallbacks = {
   onCustomerPaid: (uid, dishes, gx, gy, isNoble, otherEating, extras) =>
     gameActions.recordCustomerPayment(uid, dishes, gx, gy, isNoble, otherEating, extras),
   onEmptyCravingWalkout: (missingCuisineId) => gameActions.recordEmptyCravingWalkout(missingCuisineId),
+  onReturnUndeliveredDishes: (dishes) => gameActions.returnUndeliveredDishes(dishes),
   onCleanTablePlates: (uid, gx, gy, staffId) =>
     gameActions.cleanTablePlates(uid, gx, gy, staffId),
   onChefAutoServeStove: (stoveUid, staffId, preferredCounterUid) =>
@@ -139,7 +140,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
             );
             sim.syncState(
               st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff,
-              isGoldenHour, veniceSpeedMult, unlockedCuisines
+              isGoldenHour, veniceSpeedMult, unlockedCuisines, SIM_CALLBACKS.onReturnUndeliveredDishes
             );
             sim.update(
               dt,

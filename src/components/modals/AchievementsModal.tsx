@@ -1,13 +1,17 @@
 import { Award, CheckCircle2, Coins, Gift, Sparkles, Star } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { CATALOG_MAP } from '../../constants/starterData';
 import {
   ACHIEVEMENT_TABS,
   ACHIEVEMENTS,
   getAchievementMetricValue,
 } from '../../data/achievements';
+import { getFameAchievementSubProgress } from '../../data/fameChallenges';
 import { getHardAchievementSubProgress } from '../../data/hardAchievements';
 import { computeLuxuryScore, gameActions, useGameStore } from '../../store/useGameStore';
 import type { AchievementCategory } from '../../types/game';
+import { UNSELLABLE_PLATINUM_TOOLTIP } from '../../utils/inventorySell';
+import { FurnitureArtwork } from '../FurnitureArtwork';
 import { LandscapeModal } from './LandscapeModal';
 
 // ============================================================================
@@ -102,7 +106,7 @@ export const AchievementsModal: React.FC = () => {
           Đã đạt: {claimed.length}/{ACHIEVEMENTS.length}
         </div>
         <div className="text-[10px] font-bold text-[#047857] mt-0.5">
-          Gồm 6 Quà Bạch Kim độc quyền
+          Gồm 6 Quà Bạch Kim Danh Vọng + 6 Hào Quang bay
         </div>
         {readyCount > 0 && (
           <button
@@ -119,14 +123,19 @@ export const AchievementsModal: React.FC = () => {
         <button
           key={t.id}
           type="button"
+          data-testid={`ach-tab-${t.id}`}
           onClick={() => setCategory(t.id)}
           className={`min-h-8 px-2.5 py-1 rounded-xl text-left text-xs font-bold border cursor-pointer ${
             category === t.id
-              ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
-              : 'bg-white/80 text-[#4A2E1B] border-[#5C3A21]/30 hover:bg-white'
+              ? t.id === 'fame'
+                ? 'bg-[#047857] text-white border-[#022C22]'
+                : 'bg-[#EA580C] text-white border-[#4A2E1B]'
+              : t.id === 'fame'
+                ? 'bg-[#ECFDF5] text-[#065F46] border-[#10B981]/60 hover:bg-[#D1FAE5]'
+                : 'bg-white/80 text-[#4A2E1B] border-[#5C3A21]/30 hover:bg-white'
           }`}
         >
-          {t.label}
+          {t.id === 'fame' ? `❖ ${t.label}` : t.label}
         </button>
       ))}
     </>
@@ -147,8 +156,13 @@ export const AchievementsModal: React.FC = () => {
           const canClaim = !isClaimed && currentVal >= ach.target;
           const hasPlatinumGift = Boolean(ach.exclusiveReward);
           const subProgress = ach.isHard
-            ? getHardAchievementSubProgress(ach.metric, metricCtx)
+            ? (getFameAchievementSubProgress(ach.metric, metricCtx) ??
+              getHardAchievementSubProgress(ach.metric, metricCtx))
             : null;
+          const rewardFurnMeta =
+            ach.exclusiveReward?.kind === 'furniture'
+              ? CATALOG_MAP.get(ach.exclusiveReward.targetId)
+              : undefined;
 
           const cardClass = canClaim
             ? hasPlatinumGift
@@ -199,14 +213,20 @@ export const AchievementsModal: React.FC = () => {
                 )}
 
                 {ach.exclusiveReward && (
-                  <div className="mt-1.5 rounded-xl bg-white/90 border border-[#10B981]/60 px-2 py-1.5 space-y-0.5">
-                    <div className="text-[10px] font-black text-[#047857] flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 shrink-0" />
-                      Quà độc quyền (Khóa bán): {ach.exclusiveReward.label}
+                  <div
+                    title={UNSELLABLE_PLATINUM_TOOLTIP}
+                    className="mt-1.5 rounded-xl bg-white/90 border border-[#10B981]/60 px-2 py-1.5 flex items-center gap-2"
+                  >
+                    {rewardFurnMeta && <FurnitureArtwork item={rewardFurnMeta} size={38} />}
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[10px] font-black text-[#047857] flex items-center gap-1">
+                        <Sparkles className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{ach.exclusiveReward.label}</span>
+                      </div>
+                      <p className="text-[10px] font-semibold text-[#065F46] leading-snug">
+                        {ach.exclusiveReward.summary}
+                      </p>
                     </div>
-                    <p className="text-[10px] font-semibold text-[#065F46] leading-snug">
-                      {ach.exclusiveReward.summary}
-                    </p>
                   </div>
                 )}
 

@@ -2,6 +2,7 @@ import { CATALOG_MAP } from '../constants/starterData';
 import { canPlaceFurnitureAt, type GameStoreState } from '../store/useGameStore';
 import type { Direction, FloorHazard, FurnitureCatalogItem, PlacedFurniture, SceneAgent, SeasonId } from '../types/game';
 import type { CameraState } from './camera';
+import { drawChairFrontBackrestOverlay, getChairSeatAnchorOffset } from './chairOrientation';
 import { renderSceneAgent } from './characterRenderer';
 import { renderFloatingTexts } from './furnitureOverlays';
 import { renderBuildGhost, renderPlacedFurniture } from './furnitureRenderer';
@@ -21,6 +22,7 @@ interface ChairTuckInfo {
   dGx: number;
   dGy: number;
   faceDir: Direction;
+  meta: FurnitureCatalogItem;
 }
 
 interface PooledDrawEntry {
@@ -37,6 +39,8 @@ interface PooledDrawEntry {
   offGy: number;
   effRot: Direction;
   agent: SceneAgent | null;
+  seatedChairMeta: FurnitureCatalogItem | null;
+  seatedChairRot: Direction;
 }
 
 // Bộ đệm dùng lại để sort depth mỗi frame mà không cấp phát 100 closure/frame (Zero GC)
@@ -47,7 +51,8 @@ function acquireDrawSlot(): PooledDrawEntry {
   if (drawCount < drawPool.length) return drawPool[drawCount++];
   const fresh: PooledDrawEntry = {
     kind: 0, depth: 0, hazard: null, hazardHovered: false, placed: null, meta: null,
-    isSelected: false, isHovered: false, isTutorialTarget: false, offGx: 0, offGy: 0, effRot: 0, agent: null,
+    isSelected: false, isHovered: false, isTutorialTarget: false, offGx: 0, offGy: 0, effRot: 0,
+    agent: null, seatedChairMeta: null, seatedChairRot: 0,
   };
   drawPool.push(fresh);
   drawCount++;
@@ -96,12 +101,17 @@ function getCachedChairTableTuckMap(
     const m = CATALOG_MAP.get(f.itemId);
     if (!m || m.category !== 'chair') continue;
     const chairIndoor = f.gy < gridSize;
+    let paired = false;
     for (const d of dirs) {
       const side = tableCells.get((f.gy + d.dy) * stride + (f.gx + d.dx));
       if (side !== undefined && side === chairIndoor) {
-        map.set(f.uid, { dGx: d.dx * 0.24, dGy: d.dy * 0.24, faceDir: d.rot });
+        map.set(f.uid, { dGx: d.dx * 0.24, dGy: d.dy * 0.24, faceDir: d.rot, meta: m });
+        paired = true;
         break;
       }
+    }
+    if (!paired) {
+      map.set(f.uid, { dGx: 0, dGy: 0, faceDir: f.rotation, meta: m });
     }
   }
   cachedTuckMap = map;
@@ -263,6 +273,8 @@ export function renderFullRestaurantScene(
     slot.agent = agent;
     slot.offGx = aOffGx;
     slot.offGy = aOffGy;
+    slot.seatedChairMeta = isSeated && chairTuck ? chairTuck.meta : null;
+    slot.seatedChairRot = isSeated && chairTuck ? chairTuck.faceDir : agent.facing;
   }
 
   // Insertion sort trên slice gần như đã có thứ tự / pool nhỏ -> nhanh hơn Array.sort & 0 allocation
@@ -277,23 +289,28 @@ export function renderFullRestaurantScene(
     drawPool[j + 1] = cur;
   }
 
+  const auraQuality = st.audio.orbitalAuraQuality ?? 'high';
   for (let i = 0; i < drawCount; i++) {
     const e = drawPool[i];
     if (e.kind === 0 && e.hazard) {
       renderFloorHazard(ctx, e.hazard, timeSec, e.hazardHovered);
     } else if (e.kind === 1 && e.placed && e.meta) {
       renderPlacedFurniture(ctx, e.placed, e.meta, timeSec, nowMs, {
-        isSelected: e.isSelected,
-        isHovered: e.isHovered,
-        isTutorialTarget: e.isTutorialTarget,
-        isGoldenHour,
-        isSeoulSpotlight: activeSpotlightUid === e.placed.uid,
-        offsetGx: e.offGx,
-        offsetGy: e.offGy,
-        effectiveRotation: e.effRot,
+        isSelected: e.isSelected, isHovered: e.isHovered, isTutorialTarget: e.isTutorialTarget,
+        isGoldenHour, isSeoulSpotlight: activeSpotlightUid === e.placed.uid,
+        offsetGx: e.offGx, offsetGy: e.offGy, effectiveRotation: e.effRot,
+        camZoom: cam.zoom, orbitalAuraQuality: auraQuality,
       });
     } else if (e.kind === 2 && e.agent) {
-      renderSceneAgent(ctx, e.agent, timeSec, e.offGx, e.offGy, seasonId, nowMs, cam.zoom);
+      const anchor = e.seatedChairMeta ? getChairSeatAnchorOffset(e.seatedChairMeta.visualVariant, e.seatedChairRot) : undefined;
+      const agentAura = e.agent.kind === 'owner'
+        ? st.ownerAuraPreset
+        : e.agent.staffId ? (st.staffAuraPresets[e.agent.staffId] ?? null) : null;
+      renderSceneAgent(ctx, e.agent, timeSec, e.offGx, e.offGy, seasonId, nowMs, cam.zoom, anchor, agentAura, auraQuality);
+      if (e.seatedChairMeta && (e.seatedChairRot === 2 || e.seatedChairRot === 3)) {
+        const chairPos = tileCenterToWorld(e.agent.gx + e.offGx, e.agent.gy + e.offGy);
+        drawChairFrontBackrestOverlay(ctx, e.seatedChairMeta, e.seatedChairRot, chairPos.wx, chairPos.wy);
+      }
     }
   }
 

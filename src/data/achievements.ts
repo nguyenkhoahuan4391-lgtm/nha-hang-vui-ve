@@ -10,15 +10,17 @@ import type {
   RecipeMastery,
   StaffMember,
 } from '../types/game';
+import { evaluateFameAchievementMetric, FAME_CHALLENGES } from './fameChallenges';
 import { evaluateHardAchievementMetric, HARD_ACHIEVEMENTS } from './hardAchievements';
 import { ALL_RECIPES, checkRecipeUnlocked } from './recipes';
 
 // ============================================================================
-// ĐỦ 70 THÀNH TỰU DÀI HẠN (60 THƯỜNG + 10 THÀNH TỰU KHÓ TRONG 6 HẠNG MỤC HIỆN CÓ)
+// ĐỦ 90 THÀNH TỰU DÀI HẠN (60 THƯỜNG + 10 KHÓ V2.2.2 + 20 THỬ THÁCH DANH VỌNG V2.2.6)
 // ============================================================================
 
 export const ACHIEVEMENT_TABS: readonly { id: AchievementCategory | 'all'; label: string }[] = [
-  { id: 'all', label: 'Tất cả (70)' },
+  { id: 'all', label: 'Tất cả (90)' },
+  { id: 'fame', label: 'Thử thách Danh vọng (20)' },
   { id: 'chef', label: 'Đầu Bếp Tài Hoa (12)' },
   { id: 'encyclopedia', label: 'Bách Khoa Ẩm Thực (11)' },
   { id: 'tycoon', label: 'Đại Gia Nhà Hàng (12)' },
@@ -100,6 +102,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'ach_59', category: 'prestige', title: 'Kỳ Quan Ẩm Thực 46×46', description: 'Mở khóa mốc mặt bằng tối đa 46×46 ô!', metric: 'grid_size', target: 46, rewardCoins: 180000, rewardExp: 32000, rewardStars: 12 },
   { id: 'ach_60', category: 'prestige', title: 'Đỉnh Cao Phục Vụ 30.000 Đĩa', description: 'Phục vụ thực khách thưởng thức đủ 30.000 đĩa món ngon!', metric: 'total_plates_sold', target: 30000, rewardCoins: 240000, rewardExp: 45000, rewardStars: 15 },
   ...HARD_ACHIEVEMENTS,
+  ...FAME_CHALLENGES,
 ];
 
 export interface AchievementMetricContext {
@@ -156,6 +159,13 @@ export function getAchievementMetricValue(
       return ALL_RECIPES.filter((r) => checkRecipeUnlocked(r, ctx.level, ctx.recipeMastery).unlocked).length;
     case 'five_star_recipes':
       return Object.values(ctx.recipeMastery).filter((m) => m.cooksCompleted > 0 && m.starLevel >= 5).length;
+    case 'active_staff_floor':
+    case 'fame_vip_feast_streak':
+    case 'fame_combo4_total':
+    case 'fame_prestige_tier1':
+    case 'fame_prestige_tier2':
+    case 'fame_prestige_legend':
+      return evaluateFameAchievementMetric(metric, ctx);
     default:
       return evaluateHardAchievementMetric(metric, ctx);
   }

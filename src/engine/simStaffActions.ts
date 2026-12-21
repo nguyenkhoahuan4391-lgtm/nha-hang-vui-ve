@@ -26,6 +26,7 @@ import { findUtHauNextDirtyTable, tryCelestinePrismBlink } from './v224Mechanics
 // ============================================================================
 
 export function repathAllWalkingAgents(navGrid: NavigationGrid, agents: readonly SceneAgent[]): void {
+  let staggerIdx = 0;
   for (const agent of agents) {
     if (agent.kind === 'pedestrian') continue;
     const safe = findNearestWalkableTile(navGrid, agent.gx, agent.gy);
@@ -39,6 +40,18 @@ export function repathAllWalkingAgents(navGrid: NavigationGrid, agents: readonly
       agent.gy = safe.gy;
     }
     if (agent.state !== 'walking') continue;
+    const hasPriorityTask =
+      agent.kind === 'customer' ||
+      Boolean(agent.carryingDishes?.length) ||
+      Boolean(agent.platingStoveUid);
+    // Phân bổ repath cho nhân viên đang đi tuần/không mang món để tránh spike A* khi xếp đồ với 20 NV
+    if (!hasPriorityTask) {
+      agent.path = [];
+      agent.pathIndex = 0;
+      agent.state = 'idle';
+      agent.waitTimer = 0.05 + (staggerIdx++ % 8) * 0.05;
+      continue;
+    }
     const allowGoal = agent.kind === 'customer' && Boolean(agent.seatedChairUid);
     const repath = findPathAStar(
       navGrid,
@@ -57,7 +70,7 @@ export function repathAllWalkingAgents(navGrid: NavigationGrid, agents: readonly
       agent.carryingColor = undefined;
       agent.state = 'idle';
       agent.bubble = null;
-      agent.waitTimer = 0.4;
+      agent.waitTimer = 0.35 + (staggerIdx++ % 6) * 0.06;
     } else {
       agent.path = repath.path;
       agent.pathIndex = 0;
@@ -120,11 +133,23 @@ export function routeStaffToFurnitureList(
   agent: SceneAgent,
   targets: readonly PlacedFurniture[],
   markBlockedOnFail = false,
-  preserveOrder = false
+  preserveOrder = false,
+  allAgents?: readonly SceneAgent[]
 ): boolean {
   if (targets.length === 0) {
     agent.waitTimer = 0.9;
     return false;
+  }
+  const avoidTiles = allAgents ? new Set<number>() : undefined;
+  if (avoidTiles && allAgents) {
+    for (const o of allAgents) {
+      if (o.id === agent.id || o.kind === 'pedestrian' || o.kind === 'customer') continue;
+      const gx = Math.round(o.state === 'walking' ? o.targetGx : o.gx);
+      const gy = Math.round(o.state === 'walking' ? o.targetGy : o.gy);
+      if (gx >= 0 && gx < navGrid.cols && gy >= 0 && gy < navGrid.rows) {
+        avoidTiles.add(gy * navGrid.cols + gx);
+      }
+    }
   }
   const pool = preserveOrder ? targets : targets.filter((t) => t.uid !== agent.targetFurnitureUid);
   const ordered =
@@ -133,8 +158,10 @@ export function routeStaffToFurnitureList(
       : pool.length > 0
         ? [...pool, ...targets.filter((t) => t.uid === agent.targetFurnitureUid)]
         : [...targets];
-  // Thử lần lượt từng mục tiêu khả dụng thay vì dừng ngay nếu 1 đồ sát góc bị chặn
-  for (const chosen of ordered) {
+  // Giới hạn tối đa 6 mục tiêu thử A* mỗi lần điều phối để tránh spike CPU khi quán 46×46 có 20 NV
+  const maxTry = Math.min(ordered.length, 6);
+  for (let idx = 0; idx < maxTry; idx++) {
+    const chosen = ordered[idx];
     const meta = CATALOG_MAP.get(chosen.itemId);
     if (!meta) continue;
     const res = findPathToFurnitureInteraction(
@@ -143,7 +170,8 @@ export function routeStaffToFurnitureList(
       Math.round(agent.gy),
       chosen,
       meta.width,
-      meta.depth
+      meta.depth,
+      avoidTiles
     );
     if (!res.blocked) {
       agent.targetFurnitureUid = chosen.uid;

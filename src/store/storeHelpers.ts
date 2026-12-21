@@ -1,11 +1,12 @@
 import { createInitialFurniture } from '../constants/starterData';
+import { collectUnlockedAurasFromClaimed } from '../data/fameChallenges';
 import { createDefaultHardTrackers } from '../data/hardAchievements';
 import { createInitialStaffRoster, DEFAULT_OWNER_PROFILE } from '../data/staffCandidates';
 import { soundEngine } from '../engine/audio';
 import { simulateOfflineProgress } from '../engine/cookingEngine';
 import { getActiveRealSeason } from '../engine/seasonEngine';
-import type { AudioSettings, ConsumableId, GridSize, TutorialStep } from '../types/game';
-import { migrateStaffRosterWithSalaries } from './financeAndPayroll';
+import type { AudioSettings, ConsumableId, GridSize, OrbitalAuraQuality, TutorialStep } from '../types/game';
+import { enforceActiveStaffCap, migrateStaffRosterWithSalaries } from './financeAndPayroll';
 import { migrateLegacyStovesToKitchen } from './kitchenMigration';
 import {
   canPlaceFurnitureAt,
@@ -16,11 +17,14 @@ import {
 import { SAVE_SCHEMA_VERSION } from './saveExportImport';
 import {
   extractPersistedPayload,
+  isValidOrbitalAuraId,
   LEGACY_DEMO_KEYS,
   persistGameState,
   type PersistedSavePayload,
+  sanitizeAuraPresetList,
   sanitizeAwakenedDishes,
   sanitizeRecentReviews,
+  sanitizeStaffAuraMap,
   SAVE_KEY,
 } from './savePersistence';
 import type { GameStoreState } from './storeTypes';
@@ -46,6 +50,7 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     bgmVolume: 0.42,
     sfxVolume: 0.65,
     orientationHintEnabled: true,
+    orbitalAuraQuality: 'high',
   };
   soundEngine.syncSettings(defaultAudio);
   soundEngine.setSeasonTheme(getActiveRealSeason(new Date(nowMs)));
@@ -76,6 +81,9 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     staff: createInitialStaffRoster(),
     floorHazards: [],
     claimedAchievements: [],
+    unlockedAuraPresets: [],
+    ownerAuraPreset: null,
+    staffAuraPresets: {},
     recentReviews: [],
     hardTrackers: createDefaultHardTrackers(),
     stats: {
@@ -146,7 +154,8 @@ export function applyPersistedPayloadToState(
   const rescuedFurniture = rescuedDoor.furniture;
   const rawStaff =
     Array.isArray(parsed.staff) && parsed.staff.length > 0 ? parsed.staff : base.staff;
-  const savedStaff = migrateStaffRosterWithSalaries(rawStaff);
+  const cappedRoster = enforceActiveStaffCap(migrateStaffRosterWithSalaries(rawStaff), targetGrid);
+  const savedStaff = cappedRoster.staff;
   const savedAt = typeof parsed.lastSavedAt === 'number' ? parsed.lastSavedAt : nowMs;
   const savedPop = parsed.popularity ?? base.popularity;
   const savedLv = parsed.level ?? base.level;
@@ -167,7 +176,10 @@ export function applyPersistedPayloadToState(
       };
 
   const mastery = parsed.recipeMastery ?? base.recipeMastery;
-  const audio: AudioSettings = { ...base.audio, ...(parsed.audio ?? {}) };
+  const rawQuality = parsed.audio?.orbitalAuraQuality;
+  const validQuality: OrbitalAuraQuality =
+    rawQuality === 'high' || rawQuality === 'compact' || rawQuality === 'off' ? rawQuality : 'high';
+  const audio: AudioSettings = { ...base.audio, ...(parsed.audio ?? {}), orbitalAuraQuality: validQuality };
   soundEngine.syncSettings(audio);
   soundEngine.setSeasonTheme(getActiveRealSeason(new Date(nowMs)));
 
@@ -194,6 +206,18 @@ export function applyPersistedPayloadToState(
 
   const defTrackers = createDefaultHardTrackers();
   const savedTrackers = parsed.hardTrackers ?? {};
+
+  const claimedList = Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [];
+  const unlockedAuras = collectUnlockedAurasFromClaimed(
+    claimedList,
+    sanitizeAuraPresetList(parsed.unlockedAuraPresets)
+  );
+  const unlockedAuraSet = new Set(unlockedAuras);
+  const safeOwnerAura =
+    isValidOrbitalAuraId(parsed.ownerAuraPreset) && unlockedAuraSet.has(parsed.ownerAuraPreset)
+      ? parsed.ownerAuraPreset
+      : null;
+  const safeStaffAuras = sanitizeStaffAuraMap(parsed.staffAuraPresets, unlockedAuraSet);
 
   return {
     ...base,
@@ -223,7 +247,10 @@ export function applyPersistedPayloadToState(
     owner: parsed.owner ?? base.owner,
     staff: sim.staff,
     floorHazards: Array.isArray(parsed.floorHazards) ? parsed.floorHazards : [],
-    claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
+    claimedAchievements: claimedList,
+    unlockedAuraPresets: unlockedAuras,
+    ownerAuraPreset: safeOwnerAura,
+    staffAuraPresets: safeStaffAuras,
     recentReviews: sanitizeRecentReviews(parsed.recentReviews),
     hardTrackers: {
       ...defTrackers,
@@ -279,10 +306,19 @@ export function loadInitialGameState(): GameStoreState {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return createFreshGameState();
     const parsed = JSON.parse(raw) as Partial<PersistedSavePayload>;
-    if (parsed.schemaVersion !== SAVE_SCHEMA_VERSION || parsed.isPlayerInitialized !== true) {
+    if (
+      typeof parsed.schemaVersion !== 'number' ||
+      parsed.schemaVersion < 4 ||
+      parsed.schemaVersion > SAVE_SCHEMA_VERSION ||
+      parsed.isPlayerInitialized !== true
+    ) {
       return createFreshGameState();
     }
-    return applyPersistedPayloadToState(parsed, Date.now(), true);
+    const migrated = applyPersistedPayloadToState(parsed, Date.now(), true);
+    if (parsed.schemaVersion < SAVE_SCHEMA_VERSION) {
+      persistGameState(migrated);
+    }
+    return migrated;
   } catch {
     return createFreshGameState();
   }

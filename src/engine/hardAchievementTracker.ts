@@ -1,6 +1,7 @@
-import { MAX_HIRED_STAFF } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import type { HardAchievementTrackers, PlacedFurniture, StaffMember } from '../types/game';
+
+const DEBT_FREE_MIN_ACTIVE_STAFF = 10;
 
 // ============================================================================
 // THEO DÕI TIẾN ĐỘ & CHUỖI THỜI GIAN THỰC CHO 10 THÀNH TỰU KHÓ (V2.2.2)
@@ -53,7 +54,7 @@ export function tickHardAchievementTrackers(
   if (coins < 0 || stuckLeftover) {
     nextDebtStreak = 0;
   } else if (payrollFired) {
-    if (activeStaffCount >= MAX_HIRED_STAFF) {
+    if (activeStaffCount >= DEBT_FREE_MIN_ACTIVE_STAFF) {
       nextDebtStreak = prev.debtFreePayrollStreak + 1;
       nextDebtBest = Math.max(nextDebtBest, nextDebtStreak);
     } else {

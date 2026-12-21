@@ -1,5 +1,6 @@
 import type { Direction, FurnitureCatalogItem, FurnitureVisualVariant } from '../types/game';
 import { shadeHex } from './artPalette';
+import { resolveNormalizedFurnitureSpriteRotation } from './chairOrientation';
 import { FURN_ANCHOR_X, FURN_ANCHOR_Y } from './furnitureCoreShapes';
 import { drawRadialSprite, getFurnitureShadowSprite } from './fxSpriteCache';
 import { getRotatedSpan, HALF_H, HALF_W } from './isoMath';
@@ -279,18 +280,19 @@ function bakeSvgToCanvas(
 
 function getOrQueueScultaEntry(item: FurnitureCatalogItem, rot: Direction): BakedScultaEntry | null {
   if (!isScultaHardSurfaceVariant(item.visualVariant)) return null;
-  const bakeKey = `${item.id}:r${rot}`;
+  const spriteRot = resolveNormalizedFurnitureSpriteRotation(item.visualVariant, rot);
+  const bakeKey = `${item.id}:r${spriteRot}`;
   const ready = bakedCanvasCache.get(bakeKey);
   if (ready) return ready;
 
   if (!inflightBake.has(bakeKey)) {
     inflightBake.add(bakeKey);
-    void fetchRawScultaSvg(item.visualVariant, rot).then((rawSvg) => {
+    void fetchRawScultaSvg(item.visualVariant, spriteRot).then((rawSvg) => {
       if (!rawSvg) {
         inflightBake.delete(bakeKey);
         return;
       }
-      bakeSvgToCanvas(bakeKey, tintScultaSvg(rawSvg, item), item, rot);
+      bakeSvgToCanvas(bakeKey, tintScultaSvg(rawSvg, item), item, spriteRot);
     });
   }
   return null;

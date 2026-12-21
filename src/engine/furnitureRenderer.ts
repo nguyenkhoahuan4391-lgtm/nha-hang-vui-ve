@@ -21,6 +21,9 @@ import {
 } from './fxSpriteCache';
 import { drawGachaLuxurySurfaceMotif } from './gachaLuxuryMotifs';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
+import { drawPlatinumFameFurniture, isPlatinumCanvas2DVariant } from './platinumCanvasArt';
+import { drawPlatinumItemOrbitalGlow } from './vfx/orbitalAuraVfx';
+import type { OrbitalAuraQuality } from '../types/game';
 
 // ============================================================================
 // RENDER NỘI THẤT V2.0 + HIGHLIGHT TƯƠNG TÁC + DỊCH GHẾ SÁT BÀN + LỬA BẾP ĐỘNG
@@ -39,6 +42,8 @@ export interface FurnitureRenderOptions {
   offsetGx?: number;
   offsetGy?: number;
   effectiveRotation?: Direction;
+  camZoom?: number;
+  orbitalAuraQuality?: OrbitalAuraQuality;
 }
 
 export function renderPlacedFurniture(
@@ -56,55 +61,27 @@ export function renderPlacedFurniture(
 
   if (opts.isTutorialTarget) {
     const pulse = 0.25 + Math.abs(Math.sin(timeSec * 5)) * 0.22;
-    drawFootprintOutline(
-      ctx,
-      placed.gx,
-      placed.gy,
-      spanX,
-      spanY,
-      '#EA580C',
-      `rgba(250, 204, 21, ${pulse.toFixed(3)})`
-    );
+    drawFootprintOutline(ctx, placed.gx, placed.gy, spanX, spanY, '#EA580C', `rgba(250, 204, 21, ${pulse.toFixed(3)})`);
   } else if (opts.isSelected) {
-    drawFootprintOutline(
-      ctx,
-      placed.gx,
-      placed.gy,
-      spanX,
-      spanY,
-      '#F59E0B',
-      'rgba(245, 158, 11, 0.28)'
-    );
+    drawFootprintOutline(ctx, placed.gx, placed.gy, spanX, spanY, '#F59E0B', 'rgba(245, 158, 11, 0.28)');
   } else if (opts.isSeoulSpotlight) {
     const pulse = 0.24 + Math.abs(Math.sin(timeSec * 4.5)) * 0.2;
-    drawFootprintOutline(
-      ctx,
-      placed.gx,
-      placed.gy,
-      spanX,
-      spanY,
-      '#38BDF8',
-      `rgba(244, 63, 94, ${pulse.toFixed(3)})`
-    );
+    drawFootprintOutline(ctx, placed.gx, placed.gy, spanX, spanY, '#38BDF8', `rgba(244, 63, 94, ${pulse.toFixed(3)})`);
   } else if (opts.isHovered) {
-    drawFootprintOutline(
-      ctx,
-      placed.gx,
-      placed.gy,
-      spanX,
-      spanY,
-      '#FACC15',
-      'rgba(254, 240, 138, 0.28)'
-    );
+    drawFootprintOutline(ctx, placed.gx, placed.gy, spanX, spanY, '#FACC15', 'rgba(254, 240, 138, 0.28)');
   }
 
   const drawOrigin = gridToWorld(placed.gx + offGx, placed.gy + offGy);
   const footCx = drawOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
   const footCy = drawOrigin.wy + (spanX + spanY) * (HALF_H * 0.5);
 
-  // Vòng hào quang xoay dịu ôm chân đế nội thất Độc quyền (alpha ~0.40-0.46, 0 che hình)
   const furnAuraTier = resolveLuxuryAuraTier(catalog.gachaRarity, catalog.isAchievementExclusive);
-  if (furnAuraTier) {
+  if (catalog.linkedAuraPresetId) {
+    drawPlatinumItemOrbitalGlow(
+      ctx, catalog.linkedAuraPresetId, footCx, footCy, spanX, spanY,
+      timeSec, opts.camZoom ?? 1, opts.orbitalAuraQuality ?? 'high'
+    );
+  } else if (furnAuraTier) {
     drawExclusiveFurnitureLuxuryAura(ctx, furnAuraTier, footCx, footCy, spanX, spanY, timeSec);
   }
 
@@ -211,6 +188,11 @@ function drawFurnitureSprite(
     Math.PI * 2
   );
   ctx.fill();
+
+  if (isPlatinumCanvas2DVariant(item.visualVariant)) {
+    drawPlatinumFameFurniture(ctx, centerX, centerY, item, rot, spanX, spanY);
+    return;
+  }
 
   switch (item.category) {
     case 'stove':

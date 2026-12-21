@@ -41,6 +41,16 @@ export type AutoCookFilterMode = 'random_all' | 'high_profit' | 'fast_only' | 's
 
 export type DishAwakeningBranch = 'speed' | 'yield' | 'luxury';
 
+export type OrbitalAuraPresetId =
+  | 'platinum_stars'
+  | 'sakura_moon'
+  | 'jade_celestial'
+  | 'imperial_gold'
+  | 'ice_crystal_wings'
+  | 'phoenix_ember';
+
+export type OrbitalAuraQuality = 'high' | 'compact' | 'off';
+
 export interface HardAchievementTrackers {
   twentyDishHoldSec: number;
   twentyDishBestSec: number;
@@ -95,7 +105,13 @@ export type ExclusiveItemPassiveId =
   | 'diamond_prism_counter'
   | 'diamond_ice_table'
   | 'celestial_eclipse_sync'
-  | 'celestial_zodiac_cycle';
+  | 'celestial_zodiac_cycle'
+  | 'fame_star_pedestal'
+  | 'fame_sakura_arch'
+  | 'fame_jade_fountain'
+  | 'fame_imperial_table'
+  | 'fame_crystal_vitrine'
+  | 'fame_phoenix_hearth';
 
 export type ExclusiveDishPassiveId =
   | 'pho_hot_stone'

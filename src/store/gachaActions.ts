@@ -1,11 +1,15 @@
-import { MAX_HIRED_STAFF } from '../constants/balance';
+import { getMaxStaffForGridSize } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
 import { GACHA_BOX_MAP, rollGachaBoxReward } from '../data/gachaBoxes';
 import { GACHA_EXCLUSIVE_STAFF_MAP } from '../data/gachaExclusives';
 import { RECIPE_MAP } from '../data/recipes';
 import { soundEngine } from '../engine/audio';
 import type { GachaSpinResult } from '../types/game';
-import { getInventoryItemSellPrice } from '../utils/inventorySell';
+import {
+  getInventoryItemSellPrice,
+  isInventoryItemLockedFromSale,
+  UNSELLABLE_PLATINUM_TOOLTIP,
+} from '../utils/inventorySell';
 import {
   applyCoinIncomeWithDebtRepayment,
   canAffordPositivePurchase,
@@ -150,8 +154,9 @@ export function createGachaActions(
         };
       }
 
+      const maxStaff = getMaxStaffForGridSize(s.gridSize);
       const activeOnFloor = s.staff.filter((m) => m.hired && !m.isReserve).length;
-      const sentToReserve = activeOnFloor >= MAX_HIRED_STAFF;
+      const sentToReserve = activeOnFloor >= maxStaff;
       const newMember = {
         ...staffDef,
         hired: true,
@@ -178,7 +183,7 @@ export function createGachaActions(
         refundCoins: 0,
         sentToReserve,
         summaryNote: sentToReserve
-          ? `Sàn đã đủ ${MAX_HIRED_STAFF}/${MAX_HIRED_STAFF} NV — Đã cất vào Danh sách dự bị để hoán đổi bất cứ lúc nào!`
+          ? `Sàn đã đủ ${maxStaff}/${maxStaff} NV — Đã cất vào Danh sách dự bị để hoán đổi bất cứ lúc nào!`
           : `Chào mừng ${displayName} ra sàn làm việc ngay (Lương ${staffDef.salaryPerCycle} Xu/15p)!`,
       };
     },
@@ -188,8 +193,9 @@ export function createGachaActions(
       const target = s.staff.find((m) => m.id === reserveStaffId && m.hired && m.isReserve);
       if (!target) return;
 
+      const maxStaff = getMaxStaffForGridSize(s.gridSize);
       const activeList = s.staff.filter((m) => m.hired && !m.isReserve);
-      if (activeList.length < MAX_HIRED_STAFF) {
+      if (activeList.length < maxStaff) {
         setState({
           staff: s.staff.map((m) =>
             m.id === reserveStaffId ? { ...m, isReserve: false, isResting: false } : m
@@ -228,8 +234,8 @@ export function createGachaActions(
       const sellCount = Math.min(owned, Math.max(0, Math.floor(qty)));
       const meta = CATALOG_MAP.get(itemId);
       if (!meta || sellCount <= 0) return;
-      if (meta.isAchievementExclusive) {
-        showToast('🔒 Quà Thành tựu độc quyền — Không thể bán!');
+      if (isInventoryItemLockedFromSale(meta)) {
+        showToast(`🔒 ${UNSELLABLE_PLATINUM_TOOLTIP}!`);
         return;
       }
 

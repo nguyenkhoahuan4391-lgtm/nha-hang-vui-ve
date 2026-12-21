@@ -163,6 +163,7 @@ export interface ExpansionTier {
   priceCoins: number;
   requiredStars: number;
   requiredLuxury: number;
+  maxStaff: number;
 }
 
 export interface BuildDraft {

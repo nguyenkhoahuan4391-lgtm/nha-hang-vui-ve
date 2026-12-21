@@ -1,26 +1,14 @@
 import {
-  CUSTOMER_WALK_SPEED_TILES_PER_SEC,
-  STAFF_LOW_STAMINA_SPEED_FACTOR,
-  STAFF_LOW_STAMINA_THRESHOLD,
-  STAFF_WALK_SPEED_TILES_PER_SEC,
+  CUSTOMER_WALK_SPEED_TILES_PER_SEC, STAFF_LOW_STAMINA_SPEED_FACTOR,
+  STAFF_LOW_STAMINA_THRESHOLD, STAFF_WALK_SPEED_TILES_PER_SEC,
 } from '../constants/balance';
 import { getDoorSpan } from '../constants/starterData';
 import type {
-  ChibiAppearance,
-  GridPos,
-  GridSize,
-  OwnerProfile,
-  PlacedFurniture,
-  SceneAgent,
-  StaffMember,
+  ChibiAppearance, GridPos, GridSize, OwnerProfile,
+  PlacedFurniture, SceneAgent, StaffMember,
 } from '../types/game';
 import { shiftCoordinateForCenterDoorResize } from './expansionShift';
-import {
-  findNearestWalkableTile,
-  findPathAStar,
-  isWalkableCell,
-  type NavigationGrid,
-} from './pathfinding';
+import { findNearestWalkableTile, findPathAStar, isWalkableCell, type NavigationGrid } from './pathfinding';
 
 // ============================================================================
 // ĐỒNG BỘ CHỦ QUÁN, 10 NHÂN VIÊN (THEO VAI TRÒ & THỂ LỰC) & THỰC KHÁCH CHIBI
@@ -77,11 +65,45 @@ export function syncStaffSceneAgents(
   owner: OwnerProfile,
   staffRoster: readonly StaffMember[],
   isGoldenHour = false,
-  veniceSpeedMult = 1
+  veniceSpeedMult = 1,
+  onStaffDroppedMidTask?: (undeliveredDishes: NonNullable<SceneAgent['carryingDishes']>) => void
 ): SceneAgent[] {
   const nonStaff = existingAgents.filter((a) => a.kind === 'customer' || a.kind === 'pedestrian');
   const prevMap = new Map(existingAgents.map((a) => [a.id, a]));
   const goldenMult = (isGoldenHour ? 1.2 : 1.0) * veniceSpeedMult;
+
+  // Giải phóng sạch đơn/khách đang chờ nếu nhân viên bị sa thải, cất dự bị hoặc cho nghỉ giữa chừng
+  const activeIds = new Set(
+    staffRoster.filter((s) => s.hired && !s.isReserve && !s.isResting).map((s) => `staff_${s.id}`)
+  );
+  const rescuedDishes: NonNullable<SceneAgent['carryingDishes']> = [];
+  const releasedCustIds = new Set<string>();
+  for (const prev of existingAgents) {
+    if (!prev.staffId || activeIds.has(prev.id)) continue;
+    if (prev.targetCustomerAgentId) releasedCustIds.add(prev.targetCustomerAgentId);
+    if (prev.carryingDishes?.length) rescuedDishes.push(...prev.carryingDishes);
+    if (prev.carryingBatch2) {
+      releasedCustIds.add(prev.carryingBatch2.customerId);
+      rescuedDishes.push(...prev.carryingBatch2.dishes);
+    }
+    if (prev.carryingTableBatch) {
+      for (const tb of prev.carryingTableBatch) {
+        releasedCustIds.add(tb.customerId);
+        rescuedDishes.push(...tb.dishes);
+      }
+    }
+  }
+  if (releasedCustIds.size > 0) {
+    for (const c of nonStaff) {
+      if (c.kind === 'customer' && releasedCustIds.has(c.id) && c.state === 'sitting') {
+        c.waitTimer = Math.min(c.waitTimer, 2.5);
+        c.satisfactionPct = Math.max(c.satisfactionPct ?? 85, 85);
+      }
+    }
+  }
+  if (rescuedDishes.length > 0 && onStaffDroppedMidTask) {
+    onStaffDroppedMidTask(rescuedDishes);
+  }
 
   // 1. Chủ quán (luôn hiện diện điều hành & tự tay bưng món khi chưa thuê phục vụ)
   const prevOwner = prevMap.get('staff_owner');
@@ -182,70 +204,31 @@ export function syncStaffSceneAgents(
 
 export function createPedestrianAgent(seq: number, gridSize: GridSize): SceneAgent {
   const leftToRight = seq % 2 === 0;
-  const palette = CUSTOMER_PALETTES[seq % CUSTOMER_PALETTES.length];
   const startGx = leftToRight ? -2 : gridSize + 1.5;
   const endGx = leftToRight ? gridSize + 1.5 : -2;
-  // Khách bộ hành đi dạo ở Ô 3 & Ô 4 sát lòng đường, nhường trọn Ô 1-2 cho bàn ghế ngoài trời
   const laneGy = gridSize + (leftToRight ? 2.55 : 3.35);
   return {
-    id: `ped_${seq}`,
-    name: 'Khách Dạo Phố',
-    kind: 'pedestrian',
-    gx: startGx,
-    gy: laneGy,
-    targetGx: endGx,
-    targetGy: laneGy,
-    facing: leftToRight ? 0 : 2,
-    path: [],
-    pathIndex: 0,
-    speed: 1.55,
-    state: 'walking',
-    waitTimer: 0,
-    bubble: null,
-    bubbleTimer: 0,
-    appearance: palette,
-    animPhase: 0,
-    stamina: 100,
+    id: `ped_${seq}`, name: 'Khách Dạo Phố', kind: 'pedestrian',
+    gx: startGx, gy: laneGy, targetGx: endGx, targetGy: laneGy,
+    facing: leftToRight ? 0 : 2, path: [], pathIndex: 0, speed: 1.55,
+    state: 'walking', waitTimer: 0, bubble: null, bubbleTimer: 0,
+    appearance: CUSTOMER_PALETTES[seq % CUSTOMER_PALETTES.length], animPhase: 0, stamina: 100,
   };
 }
 
-export function createCustomerAgent(
-  seq: number,
-  gridSize: GridSize,
-  isNobleCustomer = false
-): SceneAgent {
+export function createCustomerAgent(seq: number, gridSize: GridSize, isNobleCustomer = false): SceneAgent {
   const door = getDoorSpan(gridSize);
   const spawnGx = seq % 2 === 0 ? door.leftGx : door.rightGx;
   const spawnGy = gridSize + 2;
-  const palette: ChibiAppearance = isNobleCustomer
-    ? {
-        skinColor: '#FFE5CC',
-        hairStyle: 'short',
-        hairColor: '#1E3A8A',
-        outfitColor: '#0369A1',
-        accentColor: '#FACC15',
-      }
+  const appearance: ChibiAppearance = isNobleCustomer
+    ? { skinColor: '#FFE5CC', hairStyle: 'short', hairColor: '#1E3A8A', outfitColor: '#0369A1', accentColor: '#FACC15' }
     : CUSTOMER_PALETTES[seq % CUSTOMER_PALETTES.length];
   return {
-    id: `cust_${seq}`,
-    name: isNobleCustomer ? 'Quý Tộc Đại Dương' : 'Thực Khách',
-    kind: 'customer',
-    isNobleCustomer,
-    gx: spawnGx,
-    gy: spawnGy,
-    targetGx: spawnGx,
-    targetGy: spawnGy,
-    facing: 3,
-    path: [],
-    pathIndex: 0,
-    speed: CUSTOMER_WALK_SPEED_TILES_PER_SEC * (isNobleCustomer ? 1.15 : 1),
-    state: 'idle',
-    waitTimer: 0.08,
-    bubble: isNobleCustomer ? 'heart' : null,
-    bubbleTimer: isNobleCustomer ? 2.2 : 0,
-    appearance: palette,
-    animPhase: 0,
-    stamina: 100,
+    id: `cust_${seq}`, name: isNobleCustomer ? 'Quý Tộc Đại Dương' : 'Thực Khách',
+    kind: 'customer', isNobleCustomer, gx: spawnGx, gy: spawnGy, targetGx: spawnGx, targetGy: spawnGy,
+    facing: 3, path: [], pathIndex: 0, speed: CUSTOMER_WALK_SPEED_TILES_PER_SEC * (isNobleCustomer ? 1.15 : 1),
+    state: 'idle', waitTimer: 0.08, bubble: isNobleCustomer ? 'heart' : null,
+    bubbleTimer: isNobleCustomer ? 2.2 : 0, appearance, animPhase: 0, stamina: 100,
   };
 }
 

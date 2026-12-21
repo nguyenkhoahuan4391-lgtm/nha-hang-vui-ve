@@ -14,12 +14,14 @@ export function findSourceGachaBoxForItem(itemId: string) {
   );
 }
 
+export const UNSELLABLE_PLATINUM_TOOLTIP = 'Vật phẩm Danh vọng không thể bán';
+
 export function isInventoryItemLockedFromSale(item: FurnitureCatalogItem): boolean {
-  return Boolean(item.isAchievementExclusive);
+  return Boolean(item.unsellable || item.isAchievementExclusive);
 }
 
 export function getInventoryItemSellPrice(item: FurnitureCatalogItem): number {
-  if (item.isAchievementExclusive) return 0;
+  if (item.unsellable || item.isAchievementExclusive) return 0;
   if (item.gachaRarity && item.gachaRarity !== 'common') {
     const sourceBox = findSourceGachaBoxForItem(item.id);
     if (sourceBox) {
