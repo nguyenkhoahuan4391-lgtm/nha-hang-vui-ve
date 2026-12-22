@@ -1,11 +1,13 @@
-import { ArrowDown, ArrowUp, Check, Compass, Eraser, Eye, EyeOff, FolderKanban, Grid2x2, PaintBucket, Paintbrush, Redo2, RotateCw, ShieldCheck, Trash2, Trees, Undo2, UtensilsCrossed, X } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, Check, Compass, Eraser, Eye, EyeOff, FolderKanban, Grid2x2, HelpCircle, PaintBucket, Paintbrush, Redo2, RotateCw, ShieldCheck, Trash2, Trees, Undo2, UtensilsCrossed, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CATALOG_MAP } from '../../constants/starterData';
+import { hasSeenArchitectTutorial, setArchitectTutorialSeen } from '../../data/architectTutorialSteps';
 import { countArchitectTiles } from '../../engine/architect/architectGrid';
 import { gameActions, useGameStore } from '../../store/useGameStore';
 import type { ArchitectToolId } from '../../types/architect';
 import { MAX_SAVED_BLUEPRINTS } from '../../types/architect';
 import { ArchitectBlueprintDrawer } from './ArchitectBlueprintDrawer';
+import { ArchitectTutorialModal } from './ArchitectTutorialModal';
 
 // ============================================================================
 // THANH CÔNG CỤ CHẾ ĐỘ KIẾN TRÚC SƯ V3.1.0 (MOBILE LANDSCAPE & DESKTOP READY)
@@ -55,7 +57,19 @@ export const ArchitectToolbar: React.FC = () => {
   const showGhost = useGameStore((s) => s.architectShowFurnitureGhost);
 
   const [bpOpen, setBpOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const wasArchModeRef = useRef(false);
+
+  // Tự động mở Hướng dẫn đúng 1 lần duy nhất khi người chơi lần đầu vào Thế giới ảo Kiến trúc sư
+  useEffect(() => {
+    if (architectMode && !wasArchModeRef.current && !hasSeenArchitectTutorial()) {
+      setTutorialOpen(true);
+      setArchitectTutorialSeen(true);
+    }
+    if (!architectMode) setTutorialOpen(false);
+    wasArchModeRef.current = architectMode;
+  }, [architectMode]);
 
   const ownedFloors = useMemo(() => {
     return ownedSurfaces
@@ -204,32 +218,22 @@ export const ArchitectToolbar: React.FC = () => {
             Bản vẽ ({blueprintsCount}/{MAX_SAVED_BLUEPRINTS})
           </button>
 
-          <button
-            type="button"
-            data-testid="architect-check-btn"
-            onClick={() => gameActions.runArchitectPreviewCheck()}
-            className="px-2 py-0.5 rounded-lg bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1D4ED8] border border-[#2563EB] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
-          >
+          <button type="button" data-testid="architect-tutorial-btn" onClick={() => setTutorialOpen(true)} title="Mở hướng dẫn chi tiết Kiến trúc sư" className="px-2 py-0.5 rounded-lg bg-[#FEF08A] hover:bg-[#FDE047] text-[#7C3F1D] border border-[#D97706] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0">
+            <HelpCircle className="w-3.5 h-3.5 text-[#EA580C]" />
+            ? Hướng dẫn
+          </button>
+
+          <button type="button" data-testid="architect-check-btn" onClick={() => gameActions.runArchitectPreviewCheck()} className="px-2 py-0.5 rounded-lg bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1D4ED8] border border-[#2563EB] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0">
             <ShieldCheck className="w-3.5 h-3.5" />
             Kiểm tra
           </button>
 
-          <button
-            type="button"
-            data-testid="architect-save-btn"
-            onClick={() => gameActions.validateAndApplyArchitectMode()}
-            className="px-2.5 py-0.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white border-2 border-[#4A2E1B] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
-          >
+          <button type="button" data-testid="architect-save-btn" onClick={() => gameActions.validateAndApplyArchitectMode()} className="px-2.5 py-0.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white border-2 border-[#4A2E1B] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0">
             <Check className="w-3.5 h-3.5" />
             Lưu & Áp dụng
           </button>
 
-          <button
-            type="button"
-            data-testid="architect-cancel-btn"
-            onClick={() => gameActions.cancelArchitectMode()}
-            className="px-2 py-0.5 rounded-lg bg-[#FEE2E2] hover:bg-[#FECACA] text-[#B91C1C] border border-[#DC2626] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
-          >
+          <button type="button" data-testid="architect-cancel-btn" onClick={() => gameActions.cancelArchitectMode()} className="px-2 py-0.5 rounded-lg bg-[#FEE2E2] hover:bg-[#FECACA] text-[#B91C1C] border border-[#DC2626] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0">
             <X className="w-3.5 h-3.5" />
             Hủy & Quay lại
           </button>
@@ -306,30 +310,22 @@ export const ArchitectToolbar: React.FC = () => {
       </div>
 
       <ArchitectBlueprintDrawer open={bpOpen} onClose={() => setBpOpen(false)} />
+      <ArchitectTutorialModal open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
     </>
   );
 };
 
 function renderToolIcon(id: ArchitectToolId): React.ReactNode {
   switch (id) {
-    case 'paint_indoor':
-      return <Grid2x2 className="w-3.5 h-3.5" />;
-    case 'paint_patio':
-      return <Trees className="w-3.5 h-3.5" />;
-    case 'paint_kitchen':
-      return <UtensilsCrossed className="w-3.5 h-3.5" />;
+    case 'paint_indoor': return <Grid2x2 className="w-3.5 h-3.5" />;
+    case 'paint_patio': return <Trees className="w-3.5 h-3.5" />;
+    case 'paint_kitchen': return <UtensilsCrossed className="w-3.5 h-3.5" />;
     case 'erase_tile':
-    case 'erase_edge':
-      return <Eraser className="w-3.5 h-3.5" />;
-    case 'raise_elev':
-      return <ArrowUp className="w-3.5 h-3.5" />;
-    case 'lower_elev':
-      return <ArrowDown className="w-3.5 h-3.5" />;
-    case 'floor_brush':
-      return <Paintbrush className="w-3.5 h-3.5" />;
-    case 'floor_bucket':
-      return <PaintBucket className="w-3.5 h-3.5" />;
-    default:
-      return null;
+    case 'erase_edge': return <Eraser className="w-3.5 h-3.5" />;
+    case 'raise_elev': return <ArrowUp className="w-3.5 h-3.5" />;
+    case 'lower_elev': return <ArrowDown className="w-3.5 h-3.5" />;
+    case 'floor_brush': return <Paintbrush className="w-3.5 h-3.5" />;
+    case 'floor_bucket': return <PaintBucket className="w-3.5 h-3.5" />;
+    default: return null;
   }
 }

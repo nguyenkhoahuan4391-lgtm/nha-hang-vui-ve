@@ -17,8 +17,6 @@ import { gridToWorld, TILE_H, TILE_W, WALL_HEIGHT } from '../isoMath';
 
 const MAX_STATIC_TEX_W_HIGH = 4096;
 const MAX_STATIC_TEX_H_HIGH = 2560;
-const MAX_STATIC_TEX_W_MED = 2048;
-const MAX_STATIC_TEX_H_MED = 1408;
 const ZOOM_REBAKE_DEBOUNCE_MS = 120;
 
 interface BakedWorldSurface {
@@ -108,10 +106,10 @@ function rebuildStaticWorldSurface(
   architectLayout?: ArchitectLayout | null
 ): BakedWorldSurface {
   const bounds = computeStaticWorldBounds(gridSize, architectLayout);
-  const tier = getV3AtlasQualityTier();
-  const maxTexW = tier === 'medium' ? MAX_STATIC_TEX_W_MED : MAX_STATIC_TEX_W_HIGH;
-  const maxTexH = tier === 'medium' ? MAX_STATIC_TEX_H_MED : MAX_STATIC_TEX_H_HIGH;
-  const desiredScale = tier === 'medium' ? Math.min(1.25, targetEffectiveScale) : Math.min(2.0, Math.max(0.75, targetEffectiveScale));
+  // v3.1.4: Đồng bộ 100% độ sắc nét & màu sáng trong cho cả Medium / High / Ultra (không hạ độ phân giải cache ở Medium!)
+  const maxTexW = MAX_STATIC_TEX_W_HIGH;
+  const maxTexH = MAX_STATIC_TEX_H_HIGH;
+  const desiredScale = Math.min(2.0, Math.max(0.75, targetEffectiveScale));
   const fitScaleW = maxTexW / bounds.worldW;
   const fitScaleH = maxTexH / bounds.worldH;
   const bakeScale = Math.max(0.50, Math.min(desiredScale, fitScaleW, fitScaleH));

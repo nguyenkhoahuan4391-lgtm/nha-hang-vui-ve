@@ -295,16 +295,16 @@ export function renderFullRestaurantScene(
         isSelected: e.isSelected, isHovered: e.isHovered, isTutorialTarget: e.isTutorialTarget,
         isGoldenHour, isSeoulSpotlight: activeSpotlightUid === e.placed.uid,
         offsetGx: e.offGx, offsetGy: e.offGy, effectiveRotation: e.effRot,
-        camZoom: cam.zoom, orbitalAuraQuality: auraQuality, enableFoodSteam: gfxCfg.enableFoodSteam,
+        camZoom: cam.zoom, orbitalAuraQuality: auraQuality, graphicsQuality,
+        enableFoodSteam: gfxCfg.enableFoodSteam,
         elevationOffsetPx: elevPx, isOccupiedChair: occupiedChairUids.has(e.placed.uid),
-        isUltraDensity: gfxCfg.isUltraDensity,
       });
     } else if (e.kind === 2 && e.agent) {
       const anchor = e.seatedChairMeta ? getChairSeatAnchorOffset(e.seatedChairMeta.visualVariant, e.seatedChairRot) : undefined;
       const agentAura = e.agent.kind === 'owner'
         ? st.ownerAuraPreset
         : e.agent.staffId ? (st.staffAuraPresets[e.agent.staffId] ?? null) : null;
-      renderSceneAgent(ctx, e.agent, timeSec, e.offGx, e.offGy, seasonId, nowMs, cam.zoom, anchor, agentAura, auraQuality, gfxCfg.isUltraDensity);
+      renderSceneAgent(ctx, e.agent, timeSec, e.offGx, e.offGy, seasonId, nowMs, cam.zoom, anchor, agentAura, auraQuality, graphicsQuality);
       if (e.seatedChairMeta && (e.seatedChairRot === 2 || e.seatedChairRot === 3)) {
         const chairPos = tileCenterToWorld(e.seatedChairGx + e.offGx, e.seatedChairGy + e.offGy);
         drawChairFrontBackrestOverlay(ctx, e.seatedChairMeta, e.seatedChairRot, chairPos.wx, chairPos.wy - (e.agent.zOffset ?? 0));

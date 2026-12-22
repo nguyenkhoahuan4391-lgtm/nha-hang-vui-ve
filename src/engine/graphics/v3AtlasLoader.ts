@@ -14,8 +14,9 @@ export interface V3SpriteFrame { sheetId: string; ax: number; ay: number; w: num
 interface SheetSlot { highSrc: DrawableSource | null; highMipSrc: DrawableSource | null; medSrc: DrawableSource | null; medMipSrc: DrawableSource | null; highLoading: boolean; medLoading: boolean; }
 
 type AtlasBinaryTier = 'medium' | 'high';
-function normalizeAtlasTier(tier: GraphicsQualityPreset): AtlasBinaryTier {
-  return tier === 'medium' ? 'medium' : 'high';
+// v3.1.4: Khóa cứng 100% cả 3 mức (Medium / High / Ultra) dùng chung Atlas Full HD sắc nét (không hạ 1x mờ!)
+function normalizeAtlasTier(_tier: GraphicsQualityPreset): AtlasBinaryTier {
+  return 'high';
 }
 
 let activeTier: AtlasBinaryTier = 'high';

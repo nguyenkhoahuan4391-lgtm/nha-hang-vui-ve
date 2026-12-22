@@ -10,12 +10,12 @@ export interface ReleaseNoteInfo {
 }
 
 export const LATEST_RELEASE: ReleaseNoteInfo = {
-  version: 'v3.1.3',
+  version: 'v3.1.4',
   date: '22/12/2026',
   changes: [
-    'Sửa dứt điểm tư thế ngồi Chibi ở đủ cả 4 hướng ghế: xóa sạch 100% khung tựa lưng 2D giả, tách 2 lớp Blender 3D khớp từng pixel (chair_base & chair_back_front) cho cả 16 mẫu ghế ở hướng quay lưng về camera và nâng cao SeatSocket hướng quay về camera để khuôn mặt Chibi hiển thị trọn vẹn phía trên mặt bàn.',
-    'Nâng cấp toàn diện hiệu ứng Hào Quang Ngôi Sao Bay Đứng Cao Toàn Thân (85%–105% chiều cao nhân vật & Quà Bạch Kim): ngôi sao phát sáng 64×64 lớn sắc nét (0 shadowBlur), vệt đuôi sao chổi lướt mượt, dải ánh sáng dọc phía sau, tự tách khỏi vùng mắt & áp dụng đồng bộ cho toàn bộ 6 Phần thưởng Bạch Kim Danh vọng.',
-    'Ra mắt mức đồ họa đột phá Ultra (WebGL2 GPU Post-Processing) mở rộng Cài đặt thành 3 mức Medium / High / Ultra: chạy GPU Multi-Pass Bloom chọn lọc, Contrast-Adaptive Sharpening (CAS), tia nắng Volumetric Sunbeams (75% Nắng), phản xạ ướt bóng mặt sân khi Mưa (25%) & tăng mật độ Thế Giới Sống Động mà vẫn giữ nguyên độ nét 100% cho chữ HUD.',
-    'Tích hợp cơ chế tự động nhận diện GPU (tự bật Ultra trên card rời GTX/RTX/Mobile Flagship) và tự hạ an toàn xuống High nếu mất ngữ cảnh WebGL2 (không bao giờ trắng màn hình hay crash).',
+    'Đồng bộ 100% độ sắc nét Full HD & tông sáng trong trên cả 3 mức Medium / High / Ultra: cả 3 mức cùng dùng chung bộ Atlas độ nét cao (DPR tới 3.0, 0 hạ 1x mờ), chỉ khác nhau ở mật độ tiểu tiết Living World, số hạt phụ và hậu kỳ GPU WebGL2 (Ultra).',
+    'Ra mắt hệ thống Hào Quang Phân Cấp có quy củ cho toàn bộ Nhân viên & Vật phẩm (đồng bộ 4 bậc Hòm quay Tím → Đỏ → Vàng → Xanh Lam + 100% Thành tựu cao cấp gồm Tổng Quản Arthur, 4 Quà Khó & 6 Quà Bạch Kim + Chủ quán ★ Khoa Huan): tách riêng dáng quỹ đạo cánh năng lượng cho Nhân viên và vòng bệ đỡ + tia tinh thể đứng + vương miện sao cho Vật phẩm; bậc Thường giữ sạch bóng chân không gây rối mắt.',
+    'Bổ sung Hướng dẫn Chế độ Kiến trúc sư (7 bước trực quan kèm 100% ảnh chụp thật trong game, nút "? Hướng dẫn" trên thanh công cụ, tự mở 1 lần đầu kèm tùy chọn "Không tự mở lại lần sau" & bấm vào ảnh để phóng to xem chi tiết).',
+    'Cập nhật kịch bản tự động chụp 7 ảnh minh họa WebP thật (scripts/capture-architect-tutorial.ts) đóng gói chuẩn đường dẫn tương đối cho GitHub Pages (0 lỗi 404).',
   ],
 };

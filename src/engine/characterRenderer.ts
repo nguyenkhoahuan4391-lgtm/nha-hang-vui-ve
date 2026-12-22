@@ -1,13 +1,9 @@
-import {
-  drawExclusiveStaffLuxuryAura,
-  resolveLuxuryAuraTier,
-} from '../canvas/luxuryAuraRenderer';
-import type { OrbitalAuraPresetId, OrbitalAuraQuality, SceneAgent, SeasonId } from '../types/game';
+import type { GraphicsQualityPreset, OrbitalAuraPresetId, OrbitalAuraQuality, SceneAgent, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, shadeHex, strokeHandDrawn } from './artPalette';
 import { type ChairSeatAnchorOffset } from './chairOrientation';
 import {
-  drawOrbitalAuraFront,
-  drawOrbitalAuraGroundAndBack,
+  drawAgentTieredAuraBack,
+  drawAgentTieredAuraFront,
 } from './vfx/orbitalAuraVfx';
 import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import { resolveChibiV3SpriteId } from './graphics/v3SpriteResolver';
@@ -32,7 +28,6 @@ import { tileCenterToWorld } from './isoMath';
 import {
   drawStaffHandheldProp,
   drawStaffMicroHud,
-  drawSubtleStaffFootRing,
 } from './staffIdentityRenderer';
 
 // ============================================================================
@@ -107,7 +102,7 @@ export function renderSceneAgent(
   seatAnchor?: ChairSeatAnchorOffset,
   orbitalAuraPreset: OrbitalAuraPresetId | null = null,
   orbitalAuraQuality: OrbitalAuraQuality = 'high',
-  isUltraDensity = false
+  graphicsQuality: GraphicsQualityPreset = 'high'
 ): void {
   const world = tileCenterToWorld(agent.gx + offsetGx, agent.gy + offsetGy);
   const elevY = agent.zOffset ?? 0;
@@ -126,32 +121,12 @@ export function renderSceneAgent(
 
   ctx.save();
 
-  const staffAuraTier =
-    agent.kind !== 'customer' && agent.kind !== 'pedestrian'
-      ? resolveLuxuryAuraTier(agent.gachaRarity, agent.isAchievementExclusive)
-      : null;
-
-  if (orbitalAuraPreset && orbitalAuraQuality !== 'off') {
-    drawOrbitalAuraGroundAndBack(
-      ctx,
-      orbitalAuraPreset,
-      baseX,
-      groundY + 4,
-      bodyY,
-      timeSec,
-      camZoom,
-      orbitalAuraQuality,
-      isUltraDensity
-    );
-  } else if (staffAuraTier) {
-    drawExclusiveStaffLuxuryAura(ctx, staffAuraTier, baseX, groundY + 4, timeSec);
-  } else {
-    drawSubtleStaffFootRing(ctx, agent, baseX, groundY + 4);
-    if (agent.kind === 'owner') {
-      drawRadialSprite(ctx, getRarityAuraSprite('owner'), baseX, groundY + 4, 19, 9.5);
-    } else if (agent.isNobleCustomer) {
-      drawRadialSprite(ctx, getRarityAuraSprite('blue'), baseX, groundY + 4, 21, 10.5);
-    }
+  // Hào quang phân cấp 2 lớp Back/Front (Thường = chỉ bóng chân sạch sẽ; Hiếm -> Sử Thi -> Huyền Thoại -> Kim Cương -> Bạch Kim / Chủ quán)
+  const activeAuraSpec = drawAgentTieredAuraBack(
+    ctx, agent, orbitalAuraPreset, baseX, groundY + 4, bodyY, timeSec, camZoom, graphicsQuality, orbitalAuraQuality
+  );
+  if (!activeAuraSpec && agent.isNobleCustomer) {
+    drawRadialSprite(ctx, getRarityAuraSprite('blue'), baseX, groundY + 4, 21, 10.5);
   }
 
   const facingRight = agent.facing === 0 || agent.facing === 3;
@@ -198,8 +173,8 @@ export function renderSceneAgent(
   }
   ctx.restore();
 
-  if (orbitalAuraPreset && orbitalAuraQuality !== 'off') {
-    drawOrbitalAuraFront(ctx, orbitalAuraPreset, baseX, groundY + 4, timeSec, camZoom, orbitalAuraQuality, isUltraDensity);
+  if (activeAuraSpec) {
+    drawAgentTieredAuraFront(ctx, activeAuraSpec, baseX, groundY + 4, timeSec, camZoom, graphicsQuality, orbitalAuraQuality);
   }
 
   if (agent.kind === 'owner') {

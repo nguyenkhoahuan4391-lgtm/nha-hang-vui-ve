@@ -1,8 +1,4 @@
-import {
-  drawExclusiveFurnitureLuxuryAura,
-  resolveLuxuryAuraTier,
-} from '../canvas/luxuryAuraRenderer';
-import type { Direction, FurnitureCatalogItem, PlacedFurniture } from '../types/game';
+import type { Direction, FurnitureCatalogItem, GraphicsQualityPreset, OrbitalAuraQuality, PlacedFurniture } from '../types/game';
 import { ART_PALETTE, getCachedSprite, strokeHandDrawn } from './artPalette';
 import {
   drawCounterBody,
@@ -26,8 +22,7 @@ import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 import { drawPlatinumFameFurniture, isPlatinumCanvas2DVariant } from './platinumCanvasArt';
 import { detectWaterFeatureKind, renderWaterFeatureLivingVfx } from './vfx/livingWaterVfx';
 import { drawSilkySteamRibbon, drawStoveCracklingSparks } from './vfx/livingWorldVfx';
-import { drawPlatinumItemOrbitalFront, drawPlatinumItemOrbitalGlow } from './vfx/orbitalAuraVfx';
-import type { OrbitalAuraQuality } from '../types/game';
+import { drawFurnitureTieredAuraBack, drawFurnitureTieredAuraFront } from './vfx/orbitalAuraVfx';
 
 const SWAY_FOLIAGE_VARIANTS = new Set<string>([
   'bonsai_pot', 'blossom_tree', 'gacha_trellis_bougainvillea', 'plat_fame_sakura_arch', 'seasonal_decor',
@@ -52,10 +47,10 @@ export interface FurnitureRenderOptions {
   effectiveRotation?: Direction;
   camZoom?: number;
   orbitalAuraQuality?: OrbitalAuraQuality;
+  graphicsQuality?: GraphicsQualityPreset;
   enableFoodSteam?: boolean;
   elevationOffsetPx?: number;
   isOccupiedChair?: boolean;
-  isUltraDensity?: boolean;
 }
 
 export function renderPlacedFurniture(
@@ -88,16 +83,12 @@ export function renderPlacedFurniture(
   const footCx = drawOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
   const footCy = drawOrigin.wy + (spanX + spanY) * (HALF_H * 0.5) - elevPx;
 
-  const isUltra = Boolean(opts.isUltraDensity);
-  const furnAuraTier = resolveLuxuryAuraTier(catalog.gachaRarity, catalog.isAchievementExclusive);
-  if (catalog.linkedAuraPresetId) {
-    drawPlatinumItemOrbitalGlow(
-      ctx, catalog.linkedAuraPresetId, footCx, footCy, spanX, spanY,
-      timeSec, opts.camZoom ?? 1, opts.orbitalAuraQuality ?? 'high', isUltra
-    );
-  } else if (furnAuraTier) {
-    drawExclusiveFurnitureLuxuryAura(ctx, furnAuraTier, footCx, footCy, spanX, spanY, timeSec);
-  }
+  const gfxQ: GraphicsQualityPreset = opts.graphicsQuality ?? 'high';
+  const isUltra = gfxQ === 'ultra';
+  const auraQ: OrbitalAuraQuality = opts.orbitalAuraQuality ?? 'high';
+  const activeFurnAura = drawFurnitureTieredAuraBack(
+    ctx, catalog, footCx, footCy, spanX, spanY, timeSec, opts.camZoom ?? 1, gfxQ, auraQ
+  );
 
   const drawX = drawOrigin.wx - FURN_ANCHOR_X;
   const drawY = drawOrigin.wy - FURN_ANCHOR_Y - elevPx;
@@ -131,14 +122,14 @@ export function renderPlacedFurniture(
     drawGachaLuxurySurfaceMotif(ctx, catalog, footCx, footCy, spanX, spanY, timeSec, Boolean(opts.isGoldenHour));
   }
 
-  const isHighGfx = (opts.orbitalAuraQuality ?? 'high') === 'high' || isUltra;
+  const isHighGfx = gfxQ !== 'medium';
   const waterKind = detectWaterFeatureKind(catalog);
   if (waterKind) {
     renderWaterFeatureLivingVfx(ctx, placed, catalog, waterKind, timeSec, isHighGfx, elevPx, isUltra);
   }
 
   const allowSteam = opts.enableFoodSteam ?? true;
-  const steamLayers = isUltra ? 3 : 2;
+  const steamLayers = isUltra ? 3 : isHighGfx ? 2 : 1;
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
     drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 1 - elevPx, timeSec);
     drawStoveCracklingSparks(ctx, footCx, footCy - 34, timeSec, placed.gx + placed.gy, isHighGfx, isUltra);
@@ -152,10 +143,9 @@ export function renderPlacedFurniture(
   renderFurnitureGameplayOverlay(
     ctx, placed, catalog, nowMs, timeSec, Boolean(opts.isHovered), Boolean(opts.isSeoulSpotlight), allowSteam, elevPx
   );
-  if (catalog.linkedAuraPresetId) {
-    drawPlatinumItemOrbitalFront(
-      ctx, catalog.linkedAuraPresetId, footCx, footCy, spanX, spanY,
-      timeSec, opts.camZoom ?? 1, opts.orbitalAuraQuality ?? 'high', isUltra
+  if (activeFurnAura) {
+    drawFurnitureTieredAuraFront(
+      ctx, activeFurnAura, footCx, footCy, spanX, spanY, timeSec, opts.camZoom ?? 1, gfxQ, auraQ
     );
   }
 }

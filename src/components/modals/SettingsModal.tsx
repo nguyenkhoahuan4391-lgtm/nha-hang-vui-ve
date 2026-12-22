@@ -161,7 +161,7 @@ export const SettingsModal: React.FC = () => {
                   preset === 'ultra'
                     ? 'bg-gradient-to-r from-[#7C3AED] to-[#EA580C] text-white border-[#4A2E1B] shadow-sm'
                     : 'bg-[#EA580C] text-white border-[#4A2E1B]';
-                const label = preset === 'medium' ? 'Medium (1x)' : preset === 'high' ? 'High (Full HD)' : 'Ultra (WebGL2)';
+                const label = preset === 'medium' ? 'Medium (Full HD)' : preset === 'high' ? 'High (Full HD+)' : 'Ultra (WebGL2)';
                 return (
                   <button
                     key={preset}

@@ -24,19 +24,19 @@ export interface GraphicsQualityConfig {
 
 const MEDIUM_CONFIG: GraphicsQualityConfig = {
   preset: 'medium',
-  atlasTier: 'medium',
-  maxDpr: 2.0,
+  atlasTier: 'high',
+  maxDpr: 3.0,
   enableWebglPost: false,
   enableSunbeams: false,
   enableDustMotes: false,
-  enableFoodSteam: false,
+  enableFoodSteam: true,
   isUltraDensity: false,
   rainDensityScale: 0.56,
   splashDensityScale: 0.45,
   defaultAuraQuality: 'compact',
-  label: 'Medium (Mượt 60 FPS)',
+  label: 'Medium (Full HD • 60 FPS)',
   description:
-    'Sprite Blender Cycles 1x WebP sắc nét, tối đa DPR 2.0, thời tiết & Hào Quang tinh gọn — tối ưu cho máy tầm trung / A15.',
+    'Cùng bộ Atlas Full HD sắc nét & tông sáng trong chuẩn High/Ultra (DPR tới 3.0); tinh gọn mật độ hạt thời tiết, thác nước & sao phụ để máy tầm trung luôn mượt 60 FPS.',
 };
 
 const HIGH_CONFIG: GraphicsQualityConfig = {
@@ -51,9 +51,9 @@ const HIGH_CONFIG: GraphicsQualityConfig = {
   rainDensityScale: 1.0,
   splashDensityScale: 1.0,
   defaultAuraQuality: 'high',
-  label: 'High (Retina Full HD)',
+  label: 'High (Full HD • Living World)',
   description:
-    'Sprite Blender Cycles Full HD 256–384px, DPR tới 3.0, khói món ăn, thác nước sống động & Hào Quang ngôi sao ngang người.',
+    'Cùng độ nét Full HD & màu sáng trong; mở đầy đủ tiểu tiết Thế Giới Sống Động (thác nước nhiều tầng, bướm/lá bay, khói món nóng đa lớp, mưa chi tiết & Hào Quang đầy đủ).',
 };
 
 const ULTRA_CONFIG: GraphicsQualityConfig = {

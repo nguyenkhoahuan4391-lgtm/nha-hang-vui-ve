@@ -141,6 +141,11 @@ import {
 import { computeSplitBatchPlatingPlan } from '../src/store/platingHelpers';
 import { validateAndParseImportedSave, SAVE_SCHEMA_VERSION } from '../src/store/saveExportImport';
 import { getGraphicsQualityConfig, resolveEffectiveAuraQuality } from '../src/engine/graphics/qualityPreset';
+import {
+  resolveAgentHierarchicalAuraSpec,
+  resolveFurnitureHierarchicalAuraSpec,
+} from '../src/engine/vfx/auraTierConfig';
+import { ARCHITECT_TUTORIAL_STEPS } from '../src/data/architectTutorialSteps';
 import { detectWaterFeatureKind } from '../src/engine/vfx/livingWaterVfx';
 import {
   archTileKey,
@@ -206,7 +211,7 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v3.1.3', `version releaseNotes phải là v3.1.3, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.version === 'v3.1.4', `version releaseNotes phải là v3.1.4, hiện là ${LATEST_RELEASE.version}`);
   assert(LATEST_RELEASE.date === '22/12/2026', `date releaseNotes phải là 22/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
     LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
@@ -1110,16 +1115,16 @@ function runFinalValidation(): void {
   const highCfg = getGraphicsQualityConfig('high');
   const ultraCfg = getGraphicsQualityConfig('ultra');
   assert(
-    medCfg.atlasTier === 'medium' && medCfg.maxDpr === 2.0 && !medCfg.enableSunbeams && !medCfg.enableFoodSteam && !medCfg.enableWebglPost,
-    'Preset Medium phải dùng atlas 1x, maxDpr 2.0, tắt WebGL2/tia nắng/khói'
+    medCfg.atlasTier === 'high' && medCfg.maxDpr === 3.0 && !medCfg.enableSunbeams && !medCfg.enableWebglPost,
+    'Preset Medium v3.1.4 phải dùng chung Full HD High Atlas & maxDpr 3.0, chỉ tiết giảm hiệu ứng/hạt'
   );
   assert(
     highCfg.atlasTier === 'high' && highCfg.maxDpr === 3.0 && highCfg.enableSunbeams && highCfg.enableFoodSteam && !highCfg.enableWebglPost,
-    'Preset High phải dùng atlas 2x, maxDpr 3.0, bật tia nắng/khói, tắt WebGL2'
+    'Preset High phải dùng Full HD High Atlas, maxDpr 3.0, bật đầy đủ Living World, tắt WebGL2'
   );
   assert(
     ultraCfg.atlasTier === 'high' && ultraCfg.maxDpr === 3.0 && ultraCfg.enableWebglPost && ultraCfg.isUltraDensity,
-    'Preset Ultra phải dùng atlas 2x, maxDpr 3.0, bật WebGL2 Post-Processing & mật độ Living World/Aura Ultra'
+    'Preset Ultra phải dùng Full HD High Atlas, maxDpr 3.0, bật WebGL2 Post-Processing & mật độ tối đa'
   );
   assert(
     resolveEffectiveAuraQuality('medium', 'high') === 'compact' &&
@@ -1127,6 +1132,38 @@ function runFinalValidation(): void {
       resolveEffectiveAuraQuality('ultra', 'high') === 'high',
     'resolveEffectiveAuraQuality phải giới hạn Medium xuống compact và giữ High/Ultra đầy đủ'
   );
+
+  // 13a-v314. Kiểm định Hào Quang Phân Cấp (Thường = null | Tím -> Đỏ -> Vàng -> Xanh Lam -> Bạch Kim 100% Thành tựu & Quà Bạch Kim) + 7 ảnh Tutorial Kiến trúc sư
+  assert(resolveAgentHierarchicalAuraSpec({ kind: 'chef' }, null) === null, 'NV Shop thường KHÔNG được gắn hào quang');
+  assert(resolveFurnitureHierarchicalAuraSpec(CATALOG_MAP.get('table_vn_wood')!) === null, 'Nội thất Shop thường KHÔNG được gắn hào quang');
+  const t1Staff = resolveAgentHierarchicalAuraSpec({ kind: 'chef', gachaRarity: 'purple' }, null)!;
+  const t2Staff = resolveAgentHierarchicalAuraSpec({ kind: 'chef', gachaRarity: 'red' }, null)!;
+  const t3Staff = resolveAgentHierarchicalAuraSpec({ kind: 'chef', gachaRarity: 'gold' }, null)!;
+  const t4Staff = resolveAgentHierarchicalAuraSpec({ kind: 'chef', gachaRarity: 'diamond' }, null)!;
+  const achStaffSpec = resolveAgentHierarchicalAuraSpec({ kind: 'chef', isAchievementExclusive: true }, null)!;
+  const ownerSpec = resolveAgentHierarchicalAuraSpec({ kind: 'owner' }, null)!;
+  assert(
+    t1Staff.rank === 1 && t1Staff.wingStyle === 'none' &&
+      t2Staff.rank === 2 && t2Staff.wingStyle === 'none' && t2Staff.hasBackShimmer &&
+      t3Staff.rank === 3 && t3Staff.wingStyle === 'gold_crest' && t3Staff.hasCometTrails &&
+      t4Staff.rank === 4 && t4Staff.wingStyle === 'ice_crystal' &&
+      achStaffSpec.rank === 5 && achStaffSpec.wingStyle === 'platinum_wings' &&
+      ownerSpec.rank === 5 && ownerSpec.wingStyle === 'ice_crystal',
+    'Thang phân cấp Hào Quang Nhân viên (Tím < Đỏ < Vàng < Xanh Lam < Bạch Kim Arthur & Chủ quán) chưa đúng bậc!'
+  );
+  for (const af of [...ACHIEVEMENT_EXCLUSIVE_FURNITURE, ...PLATINUM_FAME_FURNITURE]) {
+    const fSpec = resolveFurnitureHierarchicalAuraSpec(af);
+    assert(Boolean(fSpec && fSpec.rank === 5 && fSpec.itemBeamCount >= 4), `Vật phẩm Thành tựu/Bạch Kim ${af.id} thiếu hào quang Bậc 5!`);
+  }
+  for (const gf of GACHA_EXCLUSIVE_FURNITURE) {
+    assert(Boolean(resolveFurnitureHierarchicalAuraSpec(gf)), `Nội thất Hòm quay ${gf.id} bị sót ánh xạ hào quang!`);
+  }
+  assert(ARCHITECT_TUTORIAL_STEPS.length === 7, `Tutorial Kiến trúc sư phải có đủ 7 bước, hiện có ${ARCHITECT_TUTORIAL_STEPS.length}`);
+  for (const step of ARCHITECT_TUTORIAL_STEPS) {
+    assert(step.imagePath.startsWith('./assets/tutorials/architect/'), `Đường dẫn ảnh Tutorial ${step.id} phải dùng tương đối ./`);
+    const absImg = resolve(process.cwd(), 'public', step.imagePath.replace(/^\.\//, ''));
+    assert(existsSync(absImg) && statSync(absImg).size > 4000, `Thiếu hoặc hỏng ảnh Tutorial thật: ${absImg}`);
+  }
 
   // 13a. Chế độ Kiến trúc sư: Nền giật cấp +1, Cầu thang A*, Blueprint Validator & 5 Bản vẽ
   assert(MAX_SAVED_BLUEPRINTS === 5, 'Phải hỗ trợ tối đa 5 Bản vẽ (Blueprints)');
@@ -1300,7 +1337,7 @@ function runFinalValidation(): void {
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
       `- Blender Cycles AgX v3.1.3 (Full HD 256-384px Q=94 + 2-Layer Chairs + Full-Body Star Auras + Ultra WebGL2 GPU): ${v3Entries.length}/${v3Entries.length} assets audited_pass | 16 Chairs 2-Layer Split + Crystal Counters + ${foodAnchorCount} 3D FoodSockets | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
       `- Thế giới Ảo Kiến trúc sư (Virtual Blueprint Studio): 28×28, Undo/Redo/Clear, Bóng mờ đồ cũ, A* cầu thang 3 bậc, Auto-Reconcile Kho & 5 Bản vẽ PASS`,
-      `- Thời tiết & 3 Mức Đồ Họa: Khóa 75% Nắng (540s) / 25% Mưa (180s) 4 pha mượt | Medium (1x) / High (Full HD) / Ultra (WebGL2 Bloom+CAS+Sunbeams) PASS`,
+      `- Đồng bộ Full HD 3 Mức & Hào Quang Phân Cấp v3.1.4: Medium/High/Ultra dùng chung 100% High Atlas (DPR<=3) | Thường(0) ➔ Tím ➔ Đỏ ➔ Vàng ➔ Xanh Lam ➔ Bạch Kim (100% Thành tựu & 6 Quà Bạch Kim) | 7 ảnh Tutorial Kiến trúc sư WebP PASS`,
       `- Ghế bành T2–T5 & Nhân sự 20 NV: Chuẩn hóa 4 góc xoay + z-index | 20 mốc maxStaff (3 ➔ 20 NV) | 20 NV Shop PASS`,
       `- Thực đơn: 230 món cơ bản + 21 mùa + 18 Hòm + 1 Bạch Kim = 270 món (100% Blender Cycles 3D) PASS`,
       `- Thành tựu & Danh vọng: 90 mốc (8 tab, 20 Thử thách Danh vọng) | 6 Quà Bạch Kim | 6 Preset Hào Quang 2.5D PASS`,
