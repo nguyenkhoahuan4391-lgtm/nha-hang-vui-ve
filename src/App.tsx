@@ -30,6 +30,7 @@ import { installVisualViewportSync } from './utils/fullscreen';
 
 export const App: React.FC = () => {
   const appScreen = useGameStore((s) => s.appScreen);
+  const architectMode = useGameStore((s) => s.architectMode);
   const toastMessage = useGameStore((s) => s.toastMessage);
   const cameraActionRef = useRef<CameraBridgeHandle | null>(null);
   const [iosFsOpen, setIosFsOpen] = useState(false);
@@ -56,10 +57,10 @@ export const App: React.FC = () => {
 
           <GameCanvas cameraActionRef={cameraActionRef} />
 
-          <TutorialOverlay cameraActionRef={cameraActionRef} />
-          <KitchenControlPopover />
-          <FloorInspectPopover cameraActionRef={cameraActionRef} />
-          <PlacementToolbar />
+          {!architectMode && <TutorialOverlay cameraActionRef={cameraActionRef} />}
+          {!architectMode && <KitchenControlPopover />}
+          {!architectMode && <FloorInspectPopover cameraActionRef={cameraActionRef} />}
+          {!architectMode && <PlacementToolbar />}
           <ArchitectToolbar />
           <ActionDock />
 

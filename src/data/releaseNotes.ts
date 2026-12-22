@@ -10,12 +10,12 @@ export interface ReleaseNoteInfo {
 }
 
 export const LATEST_RELEASE: ReleaseNoteInfo = {
-  version: 'v3.1.0',
+  version: 'v3.1.1',
   date: '22/12/2026',
   changes: [
-    'Đại tu chất lượng Blender Cycles chuẩn AgX Medium High Contrast + Compositor khử nhiễu 3 kênh (Image + Albedo + Normal) & siêu lấy mẫu 512–768px (Lanczos + Unsharp Mask): vân gỗ, gân đá hoa cương, nẹp kim loại, kính tủ trong suốt và viền mực #2E1C14 trong sắc nét, hết sạch mờ sương.',
-    'Khắc phục triệt để 3 lỗi hiển thị v3.0.0: gỡ hoàn toàn màn sương trắng lúc trời nắng, căn đĩa thức ăn khớp tuyệt đối vào tâm FoodSocket 3D có bóng tiếp xúc (bỏ lớp kính 2D cũ & badge không đè món), và gộp Gian hàng Quay Hòm thành 1 lớp sprite 3D duy nhất.',
-    'Tối ưu hiệu năng Canvas 2D mượt 60 FPS vượt trội hơn cả v2.2.6 nhờ gom toàn bộ lớp sàn/tường/phố tĩnh vào 1 OffscreenCanvas duy nhất (1 lệnh drawImage/frame), giải mã ImageBitmap sẵn lên GPU và cắt tỉa chặt ngoài màn hình.',
-    'Ra mắt Chế độ Kiến trúc sư (Architect Mode): khuôn viên tự do 28×28, xóa ô sàn miễn phí 100%, cọ & thùng đổ vùng phối nhiều loại sàn, vách ngăn/vách kính/cửa vòm có Smart Cutaway, nâng nền giật cấp +1 có cầu thang 3 bậc 4 hướng (Chibi leo mượt), trình kiểm định lối đi và lưu tối đa 5 Bản vẽ.',
+    'Tách 2 lớp kính Quầy line chuẩn 3D (counter_back + counter_glass_front trong suốt có vệt lóa sáng chéo): đĩa thức ăn nằm gọn bên trong lồng kính, nhìn xuyên kính thấy rõ món ăn không còn bị cắt đè viền; badge số lượng đặt gọn mép chân quầy.',
+    'Khử hạt mịn bảo toàn cạnh (gỡ bỏ Unsharp Mask) & nâng toàn bộ bảng màu Bright Cozy Daylight sáng trong rực rỡ (nền kem sạch, gỗ mật ong ấm, cây xanh tươi, kéo sáng vùng bóng tối) cùng trời Nắng trong vắt 100%.',
+    'Bổ sung Mipmap 1x/0.5x tự động cho cả Canvas lớp tĩnh lẫn 21 WebP Atlas: zoom xa toàn cảnh 16×16 đến 46×46 vẫn mượt mịn không gợn hạt moiré mà giữ vững 60 FPS.',
+    'Chế độ Kiến trúc sư chuyển sang Thế giới Ảo (Virtual Blueprint Studio) tách biệt hoàn toàn khỏi quán đang chạy: ẩn 100% khách, nhân viên, đồ nội thất, thời tiết để tập trung vẽ mặt bằng 28×28, nền +1 và cầu thang; bổ sung Hoàn tác (Ctrl+Z), Làm lại (Ctrl+Y), Xóa trắng vẽ lại, công tắc tùy chọn Bóng mờ nội thất cũ (mặc định tắt) và tự động cất an toàn đồ ngoài sàn về Kho khi Lưu & Áp dụng.',
   ],
 };

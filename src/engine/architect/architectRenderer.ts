@@ -40,7 +40,7 @@ function drawFallbackDiamond(
   if (stroke) strokeHandDrawn(ctx, lineW, stroke);
 }
 
-function drawTileFloorSurface(
+export function drawTileFloorSurface(
   ctx: CanvasRenderingContext2D,
   tile: ArchitectTile,
   gx: number,
@@ -70,7 +70,7 @@ function drawTileFloorSurface(
   }
 }
 
-function drawPartitionSprite(
+export function drawPartitionSprite(
   ctx: CanvasRenderingContext2D,
   kind: string,
   side: ArchitectEdgeSide,

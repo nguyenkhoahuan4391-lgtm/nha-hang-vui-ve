@@ -1,16 +1,19 @@
-"""Checkpoint Manifest Manager, Contact Sheet Generator & Dual-Tier WebP Atlas Packer (v3.1.0).
+"""Checkpoint Manifest Manager, Contact Sheet Generator & Dual-Tier WebP Atlas Packer (v3.1.1).
 
-Upgrades over v3.0.0:
-- Defaults to assets/v3/v31_asset_manifest.json
-- True supersampled downsampling (512/768px -> exact 2x High & 1x Medium via LANCZOS + RGB-safe UnsharpMask)
-- Preserves exact projected foodAnchors ([dx, dy]) inside public/assets/v3/atlases.json
+Upgrades in v3.1.1:
+- Completely REMOVES UnsharpMask (eliminates dark speckling/aliasing grain when zoomed out)
+- Applies vectorized NumPy Edge-Preserving Bilateral Anti-Grain + Bright Cozy Daylight color grading
+  (lifted warm shadows, softer chocolate outlines, gamma 1.18, soft-shoulder +11% brightness, +16% vibrance)
+- Preserves crystal transparency on 2-layer counter front glass overlays (`isGlassOverlay`)
+- Exports version 3.1.1 + exact 3D foodAnchors into public/assets/v3/atlases.json
 """
 import argparse
 import json
 import math
 import os
 from datetime import datetime
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT_DIR = r"D:\Projects\NhaHangVuiVe"
 V3_DIR = os.path.join(ROOT_DIR, "assets", "v3")
@@ -38,14 +41,88 @@ def save_manifest(manifest: dict, manifest_path: str = DEFAULT_MANIFEST) -> None
         json.dump(manifest, f, ensure_ascii=False, indent=2)
 
 
-def sharpen_rgba_rgb_only(im: Image.Image, radius: float = 0.8, percent: int = 60, threshold: int = 2) -> Image.Image:
-    """Apply UnsharpMask cleanly on RGB channels only so transparent borders never get halo artifacts."""
-    r, g, b, a = im.split()
-    rgb = Image.merge("RGB", (r, g, b)).filter(
-        ImageFilter.UnsharpMask(radius=radius, percent=percent, threshold=threshold)
-    )
-    sr, sg, sb = rgb.split()
-    return Image.merge("RGBA", (sr, sg, sb, a))
+def _bilateral_3x3_rgb(rgb: np.ndarray, alpha_mask: np.ndarray, sigma_c: float = 0.085) -> np.ndarray:
+    """Fast vectorized 3x3 edge-preserving bilateral filter on RGB [0..1] to remove speckle grain cleanly."""
+    h, w, _ = rgb.shape
+    pad_rgb = np.pad(rgb, ((1, 1), (1, 1), (0, 0)), mode="edge")
+    pad_a = np.pad(alpha_mask, ((1, 1), (1, 1)), mode="constant", constant_values=0.0)
+    acc = np.zeros_like(rgb)
+    wsum = np.zeros((h, w, 1), dtype=np.float32)
+    inv_2sc2 = 1.0 / (2.0 * sigma_c * sigma_c)
+    spatial = ((0.55, 0.80, 0.55), (0.80, 1.00, 0.80), (0.55, 0.80, 0.55))
+    for dy in range(3):
+        for dx in range(3):
+            nbr = pad_rgb[dy : dy + h, dx : dx + w]
+            na = pad_a[dy : dy + h, dx : dx + w, None]
+            diff = nbr - rgb
+            dist2 = np.sum(diff * diff, axis=2, keepdims=True)
+            wt = spatial[dy][dx] * np.exp(-dist2 * inv_2sc2) * na
+            acc += nbr * wt
+            wsum += wt
+    return np.where(wsum > 1e-4, acc / np.maximum(wsum, 1e-4), rgb)
+
+
+def _smooth_soft_alpha(alpha: np.ndarray, low: float = 0.02, high: float = 0.45) -> np.ndarray:
+    """Smooth Cycles shadow-catcher / semi-transparent glass noise without blurring crisp solid edges."""
+    h, w = alpha.shape
+    pad = np.pad(alpha, ((1, 1), (1, 1)), mode="edge")
+    # 3x3 Gaussian blur on alpha
+    blur = (
+        pad[0:h, 0:w] + 2.0 * pad[0:h, 1 : w + 1] + pad[0:h, 2 : w + 2]
+        + 2.0 * pad[1 : h + 1, 0:w] + 4.0 * pad[1 : h + 1, 1 : w + 1] + 2.0 * pad[1 : h + 1, 2 : w + 2]
+        + pad[2 : h + 2, 0:w] + 2.0 * pad[2 : h + 2, 1 : w + 1] + pad[2 : h + 2, 2 : w + 2]
+    ) * (1.0 / 16.0)
+    soft_mask = (alpha > low) & (alpha < high)
+    return np.where(soft_mask, alpha * 0.25 + blur * 0.75, alpha)
+
+
+def grade_bright_cozy_daylight_rgba(im: Image.Image, is_glass_overlay: bool = False) -> Image.Image:
+    """Anti-grain bilateral denoise + Bright Cozy Daylight lift (NO UnsharpMask!)."""
+    arr = np.asarray(im, dtype=np.float32) / 255.0
+    rgb = arr[:, :, :3]
+    alpha = arr[:, :, 3]
+    mask = alpha > 0.03
+
+    if is_glass_overlay:
+        # Smooth semi-transparent glass gleam grain while keeping opaque metal rails crisp & luminous
+        smooth = _bilateral_3x3_rgb(rgb, mask.astype(np.float32), sigma_c=0.14)
+        glass_zone = ((alpha > 0.03) & (alpha < 0.72))[:, :, None]
+        rgb = np.where(glass_zone, rgb * 0.25 + smooth * 0.75, rgb)
+        alpha = _smooth_soft_alpha(alpha, 0.02, 0.65)
+        rgb = np.clip(np.power(np.clip(rgb, 0.0, 1.0), 1.0 / 1.10) * 1.08, 0.0, 1.0)
+        out = np.dstack((rgb, alpha))
+        return Image.fromarray(np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8), "RGBA")
+
+    # 1. Mild edge-preserving bilateral anti-grain pass + velvety soft shadow alpha smoothing
+    smooth = _bilateral_3x3_rgb(rgb, mask.astype(np.float32), sigma_c=0.095)
+    rgb = rgb * 0.38 + smooth * 0.62
+    alpha = _smooth_soft_alpha(alpha, 0.015, 0.42)
+    # Soften overly dark/heavy ground shadow catcher opacity so scenes feel bright and airy
+    shadow_zone = (alpha > 0.02) & (alpha < 0.42) & ((0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]) < 0.28)
+    alpha = np.where(shadow_zone, alpha * 0.62, alpha)
+
+    # 2. Lift dark shadows & soften overly heavy black/charcoal ink outlines -> warm sunlit cocoa (#543726)
+    luma_raw = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
+    shadow_weight = np.clip((0.36 - luma_raw) / 0.36, 0.0, 1.0)[:, :, None]
+    warm_floor = np.array([0.23, 0.16, 0.12], dtype=np.float32)[None, None, :]
+    rgb = rgb + shadow_weight * (warm_floor * 0.52 + rgb * 0.14)
+
+    # 3. Luminous daylight Gamma (1.18) + soft-shoulder Brightness (+11%) preventing white blowout
+    rgb = np.power(np.clip(rgb, 0.0, 1.0), 1.0 / 1.18)
+    rgb = (rgb * 1.12) / (1.0 + 0.10 * rgb)
+
+    # 4. Warm Cozy Vibrance (+16% luma-preserving boost: cream stays clean, wood/grass/food pop!)
+    luma = (0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2])[:, :, None]
+    sat = (np.max(rgb, axis=2) - np.min(rgb, axis=2))[:, :, None]
+    vib_scale = 1.0 + 0.17 * (1.0 - sat * 0.42)
+    rgb = luma + (rgb - luma) * vib_scale
+    # Subtle morning warmth tint (+2% R, +1% G)
+    rgb[:, :, 0] *= 1.02
+    rgb[:, :, 1] *= 1.01
+    rgb = np.clip(rgb, 0.0, 1.0)
+
+    out = np.dstack((rgb, alpha))
+    return Image.fromarray(np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8), "RGBA")
 
 
 def make_checker_tile(w: int, h: int, cell: int = 16) -> Image.Image:
@@ -119,7 +196,6 @@ def generate_contact_sheets(
                         (max(1, int(im.width * scale)), max(1, int(im.height * scale))),
                         Image.Resampling.LANCZOS,
                     )
-                    im = sharpen_rgba_rgb_only(im, radius=0.7, percent=50, threshold=2)
                 px = x0 + 3 + (cell_w - 6 - im.width) // 2
                 py = y0 + 2 + (img_box_h - 4 - im.height) // 2
                 sheet.alpha_composite(im, (px, py))
@@ -193,7 +269,7 @@ def pack_dual_tier_webp_atlases(
         groups.setdefault(grp, []).append((aid, meta))
 
     atlas_index: dict = {
-        "version": "3.1.0",
+        "version": "3.1.1",
         "sheets": {},
         "frames": {},
         "foodAnchors": {},
@@ -206,9 +282,10 @@ def pack_dual_tier_webp_atlases(
         prepared = []
         for aid, meta in entries:
             im = Image.open(meta["pngPath"]).convert("RGBA")
+            # v3.1.1: Anti-grain bilateral denoise + Bright Cozy Daylight grading BEFORE Lanczos downscale (NO UnsharpMask!)
+            im = grade_bright_cozy_daylight_rgba(im, is_glass_overlay=bool(meta.get("isGlassOverlay", False)))
             src_w, src_h = im.width, im.height
 
-            # Downsample supersampled render (e.g. 512/768px) to crisp 2x logical Retina via LANCZOS + UnsharpMask(0.8, 60)
             target_full_w = max(8, int(round(meta["logicalW"] * 2.0)))
             target_full_h = max(8, int(round(meta["logicalH"] * 2.0)))
             if target_full_w % 2 == 1:
@@ -218,7 +295,6 @@ def pack_dual_tier_webp_atlases(
 
             if src_w != target_full_w or src_h != target_full_h:
                 im = im.resize((target_full_w, target_full_h), Image.Resampling.LANCZOS)
-                im = sharpen_rgba_rgb_only(im, radius=0.8, percent=60, threshold=2)
 
             bbox = im.getbbox()
             if bbox is None:
@@ -316,7 +392,6 @@ def pack_dual_tier_webp_atlases(
             total_high_bytes += hb
 
             sheet_med = sheet_high.resize((sw // 2, sh // 2), Image.Resampling.LANCZOS)
-            sheet_med = sharpen_rgba_rgb_only(sheet_med, radius=0.6, percent=35, threshold=2)
             med_path = os.path.join(med_dir, f"{sheet_id}.webp")
             sheet_med.save(med_path, "WEBP", quality=webp_quality_med, method=5)
             mb = os.path.getsize(med_path)
@@ -329,13 +404,13 @@ def pack_dual_tier_webp_atlases(
                 "highBytes": hb,
                 "medBytes": mb,
             }
-            print(f"[ATLAS v3.1] {sheet_id}: {sw}x{sh} ({len(page['items'])} sprites) | High={hb/1024:.1f}KB | Med={mb/1024:.1f}KB")
+            print(f"[ATLAS v3.1.1] {sheet_id}: {sw}x{sh} ({len(page['items'])} sprites) | High={hb/1024:.1f}KB | Med={mb/1024:.1f}KB")
 
     idx_path = os.path.join(PUBLIC_V3_DIR, "atlases.json")
     with open(idx_path, "w", encoding="utf-8") as f:
         json.dump(atlas_index, f, separators=(",", ":"))
     print(
-        f"[ATLAS PACK v3.1 COMPLETE] {len(atlas_index['frames'])} sprites ({len(atlas_index['foodAnchors'])} foodAnchors) "
+        f"[ATLAS PACK v3.1.1 COMPLETE] {len(atlas_index['frames'])} sprites ({len(atlas_index['foodAnchors'])} foodAnchors) "
         f"in {len(atlas_index['sheets'])} sheets | High={total_high_bytes/1048576:.2f}MB | Medium={total_med_bytes/1048576:.2f}MB"
     )
 

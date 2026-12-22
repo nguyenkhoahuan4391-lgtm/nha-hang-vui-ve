@@ -146,6 +146,10 @@ import {
   computeTileBudgetForGridSize,
   createArchitectLayoutFromLegacySquare,
 } from '../src/engine/architect/architectGrid';
+import {
+  createBlankArchitectDraft,
+  reconcileFurnitureWithArchitectLayout,
+} from '../src/engine/architect/architectReconcile';
 import { validateArchitectBlueprint } from '../src/engine/architect/architectValidator';
 import { MAX_SAVED_BLUEPRINTS } from '../src/types/architect';
 import {
@@ -201,7 +205,7 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v3.1.0', `version releaseNotes phải là v3.1.0, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.version === 'v3.1.1', `version releaseNotes phải là v3.1.1, hiện là ${LATEST_RELEASE.version}`);
   assert(LATEST_RELEASE.date === '22/12/2026', `date releaseNotes phải là 22/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
     LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
@@ -1088,6 +1092,9 @@ function runFinalValidation(): void {
     setWeatherAuditOverrideSec(s);
     const snap = evaluateWeatherAt(0);
     wStagesSeen.add(snap.stage);
+    if (snap.stage === 'sunny') {
+      assert(snap.cloudVeil === 0, `Trời Nắng phải trong vắt cloudVeil === 0 tại ${s}s (hiện là ${snap.cloudVeil})`);
+    }
     assert(snap.cloudVeil >= 0 && snap.cloudVeil <= 1, `cloudVeil ngoài [0..1] tại ${s}s`);
     assert(snap.rainIntensity >= 0 && snap.rainIntensity <= 1, `rainIntensity ngoài [0..1] tại ${s}s`);
   }
@@ -1154,6 +1161,20 @@ function runFinalValidation(): void {
   const withStairsVal = validateArchitectBlueprint(elevatedWithStairs, [], 10);
   assert(withStairsVal.valid, `Validator phải PASS sau khi đặt cầu thang nối nền +1: ${withStairsVal.errors.join('; ')}`);
 
+  // Kiểm định Thế giới ảo Kiến trúc sư v3.1.1: Xóa trắng & cất đồ ngoài sàn/vướng cầu thang an toàn về Kho
+  const blankDraft = createBlankArchitectDraft(10, 1);
+  assert(Object.keys(blankDraft.tiles).length === 0 && blankDraft.tileBudget >= 150, 'createBlankArchitectDraft phải xóa sạch 0 ô và giữ đủ ngân sách');
+  const testFurn: PlacedFurniture[] = [
+    { uid: 'f_ok', itemId: 'table_vn_wood', gx: 2, gy: 2, rotation: 0 }, // nằm gọn nền +1 -> giữ
+    { uid: 'f_stair', itemId: 'chair_vn_wood', gx: 3, gy: 3, rotation: 0 }, // đè cầu thang -> cất về Kho
+    { uid: 'f_out', itemId: 'table_vn_wood', gx: 22, gy: 22, rotation: 0 }, // ngoài sàn -> cất về Kho
+  ];
+  const recRes = reconcileFurnitureWithArchitectLayout(elevatedWithStairs, testFurn, {});
+  assert(
+    recRes.kept.length === 1 && recRes.kept[0].uid === 'f_ok' && recRes.stashedCount === 2 && recRes.inventory['chair_vn_wood'] === 1 && recRes.inventory['table_vn_wood'] === 1,
+    `reconcileFurnitureWithArchitectLayout phải giữ 1 món hợp lệ và cất an toàn 2 món vướng/ngoài sàn về Kho (kept=${recRes.kept.length}, stashed=${recRes.stashedCount})`
+  );
+
   // 13b. Auto-migrate Save v5/v6 (v2.2.6 / v3.0.0) -> v7 (v3.1.0)
   const migratedFromV6 = applyPersistedPayloadToState(
     {
@@ -1201,9 +1222,19 @@ function runFinalValidation(): void {
     frames: Record<string, readonly unknown[]>;
     foodAnchors?: Record<string, readonly [number, number]>;
   };
-  assert(atlasData.version === '3.1.0', `atlases.json phải là version 3.1.0, hiện là ${atlasData.version ?? 'missing'}`);
+  assert(atlasData.version === '3.1.1', `atlases.json phải là version 3.1.1, hiện là ${atlasData.version ?? 'missing'}`);
   const foodAnchorCount = Object.keys(atlasData.foodAnchors ?? {}).length;
   assert(foodAnchorCount >= 180, `atlases.json thiếu foodAnchors 3D FoodSocket (hiện có ${foodAnchorCount})`);
+  for (const glassKey of [
+    'furn_counter_euro_glass_r0_glass',
+    'furn_counter_china_jade_r0_glass',
+    'furn_gacha_diamond_counter_r0_glass',
+    'furn_gacha_venice_counter_r0_glass',
+    'furn_counter_t5_crystal_line_r0_glass',
+    'plat_plat_fame_crystal_vitrine_r0_glass',
+  ]) {
+    assert(Boolean(atlasData.frames[glassKey]), `Thiếu sprite mặt kính tiền cảnh 2 lớp v3.1.1: ${glassKey}`);
+  }
   let highTotalBytes = 0;
   let medTotalBytes = 0;
   for (const sheetId of Object.keys(atlasData.sheets)) {
@@ -1237,8 +1268,8 @@ function runFinalValidation(): void {
   process.stdout.write(
     [
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
-      `- Blender Cycles AgX v3.1.0: ${v3Entries.length}/${v3Entries.length} assets audited_pass | ${foodAnchorCount} 3D FoodSockets | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
-      `- Chế độ Kiến trúc sư (+1 & Cầu thang): Quỹ ô mở rộng, A* cầu thang 3 bậc, Blueprint Validator & 5 Bản vẽ PASS`,
+      `- Blender Cycles AgX v3.1.1 (Bright Cozy Daylight + Anti-Grain): ${v3Entries.length}/${v3Entries.length} assets audited_pass | 2-Layer Glass Counters + ${foodAnchorCount} 3D FoodSockets | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
+      `- Thế giới Ảo Kiến trúc sư (Virtual Blueprint Studio): 28×28, Undo/Redo/Clear, Bóng mờ đồ cũ, A* cầu thang 3 bậc, Auto-Reconcile Kho & 5 Bản vẽ PASS`,
       `- Thời tiết & Chất lượng: Khóa 75% Nắng (540s) / 25% Mưa (180s) 4 pha mượt | Medium (1x, DPR<=2) & High (2x, DPR<=3) PASS`,
       `- Ghế bành T2–T5 & Nhân sự 20 NV: Chuẩn hóa 4 góc xoay + z-index | 20 mốc maxStaff (3 ➔ 20 NV) | 20 NV Shop PASS`,
       `- Thực đơn: 230 món cơ bản + 21 mùa + 18 Hòm + 1 Bạch Kim = 270 món (100% Blender Cycles 3D) PASS`,

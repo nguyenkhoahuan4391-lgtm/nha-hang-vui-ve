@@ -1,39 +1,9 @@
-import {
-  Calendar,
-  Coins,
-  Compass,
-  EyeOff,
-  Heart,
-  Maximize,
-  Minimize,
-  Settings,
-  Sparkles,
-  Star,
-  Volume2,
-  VolumeX,
-  Zap,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide-react';
+import { Calendar, Coins, Compass, EyeOff, Heart, Maximize, Minimize, Settings, Sparkles, Star, Volume2, VolumeX, Zap, ZoomIn, ZoomOut } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { MAX_DEBT_COINS } from '../constants/balance';
-import {
-  getActiveRealSeason,
-  getEffectiveVisualSeason,
-  getReunificationAnniversaryYears,
-  getSeasonBannerTitle,
-  getSeasonDef,
-} from '../engine/seasonEngine';
-import {
-  computeLuxuryScore,
-  gameActions,
-  getNextLevelExp,
-  useGameStore,
-} from '../store/useGameStore';
-import {
-  isCurrentlyFullscreen,
-  triggerCrossPlatformFullscreen,
-} from '../utils/fullscreen';
+import { getActiveRealSeason, getEffectiveVisualSeason, getReunificationAnniversaryYears, getSeasonBannerTitle, getSeasonDef } from '../engine/seasonEngine';
+import { computeLuxuryScore, gameActions, getNextLevelExp, useGameStore } from '../store/useGameStore';
+import { isCurrentlyFullscreen, triggerCrossPlatformFullscreen } from '../utils/fullscreen';
 import { ReviewHistoryPopover } from './ReviewHistoryPopover';
 
 // ============================================================================
@@ -65,6 +35,7 @@ export const TopHud: React.FC<TopHudProps> = ({
   const rushBoostUntil = useGameStore((s) => s.rushBoostUntil);
   const goldenHourUntil = useGameStore((s) => s.goldenHourUntil);
   const previewSeasonId = useGameStore((s) => s.previewSeasonId);
+  const architectMode = useGameStore((s) => s.architectMode);
   const luxury = useGameStore(computeLuxuryScore);
   const recentReviewsCount = useGameStore((s) => s.recentReviews.length);
   const [isFullscreen, setIsFullscreen] = useState(() => isCurrentlyFullscreen());
@@ -108,6 +79,33 @@ export const TopHud: React.FC<TopHudProps> = ({
       ? `${seasonDef.emoji} 30/4 (${getReunificationAnniversaryYears()} năm)`
       : `${seasonDef.emoji} ${seasonDef.shortName}`
     : 'Lễ hội';
+
+  if (architectMode) {
+    return (
+      <header className="pointer-events-none fixed top-0 inset-x-0 z-20 safe-top flex items-center justify-between gap-1.5">
+        <div
+          data-testid="virtual-studio-badge"
+          className="hud-bar-pill pointer-events-auto h-9.5 md:h-11 [@media(max-height:460px)]:h-8.5 flex items-center gap-1.5 bg-[#EFF6FF]/96 border-2 border-[#1E3A8A] rounded-xl md:rounded-2xl px-2.5 shadow-[0_3px_0_#1E3A8A]"
+        >
+          <Compass className="w-4 h-4 text-[#2563EB] shrink-0" />
+          <span className="font-extrabold text-xs sm:text-sm text-[#1E3A8A] whitespace-nowrap">
+            Thế Giới Ảo Kiến Trúc Sư
+          </span>
+          <span className="hidden sm:inline text-[11px] font-bold text-[#3B82F6] whitespace-nowrap">
+            • Quán thật đang tạm dừng an toàn
+          </span>
+        </div>
+        <div className="pointer-events-auto hud-bar-pill h-9.5 md:h-11 [@media(max-height:460px)]:h-8.5 flex items-center gap-0.5 bg-[#EFF6FF]/96 border-2 border-[#1E3A8A] rounded-xl px-1 shadow-[0_3px_0_#1E3A8A] shrink-0">
+          <HudIconBtn onClick={onZoomOut} label="Thu nhỏ bản vẽ" title="Thu nhỏ"><ZoomOut className="w-3.5 h-3.5" /></HudIconBtn>
+          <HudIconBtn onClick={onResetView} label="Căn giữa bản vẽ" title="Căn giữa"><Compass className="w-3.5 h-3.5" /></HudIconBtn>
+          <HudIconBtn onClick={onZoomIn} label="Phóng to bản vẽ" title="Phóng to"><ZoomIn className="w-3.5 h-3.5" /></HudIconBtn>
+          <HudIconBtn onClick={handleFullscreenClick} label="Bật tắt toàn màn hình" title="Toàn màn hình" dataAttr="hud-fullscreen">
+            {isFullscreen ? <Minimize className="w-3.5 h-3.5 text-[#16A34A]" /> : <Maximize className="w-3.5 h-3.5 text-[#2563EB]" />}
+          </HudIconBtn>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <>

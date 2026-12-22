@@ -52,14 +52,13 @@ export function evaluateWeatherAt(nowMs: number): WeatherSnapshot {
   const cycleSec = ((rawSec % WEATHER_CYCLE_TOTAL_SEC) + WEATHER_CYCLE_TOTAL_SEC) % WEATHER_CYCLE_TOTAL_SEC;
 
   if (cycleSec < WEATHER_SUNNY_DURATION_SEC) {
-    // 540s Nắng đẹp (75%)
-    const preCloud = smoothstep(WEATHER_SUNNY_DURATION_SEC - 14, WEATHER_SUNNY_DURATION_SEC, cycleSec);
+    // 540s Nắng đẹp trong trẻo tuyệt đối (75%) — 0 lớp phủ tối/xám mây mù!
     return {
       stage: 'sunny',
       isRaining: false,
       rainIntensity: 0,
-      cloudVeil: preCloud * 0.25,
-      sunWarmth: 1 - preCloud * 0.45,
+      cloudVeil: 0,
+      sunWarmth: 1,
       cycleSec,
     };
   }
@@ -141,16 +140,8 @@ interface SplashSlot {
   maxR: number;
 }
 
-interface DustMoteSlot {
-  nx: number;
-  ny: number;
-  phase: number;
-  size: number;
-}
-
 const MAX_RAIN_DROPS = 210;
 const MAX_SPLASHES = 44;
-const MAX_DUST_MOTES = 34;
 
 const rainPool: RainDropSlot[] = Array.from({ length: MAX_RAIN_DROPS }, (_, i) => ({
   nx: ((i * 73.13) % 100) / 100,
@@ -166,13 +157,6 @@ const splashPool: SplashSlot[] = Array.from({ length: MAX_SPLASHES }, (_, i) => 
   phase: (i * 0.173) % 1,
   speed: 1.35 + (i % 5) * 0.16,
   maxR: 6.5 + (i % 4) * 2.2,
-}));
-
-const dustPool: DustMoteSlot[] = Array.from({ length: MAX_DUST_MOTES }, (_, i) => ({
-  nx: ((i * 61.8) % 100) / 100,
-  ny: ((i * 41.3) % 100) / 100,
-  phase: i * 0.87,
-  size: 1.5 + (i % 3) * 0.85,
 }));
 
 export function updateAndRenderWeather(
@@ -208,10 +192,7 @@ export function updateAndRenderWeather(
     drawScreenRainStreaks(ctx, viewW, viewH, timeSec, snap.rainIntensity, cfg.rainDensityScale, qualityPreset === 'high');
   }
 
-  // 4. Khi Nắng rực rỡ (mức High): CHỈ giữ hạt bụi ánh sáng lấp lánh tinh tế — BỎ hoàn toàn dải màn sương trắng/vàng phủ toàn cảnh!
-  if (snap.sunWarmth > 0.25 && cfg.enableDustMotes) {
-    drawSunnyDustMotesHigh(ctx, viewW, viewH, timeSec, snap.sunWarmth);
-  }
+  // 4. v3.1.1: Trời Nắng (75% chu kỳ) trong vắt hoàn toàn — KHÔNG vẽ lớp phủ tối/xám hay hạt bụi mờ làm đục khung hình!
   return snap;
 }
 
@@ -291,23 +272,5 @@ function drawScreenRainStreaks(
     }
     ctx.stroke();
   }
-  ctx.restore();
-}
-
-function drawSunnyDustMotesHigh(
-  ctx: CanvasRenderingContext2D, viewW: number, viewH: number,
-  timeSec: number, sunWarmth: number
-): void {
-  ctx.save();
-  ctx.fillStyle = `rgba(255, 250, 214, ${(0.22 * sunWarmth).toFixed(3)})`;
-  ctx.beginPath();
-  for (let i = 0; i < MAX_DUST_MOTES; i++) {
-    const m = dustPool[i];
-    const x = ((m.nx + Math.sin(timeSec * 0.22 + m.phase) * 0.03 + 1) % 1) * viewW;
-    const y = ((m.ny - timeSec * 0.012 + 10) % 1) * viewH;
-    ctx.moveTo(x + m.size, y);
-    ctx.arc(x, y, m.size, 0, Math.PI * 2);
-  }
-  ctx.fill();
   ctx.restore();
 }

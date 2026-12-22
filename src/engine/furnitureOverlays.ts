@@ -65,7 +65,7 @@ export function renderFurnitureGameplayOverlay(
   if (catalog.category === 'counter') {
     const fx = footCx + (socket ? socket[0] : 0);
     const fy = footCy + (socket ? socket[1] : -33);
-    renderCounterOverlay(ctx, fx, fy, footCx, footCy, placed, timeSec, isHovered, isSeoulSpotlight);
+    renderCounterOverlay(ctx, fx, fy, footCx, footCy, placed, spriteId, timeSec, isHovered, isSeoulSpotlight);
     return;
   }
 
@@ -146,31 +146,39 @@ function renderCounterOverlay(
   footCx: number,
   footCy: number,
   placed: PlacedFurniture,
+  v3SpriteId: string,
   timeSec: number,
   isHovered: boolean,
   isSeoulSpotlight = false
 ): void {
   const cs = placed.counterState;
+  const glassFrontId = `${v3SpriteId}_glass`;
   if (!cs || !cs.recipeId || cs.servingsRemaining <= 0) {
+    // Vẫn vẽ lồng kính mặt trước khi quầy đang trống để khung tủ liền mạch 100%
+    drawV3Sprite(ctx, glassFrontId, footCx, footCy);
     if (isHovered) {
       drawStatusBubble(ctx, footCx, footCy - 56, 'Quầy trống', '#FFF8EC', '#7C5134');
     }
     return;
   }
   const recipe = RECIPE_MAP.get(cs.recipeId);
-  if (!recipe) return;
+  if (!recipe) {
+    drawV3Sprite(ctx, glassFrontId, footCx, footCy);
+    return;
+  }
 
-  // Bóng tiếp xúc elip mềm dưới đĩa ngay trên khay sứ FoodSocket 3D (BỎ hoàn toàn hình thang kính 2D cũ!)
-  drawDishContactShadow(ctx, foodX, foodY + 4, 15, 6.8);
-  drawDishOnWorldSurface(ctx, recipe, foodX, foodY, 34, false);
+  // Thứ tự kẹp 2 lớp v3.1.1: counter_back (đã vẽ) -> bóng đáy đĩa + món ăn bên trong -> counter_glass_front đè lên trên -> badge ở đáy chân quầy!
+  drawDishContactShadow(ctx, foodX, foodY + 3.5, 13.5, 6.0);
+  drawDishOnWorldSurface(ctx, recipe, foodX, foodY, 31, false);
+  drawV3Sprite(ctx, glassFrontId, footCx, footCy);
 
   const dishAura = resolveLuxuryAuraTier(recipe.gachaRarity, recipe.isAchievementExclusive);
   if (dishAura) {
     drawExclusiveDishCounterSparkles(ctx, dishAura, foodX, foodY + 6, timeSec);
   }
 
-  // Badge số đĩa gọn sát mép dưới mặt tiền quầy — tuyệt đối không đè lên món ăn!
-  drawStatusBubble(ctx, footCx, footCy + 4, `×${cs.servingsRemaining}`, '#3E2414', '#FEF3C7', '#F59E0B');
+  // Badge số đĩa gọn sát mép chân quầy phía dưới — tuyệt đối không che món hay che mặt kính!
+  drawStatusBubble(ctx, footCx, footCy + 8, `×${cs.servingsRemaining}`, '#4A2B18', '#FEF3C7', '#F59E0B');
   if (isSeoulSpotlight) {
     drawStatusBubble(ctx, footCx, foodY - 26, 'NEON ×2.5', '#1E1B4B', '#38BDF8', '#F43F5E');
   }

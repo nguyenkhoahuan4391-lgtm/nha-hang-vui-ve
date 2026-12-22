@@ -1,154 +1,96 @@
-import { CATALOG_MAP } from '../constants/starterData';
-import {
-  archTileKey,
-  cloneArchitectLayout,
-  countArchitectTiles,
-  createArchitectLayoutFromLegacySquare,
-  eraseArchitectTile,
-  floodFillArchitectFloor,
-  paintArchitectTile,
-  placeArchitectStair,
-  setArchitectEdgePartition,
-  setArchitectTileElevation,
-} from '../engine/architect/architectGrid';
+import { archTileKey, cloneArchitectLayout, countArchitectTiles, createArchitectLayoutFromLegacySquare, eraseArchitectTile, floodFillArchitectFloor, paintArchitectTile, placeArchitectStair, setArchitectEdgePartition, setArchitectTileElevation } from '../engine/architect/architectGrid';
+import { createBlankArchitectDraft, reconcileFurnitureWithArchitectLayout } from '../engine/architect/architectReconcile';
 import { validateArchitectBlueprint } from '../engine/architect/architectValidator';
 import { soundEngine } from '../engine/audio';
-import { getRotatedSpan } from '../engine/isoMath';
 import { invalidateWorldLayerCache } from '../engine/worldLayerCache';
-import type {
-  ArchitectBlueprint,
-  ArchitectEdgeSide,
-  ArchitectPartitionKind,
-  ArchitectRiserStyle,
-  ArchitectStairStyle,
-  ArchitectToolId,
-} from '../types/architect';
+import type { ArchitectBlueprint, ArchitectEdgeSide, ArchitectLayout, ArchitectPartitionKind, ArchitectRiserStyle, ArchitectStairStyle, ArchitectToolId } from '../types/architect';
 import { MAX_SAVED_BLUEPRINTS } from '../types/architect';
-import type { Direction, PlacedFurniture } from '../types/game';
+import type { Direction } from '../types/game';
 import type { GameStoreState } from './storeTypes';
 
-// ============================================================================
-// HÀNH ĐỘNG STORE CHO CHẾ ĐỘ KIẾN TRÚC SƯ V3.1.0 & 5 SLOT BẢN VẼ BLUEPRINT
-// ============================================================================
-
+const MAX_ARCHITECT_UNDO = 40;
 type StateGetter = () => GameStoreState;
-type StateSetter = (
-  updater: Partial<GameStoreState> | ((prev: GameStoreState) => GameStoreState),
-  skipSave?: boolean
-) => void;
+type StateSetter = (updater: Partial<GameStoreState> | ((prev: GameStoreState) => GameStoreState), skipSave?: boolean) => void;
 
 const TOOL_TO_EDGE_KIND: Partial<Record<ArchitectToolId, ArchitectPartitionKind>> = {
-  edge_wall: 'wall',
-  edge_half: 'half_wall',
-  edge_glass: 'glass',
-  edge_arch: 'arch',
-  edge_window: 'window',
-  edge_door: 'door_main',
+  edge_wall: 'wall', edge_half: 'half_wall', edge_glass: 'glass',
+  edge_arch: 'arch', edge_window: 'window', edge_door: 'door_main',
 };
 
-function stashOutOfBoundsFurniture(
-  layoutTiles: Readonly<Record<string, unknown>>,
-  furniture: readonly PlacedFurniture[],
-  inventory: Readonly<Record<string, number>>
-): { kept: PlacedFurniture[]; inventory: Record<string, number>; stashedCount: number } {
-  const kept: PlacedFurniture[] = [];
-  const nextInv: Record<string, number> = { ...inventory };
-  let stashedCount = 0;
-
-  for (const item of furniture) {
-    const meta = CATALOG_MAP.get(item.itemId);
-    if (!meta) {
-      kept.push(item);
-      continue;
-    }
-    const { spanX, spanY } = getRotatedSpan(meta.width, meta.depth, item.rotation);
-    let insideAll = true;
-    for (let dx = 0; dx < spanX; dx++) {
-      for (let dy = 0; dy < spanY; dy++) {
-        // Cho phép đồ đang nằm ngoài 4 hàng vỉa hè vẫn giữ nguyên nếu nằm dưới mặt tiền
-        const tx = item.gx + dx;
-        const ty = item.gy + dy;
-        if (!layoutTiles[archTileKey(tx, ty)] && ty < 28) {
-          insideAll = false;
-        }
-      }
-    }
-    if (insideAll) {
-      kept.push(item);
-    } else {
-      nextInv[item.itemId] = (nextInv[item.itemId] ?? 0) + 1;
-      stashedCount += 1;
-    }
-  }
-  return { kept, inventory: nextInv, stashedCount };
+function pushUndoSnapshot(stack: readonly ArchitectLayout[], prev: ArchitectLayout): ArchitectLayout[] {
+  const next = stack.length >= MAX_ARCHITECT_UNDO ? stack.slice(stack.length - MAX_ARCHITECT_UNDO + 1) : [...stack];
+  next.push(cloneArchitectLayout(prev));
+  return next;
 }
 
-export function createArchitectActions(
-  getState: StateGetter,
-  setState: StateSetter,
-  showToast: (msg: string) => void
-) {
+export function createArchitectActions(getState: StateGetter, setState: StateSetter, showToast: (msg: string) => void) {
   return {
     enterArchitectMode(): void {
       const st = getState();
-      const draft = cloneArchitectLayout(st.architectLayout);
-      setState(
-        {
-          architectMode: true,
-          architectDraft: draft,
-          architectFloorId: st.floorId,
-          architectWallId: st.wallId,
-          architectValidation: null,
-          buildMode: false,
-          activeModal: 'none',
-          inspectedFurnitureUid: null,
-          selectedStoveUid: null,
-          selectedPlacedUid: null,
-        },
-        true
-      );
-      showToast('Đã mở Chế độ Kiến trúc sư! Xóa ô sàn miễn phí 100%, hỗ trợ nền +1 & 5 Bản vẽ.');
+      setState({
+        architectMode: true, architectDraft: cloneArchitectLayout(st.architectLayout),
+        architectUndoStack: [], architectRedoStack: [], architectShowFurnitureGhost: false,
+        architectFloorId: st.floorId, architectWallId: st.wallId, architectValidation: null,
+        buildMode: false, activeModal: 'none', inspectedFurnitureUid: null, selectedStoveUid: null, selectedPlacedUid: null,
+      }, true);
+      showToast('Đã vào Thế giới Ảo Kiến trúc sư! Quán thật đang tạm dừng an toàn.');
     },
 
     cancelArchitectMode(): void {
-      setState({ architectMode: false, architectDraft: null, architectValidation: null }, true);
+      setState({
+        architectMode: false, architectDraft: null, architectUndoStack: [], architectRedoStack: [],
+        architectShowFurnitureGhost: false, architectValidation: null,
+      }, true);
       invalidateWorldLayerCache();
-      showToast('Đã hủy chỉnh sửa Kiến trúc sư.');
+      showToast('Đã hủy bản vẽ nháp và quay lại nhà hàng.');
     },
 
-    setArchitectTool(tool: ArchitectToolId): void {
-      setState({ architectTool: tool }, true);
+    toggleArchitectFurnitureGhost(): void { setState({ architectShowFurnitureGhost: !getState().architectShowFurnitureGhost }, true); },
+
+    undoArchitectDraft(): void {
+      const st = getState();
+      if (!st.architectMode || !st.architectDraft || st.architectUndoStack.length === 0) return;
+      setState({
+        architectDraft: st.architectUndoStack[st.architectUndoStack.length - 1],
+        architectUndoStack: st.architectUndoStack.slice(0, -1),
+        architectRedoStack: pushUndoSnapshot(st.architectRedoStack, st.architectDraft),
+        architectValidation: null,
+      }, true);
+      soundEngine.playSfx('place_item');
     },
 
-    setArchitectFloorId(floorId: string): void {
-      setState({ architectFloorId: floorId }, true);
+    redoArchitectDraft(): void {
+      const st = getState();
+      if (!st.architectMode || !st.architectDraft || st.architectRedoStack.length === 0) return;
+      setState({
+        architectDraft: st.architectRedoStack[st.architectRedoStack.length - 1],
+        architectUndoStack: pushUndoSnapshot(st.architectUndoStack, st.architectDraft),
+        architectRedoStack: st.architectRedoStack.slice(0, -1),
+        architectValidation: null,
+      }, true);
+      soundEngine.playSfx('place_item');
     },
 
-    setArchitectWallId(wallId: string): void {
-      setState({ architectWallId: wallId }, true);
+    clearArchitectDraft(): void {
+      const st = getState();
+      if (!st.architectMode || !st.architectDraft) return;
+      setState({
+        architectDraft: createBlankArchitectDraft(st.gridSize, st.architectDraft.revision),
+        architectUndoStack: pushUndoSnapshot(st.architectUndoStack, st.architectDraft),
+        architectRedoStack: [], architectValidation: null,
+      }, true);
+      soundEngine.playSfx('place_item');
+      showToast('Đã xóa trắng mặt bằng! Bạn có thể vẽ mới từ đầu hoặc bấm Hoàn tác.');
     },
 
-    setArchitectEdgeSide(side: ArchitectEdgeSide): void {
-      setState({ architectEdgeSide: side }, true);
-    },
-
-    toggleArchitectEdgeSide(): void {
-      const cur = getState().architectEdgeSide;
-      setState({ architectEdgeSide: cur === 'N' ? 'W' : 'N' }, true);
-    },
-
-    rotateArchitectStairDir(): void {
-      const nextDir = ((getState().architectStairDir + 1) % 4) as Direction;
-      setState({ architectStairDir: nextDir }, true);
-    },
-
-    setArchitectStairStyle(style: ArchitectStairStyle): void {
-      setState({ architectStairStyle: style }, true);
-    },
-
-    setArchitectRiserStyle(style: ArchitectRiserStyle): void {
-      setState({ architectRiserStyle: style }, true);
-    },
+    setArchitectTool(tool: ArchitectToolId): void { setState({ architectTool: tool }, true); },
+    setArchitectFloorId(floorId: string): void { setState({ architectFloorId: floorId }, true); },
+    setArchitectWallId(wallId: string): void { setState({ architectWallId: wallId }, true); },
+    setArchitectEdgeSide(side: ArchitectEdgeSide): void { setState({ architectEdgeSide: side }, true); },
+    toggleArchitectEdgeSide(): void { setState({ architectEdgeSide: getState().architectEdgeSide === 'N' ? 'W' : 'N' }, true); },
+    rotateArchitectStairDir(): void { setState({ architectStairDir: ((getState().architectStairDir + 1) % 4) as Direction }, true); },
+    setArchitectStairStyle(style: ArchitectStairStyle): void { setState({ architectStairStyle: style }, true); },
+    setArchitectRiserStyle(style: ArchitectRiserStyle): void { setState({ architectRiserStyle: style }, true); },
 
     applyArchitectToolAtTile(gx: number, gy: number): void {
       const st = getState();
@@ -190,14 +132,22 @@ export function createArchitectActions(
 
       if (nextDraft !== st.architectDraft) {
         soundEngine.playSfx('place_item');
-        setState({ architectDraft: nextDraft, architectValidation: null }, true);
+        setState(
+          {
+            architectDraft: nextDraft,
+            architectUndoStack: pushUndoSnapshot(st.architectUndoStack, st.architectDraft),
+            architectRedoStack: [],
+            architectValidation: null,
+          },
+          true
+        );
       }
     },
 
     runArchitectPreviewCheck(): void {
       const st = getState();
       if (!st.architectDraft) return;
-      const res = validateArchitectBlueprint(st.architectDraft, st.furniture, st.gridSize);
+      const res = validateArchitectBlueprint(st.architectDraft, [], st.gridSize);
       setState({ architectValidation: res }, true);
       if (res.valid) {
         soundEngine.playSfx('coin_gain');
@@ -210,14 +160,14 @@ export function createArchitectActions(
     validateAndApplyArchitectMode(): boolean {
       const st = getState();
       if (!st.architectDraft) return false;
-      const res = validateArchitectBlueprint(st.architectDraft, st.furniture, st.gridSize);
+      const res = validateArchitectBlueprint(st.architectDraft, [], st.gridSize);
       if (!res.valid) {
         setState({ architectValidation: res }, true);
         showToast(`Chưa thể lưu: ${res.errors[0]}`);
         return false;
       }
 
-      const stashed = stashOutOfBoundsFurniture(st.architectDraft.tiles, st.furniture, st.inventory);
+      const reconciled = reconcileFurnitureWithArchitectLayout(st.architectDraft, st.furniture, st.inventory);
       const committed = cloneArchitectLayout(st.architectDraft);
       committed.revision += 1;
 
@@ -225,16 +175,19 @@ export function createArchitectActions(
         architectLayout: committed,
         architectMode: false,
         architectDraft: null,
+        architectUndoStack: [],
+        architectRedoStack: [],
+        architectShowFurnitureGhost: false,
         architectValidation: null,
-        furniture: stashed.kept,
-        inventory: stashed.inventory,
+        furniture: reconciled.kept,
+        inventory: reconciled.inventory,
         layoutVersion: st.layoutVersion + 1,
       });
       invalidateWorldLayerCache();
       soundEngine.playSfx('fanfare');
       showToast(
-        stashed.stashedCount > 0
-          ? `Đã áp dụng thiết kế mới & cất an toàn ${stashed.stashedCount} món ngoài vùng vào Kho!`
+        reconciled.stashedCount > 0
+          ? `Đã áp dụng thiết kế mới & cất an toàn ${reconciled.stashedCount} món vướng/ngoài sàn vào Kho!`
           : 'Đã lưu & áp dụng thiết kế Kiến trúc sư thành công!'
       );
       return true;
@@ -245,7 +198,17 @@ export function createArchitectActions(
       const fresh = createArchitectLayoutFromLegacySquare(st.gridSize, st.floorId, st.wallId);
       fresh.customized = true;
       fresh.revision = (st.architectDraft?.revision ?? st.architectLayout.revision) + 1;
-      setState({ architectDraft: fresh, architectValidation: null }, true);
+      setState(
+        {
+          architectDraft: fresh,
+          architectUndoStack: st.architectDraft
+            ? pushUndoSnapshot(st.architectUndoStack, st.architectDraft)
+            : st.architectUndoStack,
+          architectRedoStack: [],
+          architectValidation: null,
+        },
+        true
+      );
       showToast('Đã đặt lại mặt bằng chuẩn hình vuông (chưa lưu áp dụng).');
     },
 
@@ -278,7 +241,18 @@ export function createArchitectActions(
       loaded.tileBudget = Math.max(loaded.tileBudget, st.architectLayout.tileBudget);
       loaded.customized = true;
       loaded.revision = (st.architectDraft?.revision ?? st.architectLayout.revision) + 1;
-      setState({ architectMode: true, architectDraft: loaded, architectValidation: null }, true);
+      setState(
+        {
+          architectMode: true,
+          architectDraft: loaded,
+          architectUndoStack: st.architectDraft
+            ? pushUndoSnapshot(st.architectUndoStack, st.architectDraft)
+            : st.architectUndoStack,
+          architectRedoStack: [],
+          architectValidation: null,
+        },
+        true
+      );
       soundEngine.playSfx('place_item');
       showToast(`Đã nạp Bản vẽ "${found.name}" vào bản nháp — bấm "Lưu & Áp dụng" để dùng!`);
     },

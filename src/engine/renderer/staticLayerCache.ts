@@ -23,12 +23,14 @@ const MAX_STATIC_TEX_H_MED = 1408;
 interface BakedWorldSurface {
   signature: string;
   source: ImageBitmap | CachedCanvas;
+  mipSource: ImageBitmap | CachedCanvas | null;
   isBitmap: boolean;
   originWx: number;
   originWy: number;
   worldW: number;
   worldH: number;
   bakeScale: number;
+  mipScale: number;
   pixelW: number;
   pixelH: number;
 }
@@ -37,8 +39,11 @@ let cachedSurface: BakedWorldSurface | null = null;
 let lastRebuildCount = 0;
 
 function releaseCachedSurface(): void {
-  if (cachedSurface?.isBitmap && 'close' in cachedSurface.source) {
-    (cachedSurface.source as ImageBitmap).close();
+  if (cachedSurface?.isBitmap) {
+    if ('close' in cachedSurface.source) (cachedSurface.source as ImageBitmap).close();
+    if (cachedSurface.mipSource && 'close' in cachedSurface.mipSource) {
+      (cachedSurface.mipSource as ImageBitmap).close();
+    }
   }
   cachedSurface = null;
 }
@@ -155,21 +160,38 @@ function rebuildStaticWorldSurface(
   }
 
   lastRebuildCount += 1;
+  // Tạo sẵn tầng Mipmap 0.5x bằng nội suy mịn high-quality -> zoom xa 16×16..46×46 mượt mịn tuyệt đối, 0 moiré!
+  const mipW = Math.max(32, Math.floor(pixelW * 0.5));
+  const mipH = Math.max(32, Math.floor(pixelH * 0.5));
+  const mipCanvas: CachedCanvas = useOffscreenForBitmap
+    ? new OffscreenCanvas(mipW, mipH)
+    : createOffscreenOrCanvas(mipW, mipH);
+  const mipCtx = mipCanvas.getContext('2d') as CanvasRenderingContext2D | null;
+  if (mipCtx) {
+    mipCtx.imageSmoothingEnabled = true;
+    mipCtx.imageSmoothingQuality = 'high';
+    mipCtx.drawImage(canvas, 0, 0, pixelW, pixelH, 0, 0, mipW, mipH);
+  }
+
   let source: ImageBitmap | CachedCanvas = canvas;
+  let mipSource: ImageBitmap | CachedCanvas | null = mipCanvas;
   let isBitmap = false;
   if (useOffscreenForBitmap && canvas instanceof OffscreenCanvas && typeof canvas.transferToImageBitmap === 'function') {
     source = canvas.transferToImageBitmap();
+    mipSource = mipCanvas instanceof OffscreenCanvas ? mipCanvas.transferToImageBitmap() : mipCanvas;
     isBitmap = true;
   }
   return {
     signature,
     source,
+    mipSource,
     isBitmap,
     originWx: bounds.minWx,
     originWy: bounds.minWy,
     worldW: bounds.worldW,
     worldH: bounds.worldH,
     bakeScale,
+    mipScale: bakeScale * (mipW / pixelW),
     pixelW,
     pixelH,
   };
@@ -223,12 +245,16 @@ export function drawStaticLayerSingleBlit(
   const localW = visX1 - visX0;
   const localH = visY1 - visY0;
 
+  const useMip = Boolean(surf.mipSource && cam.zoom * dpr < surf.bakeScale * 0.72);
+  const activeSrc = useMip && surf.mipSource ? surf.mipSource : surf.source;
+  const activeScale = useMip ? surf.mipScale : surf.bakeScale;
+
   ctx.drawImage(
-    surf.source,
-    localX * surf.bakeScale,
-    localY * surf.bakeScale,
-    localW * surf.bakeScale,
-    localH * surf.bakeScale,
+    activeSrc,
+    localX * activeScale,
+    localY * activeScale,
+    localW * activeScale,
+    localH * activeScale,
     visX0,
     visY0,
     localW,

@@ -8,47 +8,23 @@ import type { GraphicsQualityPreset } from '../../types/game';
 type RawAtlasFrame = readonly [string, number, number, number, number, number, number, number, number];
 type DrawableSource = ImageBitmap | HTMLImageElement;
 
-interface RawSheetInfo {
-  group: string;
-  w: number;
-  h: number;
-  highBytes: number;
-  medBytes: number;
-}
-
-interface RawAtlasIndex {
-  version: string;
-  sheets: Record<string, RawSheetInfo>;
-  frames: Record<string, RawAtlasFrame>;
-  foodAnchors?: Record<string, readonly [number, number]>;
-}
-
-export interface V3SpriteFrame {
-  sheetId: string;
-  ax: number;
-  ay: number;
-  w: number;
-  h: number;
-  lw: number;
-  lh: number;
-  px: number;
-  py: number;
-}
-
-interface SheetSlot {
-  highSrc: DrawableSource | null;
-  medSrc: DrawableSource | null;
-  highLoading: boolean;
-  medLoading: boolean;
-}
+interface RawSheetInfo { group: string; w: number; h: number; highBytes: number; medBytes: number; }
+interface RawAtlasIndex { version: string; sheets: Record<string, RawSheetInfo>; frames: Record<string, RawAtlasFrame>; foodAnchors?: Record<string, readonly [number, number]>; }
+export interface V3SpriteFrame { sheetId: string; ax: number; ay: number; w: number; h: number; lw: number; lh: number; px: number; py: number; }
+interface SheetSlot { highSrc: DrawableSource | null; highMipSrc: DrawableSource | null; medSrc: DrawableSource | null; medMipSrc: DrawableSource | null; highLoading: boolean; medLoading: boolean; }
 
 let activeTier: GraphicsQualityPreset = 'high';
+let currentRenderScale = 1.5;
 let indexData: RawAtlasIndex | null = null;
 let indexLoading = false;
 const frameMap = new Map<string, V3SpriteFrame>();
 const foodAnchorMap = new Map<string, readonly [number, number]>();
 const sheetSlots = new Map<string, SheetSlot>();
 const readyListeners = new Set<() => void>();
+
+export function setV3RenderScale(scale: number): void {
+  currentRenderScale = scale;
+}
 
 function notifyListeners(): void {
   for (const cb of readyListeners) cb();
@@ -117,6 +93,30 @@ export function initV3AtlasIndex(initialTier?: GraphicsQualityPreset): void {
     });
 }
 
+function buildHalfMipmapAsync(sheetId: string, tier: GraphicsQualityPreset, src: DrawableSource): void {
+  if (typeof createImageBitmap !== 'function') return;
+  const sw = src.width;
+  const sh = src.height;
+  if (sw < 64 || sh < 64) return;
+  void createImageBitmap(src, {
+    resizeWidth: Math.max(2, sw >> 1),
+    resizeHeight: Math.max(2, sh >> 1),
+    resizeQuality: 'high',
+  })
+    .then((mip) => {
+      const cur = sheetSlots.get(sheetId);
+      if (!cur) {
+        mip.close();
+        return;
+      }
+      if (tier === 'high') cur.highMipSrc = mip;
+      else cur.medMipSrc = mip;
+    })
+    .catch(() => {
+      // Trình duyệt không hỗ trợ resizeQuality -> dùng trực tiếp bản gốc
+    });
+}
+
 function storeDecodedSheet(sheetId: string, tier: GraphicsQualityPreset, src: DrawableSource): void {
   const cur = sheetSlots.get(sheetId);
   if (!cur) return;
@@ -127,6 +127,7 @@ function storeDecodedSheet(sheetId: string, tier: GraphicsQualityPreset, src: Dr
     cur.medSrc = src;
     cur.medLoading = false;
   }
+  buildHalfMipmapAsync(sheetId, tier, src);
   notifyListeners();
 }
 
@@ -134,7 +135,7 @@ function ensureSheetLoaded(sheetId: string, tier: GraphicsQualityPreset): void {
   if (typeof Image === 'undefined') return;
   let slot = sheetSlots.get(sheetId);
   if (!slot) {
-    slot = { highSrc: null, medSrc: null, highLoading: false, medLoading: false };
+    slot = { highSrc: null, highMipSrc: null, medSrc: null, medMipSrc: null, highLoading: false, medLoading: false };
     sheetSlots.set(sheetId, slot);
   }
   if (tier === 'high') {
@@ -195,12 +196,16 @@ function resolveDrawableSheet(sheetId: string): { img: DrawableSource; scaleDiv:
   ensureSheetLoaded(sheetId, activeTier);
   const slot = sheetSlots.get(sheetId);
   if (!slot) return null;
+  // Tự động chọn tầng Mipmap 0.5x khi zoom xa để triệt tiêu hoàn toàn hạt moiré/aliasing!
   if (activeTier === 'high') {
+    if (currentRenderScale < 0.92 && slot.highMipSrc) return { img: slot.highMipSrc, scaleDiv: 2 };
     if (slot.highSrc) return { img: slot.highSrc, scaleDiv: 1 };
     if (slot.medSrc) return { img: slot.medSrc, scaleDiv: 2 };
     return null;
   }
+  if (currentRenderScale < 0.56 && slot.medMipSrc) return { img: slot.medMipSrc, scaleDiv: 4 };
   if (slot.medSrc) return { img: slot.medSrc, scaleDiv: 2 };
+  if (slot.highMipSrc) return { img: slot.highMipSrc, scaleDiv: 2 };
   if (slot.highSrc) return { img: slot.highSrc, scaleDiv: 1 };
   return null;
 }

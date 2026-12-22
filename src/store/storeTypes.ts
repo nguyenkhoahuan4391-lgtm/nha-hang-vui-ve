@@ -111,11 +111,14 @@ export interface GameStoreState {
   activeModal: ActiveModalId;
   toastMessage: string | null;
   floatingTexts: FloatingText[];
-  // Chế độ Kiến trúc sư v3.1.0 (mặt bằng tự do 28×28, nền giật cấp +1 & 5 Bản vẽ)
+  // Chế độ Kiến trúc sư v3.1.1 (Thế giới ảo bản vẽ 28×28, nền giật cấp +1, Undo/Redo & 5 Bản vẽ)
   architectLayout: ArchitectLayout;
   savedBlueprints: ArchitectBlueprint[];
   architectMode: boolean;
   architectDraft: ArchitectLayout | null;
+  architectUndoStack: ArchitectLayout[];
+  architectRedoStack: ArchitectLayout[];
+  architectShowFurnitureGhost: boolean;
   architectTool: ArchitectToolId;
   architectFloorId: string;
   architectWallId: string;

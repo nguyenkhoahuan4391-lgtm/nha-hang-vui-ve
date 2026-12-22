@@ -3,7 +3,7 @@ import { canPlaceFurnitureAt, type GameStoreState } from '../store/useGameStore'
 import { ELEVATION_STEP_PX } from '../types/architect';
 import type { Direction, FloorHazard, FurnitureCatalogItem, PlacedFurniture, SceneAgent, SeasonId } from '../types/game';
 import { getTileElevation } from './architect/architectGrid';
-import { renderArchitectEditOverlay } from './architect/architectRenderer';
+import { renderVirtualBlueprintStudio } from './architect/virtualStudioRenderer';
 import type { CameraState } from './camera';
 import { drawChairFrontBackrestOverlay, getChairSeatAnchorOffset } from './chairOrientation';
 import { renderSceneAgent } from './characterRenderer';
@@ -12,6 +12,7 @@ import { renderBuildGhost, renderPlacedFurniture } from './furnitureRenderer';
 import { renderOutdoorGachaBooth } from './gachaBoothRenderer';
 import { renderFloorHazard } from './hazardRenderer';
 import { getGraphicsQualityConfig, resolveEffectiveAuraQuality } from './graphics/qualityPreset';
+import { setV3RenderScale } from './graphics/v3AtlasLoader';
 import { getFurnitureDepthKey, getRotatedSpan, gridToWorld, isWorldPointInViewport, tileCenterToWorld } from './isoMath';
 import type { RestaurantSimulation } from './sceneSimulation';
 import { drawSeasonalAmbientOverlayAndParticles, drawSeasonalWallTwinkleBulbs } from './seasonalAtmosphereRenderer';
@@ -140,9 +141,9 @@ function getSkyGradient(
   }
   const seasonDef = getSeasonDef(seasonId);
   const bg = ctx.createLinearGradient(0, 0, 0, viewH);
-  bg.addColorStop(0, seasonDef?.skyTop ?? '#DFF2BE');
-  bg.addColorStop(0.45, seasonDef?.skyMid ?? '#AED97E');
-  bg.addColorStop(1, seasonDef?.skyBottom ?? '#88BC5B');
+  bg.addColorStop(0, seasonDef?.skyTop ?? '#E9F8D2');
+  bg.addColorStop(0.45, seasonDef?.skyMid ?? '#C2EC98');
+  bg.addColorStop(1, seasonDef?.skyBottom ?? '#9BD16E');
   cachedSkyCtx = ctx;
   cachedSkyH = viewH;
   cachedSkySeason = sKey;
@@ -172,6 +173,15 @@ export function renderFullRestaurantScene(
   cam: CameraState, st: GameStoreState, sim: RestaurantSimulation,
   timeSec: number, nowMs: number, hoveredGachaBooth = false
 ): void {
+  // Đồng bộ bậc mipmap 1x/0.5x của bộ Atlas v3 theo zoom × DPR (khử hạt moiré khi nhìn toàn cảnh!)
+  setV3RenderScale(cam.zoom * dpr);
+
+  // Thế giới Ảo Kiến trúc sư v3.1.1: tách biệt hoàn toàn khỏi sàn quán đang hoạt động!
+  if (st.architectMode && st.architectDraft) {
+    renderVirtualBlueprintStudio(ctx, dpr, viewW, viewH, cam, st, timeSec);
+    return;
+  }
+
   const seasonId = getEffectiveVisualSeason(st.previewSeasonId);
   const isGoldenHour = st.goldenHourUntil > nowMs;
   const activeSpotlightUid =
@@ -196,13 +206,7 @@ export function renderFullRestaurantScene(
   );
   drawSeasonalWallTwinkleBulbs(ctx, st.gridSize, seasonId, timeSec, cam, viewW, viewH);
 
-  if (st.architectMode && st.architectDraft) {
-    renderArchitectEditOverlay(
-      ctx, st.architectDraft, cam, viewW, viewH, st.hoveredTile,
-      st.architectTool, st.architectEdgeSide, st.architectStairDir,
-      st.architectValidation?.blockedTiles ?? [], timeSec
-    );
-  } else if (st.buildMode || st.draft.mode !== 'none') {
+  if (st.buildMode || st.draft.mode !== 'none') {
     const draftCat = st.draft.mode !== 'none' && st.draft.itemId ? (CATALOG_MAP.get(st.draft.itemId)?.category ?? null) : null;
     renderBuildGridOverlay(ctx, st.gridSize, cam, viewW, viewH, draftCat);
   }

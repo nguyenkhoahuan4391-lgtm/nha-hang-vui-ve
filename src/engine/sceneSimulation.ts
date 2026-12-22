@@ -5,17 +5,15 @@ import type {
   CuisineId, FloorHazard, GridSize, OrderedDishItem, OwnerProfile,
   PlacedFurniture, SceneAgent, StaffMember, TableDiningSnapshot, TutorialStep,
 } from '../types/game';
-import {
-  createCustomerAgent, migrateAgentsOnGridResize, syncStaffSceneAgents,
-} from './agentFactory';
+import { createCustomerAgent, migrateAgentsOnGridResize, syncStaffSceneAgents } from './agentFactory';
 import { getArchitectTile } from './architect/architectGrid';
+import { relocateAgentsIntoArchitectLayout } from './architect/architectReconcile';
 import {
   countActiveMissingCravingCustomers, CRAVING_WAIT_DURATION_SEC,
   getStockedCuisineSet, rollCustomerCuisineCraving, tickSeatedCustomerCraving,
 } from './customerReviews';
 import {
-  computeChairFacingTowardTable, computeTableDiningSnapshot,
-  findAdjacentTable, rollCustomerWantedDishCount,
+  computeChairFacingTowardTable, computeTableDiningSnapshot, findAdjacentTable, rollCustomerWantedDishCount,
 } from './diningHelpers';
 import { buildNavigationGrid, type NavigationGrid, vectorToDirection } from './pathfinding';
 import { applyGalbiTableSharing } from './seoulMechanics';
@@ -94,12 +92,12 @@ export class RestaurantSimulation {
       .join(',')}`;
 
     if (this.lastLayoutVersion !== layoutVersion || this.lastArchitectRev !== archRev || sizeChanged || !this.navGrid) {
+      const archChanged = this.lastArchitectRev !== archRev;
       this.navGrid = buildNavigationGrid(gridSize, furniture, layoutVersion + archRev * 1000, undefined, architectLayout);
       this.lastLayoutVersion = layoutVersion;
       this.lastArchitectRev = archRev;
-      if (sizeChanged && this.agents.length > 0) {
-        this.agents = migrateAgentsOnGridResize(this.agents, prevGridSize, gridSize, furniture, this.navGrid);
-      }
+      if (sizeChanged && this.agents.length > 0) this.agents = migrateAgentsOnGridResize(this.agents, prevGridSize, gridSize, furniture, this.navGrid);
+      if (archChanged && architectLayout?.customized && this.agents.length > 0) relocateAgentsIntoArchitectLayout(this.agents, architectLayout, gridSize);
       repathAllWalkingAgents(this.navGrid, this.agents);
     }
     if (this.agents.length === 0 || staffSig !== this.lastStaffSignature) {

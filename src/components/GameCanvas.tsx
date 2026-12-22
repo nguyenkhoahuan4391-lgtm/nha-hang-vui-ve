@@ -1,10 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { KITCHEN_DEPTH, SIDEWALK_OUTDOOR_ROWS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
-import {
-  type CameraState, clampCameraToGrid, createCameraForGrid,
-  screenToWorld, worldToScreen, zoomCameraAtScreenPoint,
-} from '../engine/camera';
+import { type CameraState, clampCameraToGrid, createCameraForGrid, screenToWorld, worldToScreen, zoomCameraAtScreenPoint } from '../engine/camera';
 import { getUnlockedCuisineList } from '../engine/customerReviews';
 import { isWorldPointOnGachaBooth } from '../engine/gachaBoothRenderer';
 import { getGraphicsQualityConfig } from '../engine/graphics/qualityPreset';
@@ -65,19 +62,28 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const curSt = getGameState();
+      if ((e.ctrlKey || e.metaKey) && curSt.architectMode) {
+        const lk = e.key.toLowerCase();
+        if (lk === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) gameActions.redoArchitectDraft();
+          else gameActions.undoArchitectDraft();
+          return;
+        }
+        if (lk === 'y') {
+          e.preventDefault();
+          gameActions.redoArchitectDraft();
+          return;
+        }
+      }
       if (e.key === 'r' || e.key === 'R') {
         if (curSt.architectMode) {
           if (curSt.architectTool === 'place_stair') gameActions.rotateArchitectStairDir();
           else gameActions.toggleArchitectEdgeSide();
-        } else {
-          gameActions.rotateActiveSelectionOrDraft();
-        }
+        } else gameActions.rotateActiveSelectionOrDraft();
       } else if (e.key === 'Escape') {
         if (curSt.architectMode) gameActions.cancelArchitectMode();
-        else {
-          gameActions.cancelDraft();
-          gameActions.setInspectedFurniture(null);
-        }
+        else { gameActions.cancelDraft(); gameActions.setInspectedFurniture(null); }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -153,15 +159,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
           const sim = simRef.current;
           const nowWall = Date.now();
           const isGoldenHour = st.goldenHourUntil > nowWall;
-          if (st.appScreen === 'playing' && st.isPlayerInitialized) {
+          if (st.appScreen === 'playing' && st.isPlayerInitialized && !st.architectMode) {
             const veniceSpeedMult = getVeniceChandelierWalkSpeedMultiplier(st.furniture, st.awakenedDishes);
-            const unlockedCuisines = getUnlockedCuisineList(
-              st.level, st.recipeMastery, st.ownedGachaRecipes, st.ownedAchievementRecipes
-            );
+            const unlockedCuisines = getUnlockedCuisineList(st.level, st.recipeMastery, st.ownedGachaRecipes, st.ownedAchievementRecipes);
             sim.syncState(
               st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff,
-              isGoldenHour, veniceSpeedMult, unlockedCuisines, SIM_CALLBACKS.onReturnUndeliveredDishes,
-              st.architectLayout
+              isGoldenHour, veniceSpeedMult, unlockedCuisines, SIM_CALLBACKS.onReturnUndeliveredDishes, st.architectLayout
             );
             sim.update(dt, st.gridSize, st.furniture, st.floorHazards, st.popularity, st.tutorialStep, st.rushBoostUntil > nowWall, isGoldenHour, SIM_CALLBACKS);
           }

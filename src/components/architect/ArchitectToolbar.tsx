@@ -1,19 +1,4 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  Compass,
-  Eraser,
-  FolderKanban,
-  Grid2x2,
-  PaintBucket,
-  Paintbrush,
-  RotateCw,
-  ShieldCheck,
-  Trees,
-  UtensilsCrossed,
-  X,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Compass, Eraser, Eye, EyeOff, FolderKanban, Grid2x2, PaintBucket, Paintbrush, Redo2, RotateCw, ShieldCheck, Trash2, Trees, Undo2, UtensilsCrossed, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { CATALOG_MAP } from '../../constants/starterData';
 import { countArchitectTiles } from '../../engine/architect/architectGrid';
@@ -65,8 +50,12 @@ export const ArchitectToolbar: React.FC = () => {
   const validation = useGameStore((s) => s.architectValidation);
   const ownedSurfaces = useGameStore((s) => s.ownedSurfaces);
   const blueprintsCount = useGameStore((s) => s.savedBlueprints.length);
+  const undoCount = useGameStore((s) => s.architectUndoStack.length);
+  const redoCount = useGameStore((s) => s.architectRedoStack.length);
+  const showGhost = useGameStore((s) => s.architectShowFurnitureGhost);
 
   const [bpOpen, setBpOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const ownedFloors = useMemo(() => {
     return ownedSurfaces
@@ -149,6 +138,64 @@ export const ArchitectToolbar: React.FC = () => {
 
           <button
             type="button"
+            data-testid="architect-undo-btn"
+            disabled={undoCount === 0}
+            title="Hoàn tác (Ctrl+Z)"
+            onClick={() => { setConfirmClear(false); gameActions.undoArchitectDraft(); }}
+            className="px-2 py-0.5 rounded-lg bg-white hover:bg-[#F3F4F6] disabled:opacity-40 disabled:cursor-not-allowed text-[#4A2E1B] border border-[#5C3A21]/60 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+            Hoàn tác
+          </button>
+
+          <button
+            type="button"
+            data-testid="architect-redo-btn"
+            disabled={redoCount === 0}
+            title="Làm lại (Ctrl+Y)"
+            onClick={() => { setConfirmClear(false); gameActions.redoArchitectDraft(); }}
+            className="px-2 py-0.5 rounded-lg bg-white hover:bg-[#F3F4F6] disabled:opacity-40 disabled:cursor-not-allowed text-[#4A2E1B] border border-[#5C3A21]/60 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+            Làm lại
+          </button>
+
+          <button
+            type="button"
+            data-testid="architect-clear-btn"
+            onClick={() => {
+              if (!confirmClear) { setConfirmClear(true); return; }
+              setConfirmClear(false);
+              gameActions.clearArchitectDraft();
+            }}
+            onMouseLeave={() => setConfirmClear(false)}
+            className={`px-2 py-0.5 rounded-lg border text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0 ${
+              confirmClear
+                ? 'bg-[#DC2626] text-white border-[#4A2E1B]'
+                : 'bg-[#FFF1F2] hover:bg-[#FFE4E6] text-[#BE123C] border-[#E11D48]/60'
+            }`}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            {confirmClear ? 'Bấm nữa để xóa trắng!' : 'Xóa trắng'}
+          </button>
+
+          <button
+            type="button"
+            data-testid="architect-ghost-toggle"
+            onClick={() => gameActions.toggleArchitectFurnitureGhost()}
+            title="Bật/tắt bóng mờ vị trí nội thất cũ để dễ căn tường"
+            className={`px-2 py-0.5 rounded-lg border text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0 ${
+              showGhost
+                ? 'bg-[#2563EB] text-white border-[#1E3A8A]'
+                : 'bg-[#F8FAFC] hover:bg-[#E2E8F0] text-[#334155] border-[#94A3B8]'
+            }`}
+          >
+            {showGhost ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            Bóng mờ đồ cũ
+          </button>
+
+          <button
+            type="button"
             data-testid="architect-blueprints-btn"
             onClick={() => setBpOpen(true)}
             className="px-2 py-0.5 rounded-lg bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#5B21B6] border border-[#7C3AED] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
@@ -184,7 +231,7 @@ export const ArchitectToolbar: React.FC = () => {
             className="px-2 py-0.5 rounded-lg bg-[#FEE2E2] hover:bg-[#FECACA] text-[#B91C1C] border border-[#DC2626] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
-            Hủy
+            Hủy & Quay lại
           </button>
         </div>
 

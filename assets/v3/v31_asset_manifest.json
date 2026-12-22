@@ -1,7 +1,7 @@
 {
   "version": "3.1.0",
   "style": "AgX Medium High Contrast + PBR Wood/Marble/Glass + Compositor Albedo/Normal Denoise + Crisp #2E1C14 LineArt",
-  "updatedAt": "2026-12-22T16:02:53.310002",
+  "updatedAt": "2026-12-22T17:28:49.040702",
   "assets": {
     "arch_floor_vn_terracotta": {
       "lot": 1,
@@ -1393,8 +1393,8 @@
       "logicalW": 128.0,
       "logicalH": 144.0,
       "pivotX": 64.0,
-      "pivotY": 103.26,
-      "samples": 56,
+      "pivotY": 102.18,
+      "samples": 40,
       "foodAnchor": [
         0.0,
         -33.14
@@ -1408,8 +1408,8 @@
       "logicalW": 128.0,
       "logicalH": 144.0,
       "pivotX": 64.0,
-      "pivotY": 103.26,
-      "samples": 56,
+      "pivotY": 102.18,
+      "samples": 40,
       "foodAnchor": [
         0.0,
         -33.14
@@ -1423,8 +1423,8 @@
       "logicalW": 128.0,
       "logicalH": 144.0,
       "pivotX": 64.0,
-      "pivotY": 103.26,
-      "samples": 56,
+      "pivotY": 102.18,
+      "samples": 40,
       "foodAnchor": [
         0.0,
         -33.14
@@ -1438,8 +1438,8 @@
       "logicalW": 128.0,
       "logicalH": 144.0,
       "pivotX": 64.0,
-      "pivotY": 103.26,
-      "samples": 56,
+      "pivotY": 102.18,
+      "samples": 40,
       "foodAnchor": [
         0.0,
         -33.14
@@ -8652,7 +8652,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -8697,7 +8697,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -8897,7 +8897,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -8942,7 +8942,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9218,7 +9218,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9233,7 +9233,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9248,7 +9248,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9263,7 +9263,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9463,7 +9463,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9478,7 +9478,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9493,7 +9493,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9508,7 +9508,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9784,7 +9784,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9799,7 +9799,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9814,7 +9814,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -9829,7 +9829,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -10062,7 +10062,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -10107,7 +10107,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -11071,7 +11071,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11086,7 +11086,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11101,7 +11101,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11116,7 +11116,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11317,7 +11317,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11362,7 +11362,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11437,7 +11437,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11452,7 +11452,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11467,7 +11467,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11482,7 +11482,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11568,7 +11568,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11613,7 +11613,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11688,7 +11688,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11703,7 +11703,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11718,7 +11718,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11733,7 +11733,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11808,7 +11808,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11823,7 +11823,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11838,7 +11838,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11853,7 +11853,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -11939,7 +11939,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -11984,7 +11984,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -12305,7 +12305,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -12320,7 +12320,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -12335,7 +12335,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -12350,7 +12350,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -12628,7 +12628,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -12673,7 +12673,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13027,7 +13027,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13042,7 +13042,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13057,7 +13057,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13072,7 +13072,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13350,7 +13350,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13395,7 +13395,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13716,7 +13716,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13731,7 +13731,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13746,7 +13746,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13761,7 +13761,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -13989,7 +13989,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14004,7 +14004,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14019,7 +14019,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14034,7 +14034,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14120,7 +14120,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14135,7 +14135,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14150,7 +14150,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14165,7 +14165,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14251,7 +14251,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14266,7 +14266,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14281,7 +14281,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14296,7 +14296,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 24,
+      "samples": 22,
       "foodAnchor": [
         0.0,
         -32.6
@@ -14769,7 +14769,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -14784,7 +14784,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -14799,7 +14799,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -14814,7 +14814,7 @@
       "logicalH": 128.0,
       "pivotX": 56.0,
       "pivotY": 93.1,
-      "samples": 28,
+      "samples": 26,
       "foodAnchor": [
         0.0,
         -33.1
@@ -15480,6 +15480,918 @@
         0.0,
         -32.07
       ]
+    },
+    "furn_counter_vn_bamboo_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_vn_bamboo_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_vn_carved_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_vn_carved_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sakura_sushi_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sakura_sushi_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sakura_lacquer_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sakura_lacquer_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sakura_lacquer_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sakura_lacquer_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_china_red_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_china_red_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_china_jade_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_china_jade_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_china_jade_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_china_jade_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_euro_glass_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_euro_glass_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_euro_glass_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_euro_glass_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_euro_patisserie_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_euro_patisserie_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_euro_patisserie_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_euro_patisserie_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sea_tiki_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sea_tiki_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sea_ice_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sea_ice_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sea_ice_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sea_ice_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_festive_gift_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_festive_gift_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_festive_spring_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_festive_spring_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_festive_spring_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_festive_spring_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t3_marble_display_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t3_marble_display_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t3_marble_display_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t3_marble_display_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t4_grand_buffet_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t4_grand_buffet_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t4_grand_buffet_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t4_grand_buffet_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t5_crystal_line_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t5_crystal_line_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t5_crystal_line_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t5_crystal_line_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_r2_counter_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_r2_counter_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_r2_counter_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_r2_counter_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_g2_counter_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_g2_counter_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_g2_counter_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_g2_counter_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_santorini_counter_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_santorini_counter_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_venice_counter_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_venice_counter_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_venice_counter_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_venice_counter_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_morocco_counter_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_morocco_counter_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_diamond_counter_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_diamond_counter_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_diamond_counter_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_diamond_counter_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_ach_platinum_counter_r0_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_ach_platinum_counter_r0_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_ach_platinum_counter_r2_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_ach_platinum_counter_r2_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "plat_plat_fame_crystal_vitrine_r0_glass": {
+      "lot": 5,
+      "atlasGroup": "lot5_platinum",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_5\\plat_plat_fame_crystal_vitrine_r0_glass.png",
+      "logicalW": 128.0,
+      "logicalH": 144.0,
+      "pivotX": 64.0,
+      "pivotY": 102.18,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "plat_plat_fame_crystal_vitrine_r2_glass": {
+      "lot": 5,
+      "atlasGroup": "lot5_platinum",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_5\\plat_plat_fame_crystal_vitrine_r2_glass.png",
+      "logicalW": 128.0,
+      "logicalH": 144.0,
+      "pivotX": 64.0,
+      "pivotY": 102.18,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_vn_bamboo_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_vn_bamboo_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_vn_carved_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_vn_carved_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sakura_sushi_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sakura_sushi_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sakura_lacquer_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sakura_lacquer_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sakura_lacquer_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sakura_lacquer_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_china_red_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_china_red_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_china_jade_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_china_jade_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_china_jade_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_china_jade_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_euro_glass_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_euro_glass_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_euro_glass_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_euro_glass_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_euro_patisserie_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_euro_patisserie_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_euro_patisserie_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_euro_patisserie_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sea_tiki_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sea_tiki_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sea_ice_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sea_ice_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_sea_ice_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_sea_ice_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_festive_gift_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_festive_gift_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_festive_spring_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_festive_spring_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_festive_spring_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_festive_spring_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t3_marble_display_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t3_marble_display_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t3_marble_display_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t3_marble_display_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t4_grand_buffet_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t4_grand_buffet_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t4_grand_buffet_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t4_grand_buffet_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t5_crystal_line_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t5_crystal_line_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_counter_t5_crystal_line_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_kitchen",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_counter_t5_crystal_line_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_r2_counter_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_r2_counter_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_r2_counter_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_r2_counter_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_g2_counter_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_g2_counter_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_g2_counter_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_g2_counter_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_santorini_counter_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_santorini_counter_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_venice_counter_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_venice_counter_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_venice_counter_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_venice_counter_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_morocco_counter_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_morocco_counter_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_diamond_counter_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_diamond_counter_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_gacha_diamond_counter_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_gacha_diamond_counter_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_ach_platinum_counter_r1_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_ach_platinum_counter_r1_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "furn_ach_platinum_counter_r3_glass": {
+      "lot": 3,
+      "atlasGroup": "lot3_excl",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_ach_platinum_counter_r3_glass.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 93.1,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "plat_plat_fame_crystal_vitrine_r1_glass": {
+      "lot": 5,
+      "atlasGroup": "lot5_platinum",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_5\\plat_plat_fame_crystal_vitrine_r1_glass.png",
+      "logicalW": 128.0,
+      "logicalH": 144.0,
+      "pivotX": 64.0,
+      "pivotY": 102.18,
+      "samples": 16,
+      "isGlassOverlay": true
+    },
+    "plat_plat_fame_crystal_vitrine_r3_glass": {
+      "lot": 5,
+      "atlasGroup": "lot5_platinum",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_5\\plat_plat_fame_crystal_vitrine_r3_glass.png",
+      "logicalW": 128.0,
+      "logicalH": 144.0,
+      "pivotX": 64.0,
+      "pivotY": 102.18,
+      "samples": 16,
+      "isGlassOverlay": true
     }
   }
 }

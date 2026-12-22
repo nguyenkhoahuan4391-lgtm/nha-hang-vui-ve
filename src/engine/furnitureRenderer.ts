@@ -166,7 +166,9 @@ export function renderBuildGhost(
   ctx.save();
   ctx.globalAlpha = isValid ? 0.85 : 0.48;
   const v3GhostId = resolveFurnitureV3SpriteId(catalog, rotation);
-  if (!drawV3Sprite(ctx, v3GhostId, footCx, footCy) && !drawScultaFurnitureTrimmed(ctx, catalog, rotation, drawX, drawY)) {
+  if (drawV3Sprite(ctx, v3GhostId, footCx, footCy)) {
+    if (catalog.category === 'counter') drawV3Sprite(ctx, `${v3GhostId}_glass`, footCx, footCy);
+  } else if (!drawScultaFurnitureTrimmed(ctx, catalog, rotation, drawX, drawY)) {
     const spriteKey = `furn_v213:${catalog.id}:rot${rotation}`;
     const sprite = getCachedSprite(spriteKey, SPRITE_W * SPRITE_HI_DPI, SPRITE_H * SPRITE_HI_DPI, (sCtx) => {
       sCtx.save();
