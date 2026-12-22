@@ -206,7 +206,7 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v3.1.2', `version releaseNotes phải là v3.1.2, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.version === 'v3.1.3', `version releaseNotes phải là v3.1.3, hiện là ${LATEST_RELEASE.version}`);
   assert(LATEST_RELEASE.date === '22/12/2026', `date releaseNotes phải là 22/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
     LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
@@ -1041,7 +1041,9 @@ function runFinalValidation(): void {
       `Sai ánh xạ 4 góc xoay cho ${chairVar}`
     );
     const seatAnchor = getChairSeatAnchorOffset(chairVar, 0);
-    assert(seatAnchor.dx > 0 && seatAnchor.dy < 4, `Tọa độ neo ngồi cho ${chairVar} phải chuẩn đệm cao`);
+    const rearAnchor = getChairSeatAnchorOffset(chairVar, 2);
+    assert(Math.abs(seatAnchor.dx) <= 4 && seatAnchor.dy <= -12, `Tọa độ neo ngồi hướng quay về camera cho ${chairVar} phải nâng mặt Chibi trên bàn`);
+    assert(Math.abs(rearAnchor.dx) <= 4 && rearAnchor.dy <= -8, `Tọa độ neo ngồi hướng quay lưng camera cho ${chairVar} phải khớp tâm đệm chair_base`);
   }
   assert(resolveNormalizedFurnitureSpriteRotation('wood_chair', 0) === 0, 'Ghế gỗ cơ bản giữ nguyên góc xoay');
 
@@ -1106,17 +1108,24 @@ function runFinalValidation(): void {
 
   const medCfg = getGraphicsQualityConfig('medium');
   const highCfg = getGraphicsQualityConfig('high');
+  const ultraCfg = getGraphicsQualityConfig('ultra');
   assert(
-    medCfg.atlasTier === 'medium' && medCfg.maxDpr === 2.0 && !medCfg.enableSunbeams && !medCfg.enableFoodSteam,
-    'Preset Medium phải dùng atlas 1x, maxDpr 2.0, tắt tia nắng/khói'
+    medCfg.atlasTier === 'medium' && medCfg.maxDpr === 2.0 && !medCfg.enableSunbeams && !medCfg.enableFoodSteam && !medCfg.enableWebglPost,
+    'Preset Medium phải dùng atlas 1x, maxDpr 2.0, tắt WebGL2/tia nắng/khói'
   );
   assert(
-    highCfg.atlasTier === 'high' && highCfg.maxDpr === 3.0 && highCfg.enableSunbeams && highCfg.enableFoodSteam,
-    'Preset High phải dùng atlas 2x, maxDpr 3.0, bật tia nắng/khói'
+    highCfg.atlasTier === 'high' && highCfg.maxDpr === 3.0 && highCfg.enableSunbeams && highCfg.enableFoodSteam && !highCfg.enableWebglPost,
+    'Preset High phải dùng atlas 2x, maxDpr 3.0, bật tia nắng/khói, tắt WebGL2'
   );
   assert(
-    resolveEffectiveAuraQuality('medium', 'high') === 'compact' && resolveEffectiveAuraQuality('high', 'high') === 'high',
-    'resolveEffectiveAuraQuality phải giới hạn Medium xuống compact và giữ High đầy đủ'
+    ultraCfg.atlasTier === 'high' && ultraCfg.maxDpr === 3.0 && ultraCfg.enableWebglPost && ultraCfg.isUltraDensity,
+    'Preset Ultra phải dùng atlas 2x, maxDpr 3.0, bật WebGL2 Post-Processing & mật độ Living World/Aura Ultra'
+  );
+  assert(
+    resolveEffectiveAuraQuality('medium', 'high') === 'compact' &&
+      resolveEffectiveAuraQuality('high', 'high') === 'high' &&
+      resolveEffectiveAuraQuality('ultra', 'high') === 'high',
+    'resolveEffectiveAuraQuality phải giới hạn Medium xuống compact và giữ High/Ultra đầy đủ'
   );
 
   // 13a. Chế độ Kiến trúc sư: Nền giật cấp +1, Cầu thang A*, Blueprint Validator & 5 Bản vẽ
@@ -1223,7 +1232,17 @@ function runFinalValidation(): void {
     frames: Record<string, readonly unknown[]>;
     foodAnchors?: Record<string, readonly [number, number]>;
   };
-  assert(atlasData.version === '3.1.2', `atlases.json phải là version 3.1.2, hiện là ${atlasData.version ?? 'missing'}`);
+  assert(atlasData.version === '3.1.3', `atlases.json phải là version 3.1.3, hiện là ${atlasData.version ?? 'missing'}`);
+  for (const chairBackKey of [
+    'furn_chair_vn_wood_r2_back',
+    'furn_chair_vn_wood_r3_back',
+    'furn_chair_t3_alabaster_r2_back',
+    'furn_chair_t4_velvet_grand_r2_back',
+    'furn_chair_t4_velvet_grand_r3_back',
+    'furn_chair_t5_diamond_velvet_r3_back',
+  ]) {
+    assert(Boolean(atlasData.frames[chairBackKey]), `Thiếu sprite tựa lưng Blender 2 lớp v3.1.3: ${chairBackKey}`);
+  }
   // Kiểm định Living World VFX v3.1.2 tự nhận diện mọi Đài phun nước / Hồ Koi / Tượng băng
   const fountainMeta = CATALOG_MAP.get('plat_fame_jade_fountain');
   const lionMeta = CATALOG_MAP.get('gacha_fountain_lion');
@@ -1279,9 +1298,9 @@ function runFinalValidation(): void {
   process.stdout.write(
     [
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
-      `- Blender Cycles AgX v3.1.2 (Full HD Sharp 256-384px Q=94 + Crystal Glass + Living World): ${v3Entries.length}/${v3Entries.length} assets audited_pass | 2-Layer Crystal Counters + World UI Pass + ${foodAnchorCount} 3D FoodSockets | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
+      `- Blender Cycles AgX v3.1.3 (Full HD 256-384px Q=94 + 2-Layer Chairs + Full-Body Star Auras + Ultra WebGL2 GPU): ${v3Entries.length}/${v3Entries.length} assets audited_pass | 16 Chairs 2-Layer Split + Crystal Counters + ${foodAnchorCount} 3D FoodSockets | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
       `- Thế giới Ảo Kiến trúc sư (Virtual Blueprint Studio): 28×28, Undo/Redo/Clear, Bóng mờ đồ cũ, A* cầu thang 3 bậc, Auto-Reconcile Kho & 5 Bản vẽ PASS`,
-      `- Thời tiết & Chất lượng: Khóa 75% Nắng (540s) / 25% Mưa (180s) 4 pha mượt | Medium (1x, DPR<=2) & High (2x, DPR<=3) PASS`,
+      `- Thời tiết & 3 Mức Đồ Họa: Khóa 75% Nắng (540s) / 25% Mưa (180s) 4 pha mượt | Medium (1x) / High (Full HD) / Ultra (WebGL2 Bloom+CAS+Sunbeams) PASS`,
       `- Ghế bành T2–T5 & Nhân sự 20 NV: Chuẩn hóa 4 góc xoay + z-index | 20 mốc maxStaff (3 ➔ 20 NV) | 20 NV Shop PASS`,
       `- Thực đơn: 230 món cơ bản + 21 mùa + 18 Hòm + 1 Bạch Kim = 270 món (100% Blender Cycles 3D) PASS`,
       `- Thành tựu & Danh vọng: 90 mốc (8 tab, 20 Thử thách Danh vọng) | 6 Quà Bạch Kim | 6 Preset Hào Quang 2.5D PASS`,

@@ -310,7 +310,7 @@ def pack_dual_tier_webp_atlases(
         groups.setdefault(grp, []).append((aid, meta))
 
     atlas_index: dict = {
-        "version": "3.1.2",
+        "version": "3.1.3",
         "sheets": {},
         "frames": {},
         "foodAnchors": {},
@@ -453,13 +453,13 @@ def pack_dual_tier_webp_atlases(
                 "highBytes": hb,
                 "medBytes": mb,
             }
-            print(f"[ATLAS v3.1.2] {sheet_id}: {sw}x{sh} ({len(page['items'])} sprites) | High={hb/1024:.1f}KB | Med={mb/1024:.1f}KB")
+            print(f"[ATLAS v3.1.3] {sheet_id}: {sw}x{sh} ({len(page['items'])} sprites) | High={hb/1024:.1f}KB | Med={mb/1024:.1f}KB")
 
     idx_path = os.path.join(PUBLIC_V3_DIR, "atlases.json")
     with open(idx_path, "w", encoding="utf-8") as f:
         json.dump(atlas_index, f, separators=(",", ":"))
     print(
-        f"[ATLAS PACK v3.1.2 COMPLETE] {len(atlas_index['frames'])} sprites ({len(atlas_index['foodAnchors'])} foodAnchors) "
+        f"[ATLAS PACK v3.1.3 COMPLETE] {len(atlas_index['frames'])} sprites ({len(atlas_index['foodAnchors'])} foodAnchors) "
         f"in {len(atlas_index['sheets'])} sheets | High={total_high_bytes/1048576:.2f}MB | Medium={total_med_bytes/1048576:.2f}MB"
     )
 

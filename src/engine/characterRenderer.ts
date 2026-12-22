@@ -106,7 +106,8 @@ export function renderSceneAgent(
   camZoom = 1,
   seatAnchor?: ChairSeatAnchorOffset,
   orbitalAuraPreset: OrbitalAuraPresetId | null = null,
-  orbitalAuraQuality: OrbitalAuraQuality = 'high'
+  orbitalAuraQuality: OrbitalAuraQuality = 'high',
+  isUltraDensity = false
 ): void {
   const world = tileCenterToWorld(agent.gx + offsetGx, agent.gy + offsetGy);
   const elevY = agent.zOffset ?? 0;
@@ -139,7 +140,8 @@ export function renderSceneAgent(
       bodyY,
       timeSec,
       camZoom,
-      orbitalAuraQuality
+      orbitalAuraQuality,
+      isUltraDensity
     );
   } else if (staffAuraTier) {
     drawExclusiveStaffLuxuryAura(ctx, staffAuraTier, baseX, groundY + 4, timeSec);
@@ -197,7 +199,7 @@ export function renderSceneAgent(
   ctx.restore();
 
   if (orbitalAuraPreset && orbitalAuraQuality !== 'off') {
-    drawOrbitalAuraFront(ctx, orbitalAuraPreset, baseX, groundY + 4, timeSec, camZoom, orbitalAuraQuality);
+    drawOrbitalAuraFront(ctx, orbitalAuraPreset, baseX, groundY + 4, timeSec, camZoom, orbitalAuraQuality, isUltraDensity);
   }
 
   if (agent.kind === 'owner') {

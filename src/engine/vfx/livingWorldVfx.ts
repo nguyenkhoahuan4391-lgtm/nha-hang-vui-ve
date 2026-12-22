@@ -35,7 +35,7 @@ interface ButterflySlot {
   wingColor: string;
 }
 
-const LEAF_POOL_COUNT = 16;
+const LEAF_POOL_COUNT = 18;
 const LEAF_COLORS = ['#86EFAC', '#4ADE80', '#FDE047', '#F9A8D4', '#A3E635'] as const;
 
 const leafPool: readonly DriftLeafSlot[] = Array.from({ length: LEAF_POOL_COUNT }, (_, i) => ({
@@ -53,6 +53,8 @@ const BUTTERFLY_POOL: readonly ButterflySlot[] = [
   { homeOffsetGx: -3.2, homeOffsetGy: 2.2, radiusX: 52, radiusY: 26, speed: 0.85, phase: 0.4, wingColor: '#FDE047' },
   { homeOffsetGx: 2.8, homeOffsetGy: -2.4, radiusX: 48, radiusY: 24, speed: 0.96, phase: 2.3, wingColor: '#F9A8D4' },
   { homeOffsetGx: 3.1, homeOffsetGy: 3.8, radiusX: 56, radiusY: 28, speed: 0.78, phase: 4.1, wingColor: '#7DD3FC' },
+  { homeOffsetGx: -2.1, homeOffsetGy: 5.5, radiusX: 46, radiusY: 22, speed: 0.91, phase: 1.5, wingColor: '#C4B5FD' },
+  { homeOffsetGx: 1.9, homeOffsetGy: -3.4, radiusX: 50, radiusY: 25, speed: 0.88, phase: 5.2, wingColor: '#FDBA74' },
 ];
 
 export function renderLivingWorldBackLightsAndShimmer(
@@ -66,7 +68,8 @@ export function renderLivingWorldBackLightsAndShimmer(
   isCustomArchitect = false
 ): void {
   const glowSprite = getLanternGlowSprite();
-  const isHigh = quality === 'high';
+  const isHigh = quality !== 'medium';
+  const isUltra = quality === 'ultra';
   const breath = 0.72 + Math.sin(timeSec * 2.1) * 0.24;
 
   // 1. Ánh sáng thở ấm áp quanh các cột đèn đường & hai trụ đèn cửa chính
@@ -77,8 +80,8 @@ export function renderLivingWorldBackLightsAndShimmer(
     const lx = lp.wx;
     const ly = lp.wy - 38;
     if (!isWorldPointInViewport(lx, ly, 45, 45, 45, cam.x, cam.y, cam.zoom, viewW, viewH)) continue;
-    const localBreath = 0.22 + Math.sin(timeSec * 2.2 + i * 0.9) * 0.08;
-    drawRadialSprite(ctx, glowSprite, lx, ly, isHigh ? 24 : 18, isHigh ? 24 : 18, localBreath);
+    const localBreath = (isUltra ? 0.27 : 0.22) + Math.sin(timeSec * 2.2 + i * 0.9) * 0.08;
+    drawRadialSprite(ctx, glowSprite, lx, ly, isUltra ? 28 : isHigh ? 24 : 18, isUltra ? 28 : isHigh ? 24 : 18, localBreath);
   }
 
   if (!isCustomArchitect) {
@@ -133,7 +136,8 @@ export function renderLivingWorldForegroundParticles(
   isRaining: boolean,
   _seasonId: SeasonId | null
 ): void {
-  const isHigh = quality === 'high';
+  const isHigh = quality !== 'medium';
+  const isUltra = quality === 'ultra';
 
   // 1. Vệt lấp lánh ánh kim định kỳ trên các vật phẩm Bạch Kim Danh vọng
   for (let i = 0; i < furniture.length; i++) {
@@ -175,7 +179,7 @@ export function renderLivingWorldForegroundParticles(
 
   // 3. Cánh bướm nhỏ bay lượn quanh cây cỏ sân vườn ngoài trời khi trời Nắng
   if (!isRaining) {
-    const bCount = isHigh ? BUTTERFLY_POOL.length : 1;
+    const bCount = isUltra ? BUTTERFLY_POOL.length : isHigh ? 3 : 1;
     for (let i = 0; i < bCount; i++) {
       const b = BUTTERFLY_POOL[i];
       const anchorGx = i === 2 ? gridSize + KITCHEN_DEPTH + b.homeOffsetGx : b.homeOffsetGx;
@@ -202,7 +206,7 @@ export function renderScreenSpaceWindLeaves(
 ): void {
   // Khi đang mưa lớn thì ẩn lá/cánh hoa bay để khung hình sạch đẹp
   if (isRaining) return;
-  const count = quality === 'high' ? 11 : 5;
+  const count = quality === 'ultra' ? 18 : quality === 'high' ? 11 : 5;
   ctx.save();
   for (let i = 0; i < count; i++) {
     const lf = leafPool[i];
@@ -230,16 +234,17 @@ export function drawSilkySteamRibbon(
   timeSec: number,
   seed: number,
   heightScale = 1,
-  alphaScale = 1
+  alphaScale = 1,
+  layerCount = 2
 ): void {
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 0; i < 2; i++) {
-    const p = (timeSec * 0.55 + seed + i * 0.5) % 1;
+  for (let i = 0; i < layerCount; i++) {
+    const p = (timeSec * 0.55 + seed + i / layerCount) % 1;
     const alpha = Math.sin(p * Math.PI) * 0.34 * alphaScale;
     if (alpha < 0.02) continue;
     const rise = p * 22 * heightScale;
-    const bx = cx + (i === 0 ? -4 : 4) + Math.sin(timeSec * 2.4 + seed + i) * 2.2;
+    const bx = cx + (i - (layerCount - 1) * 0.5) * 6 + Math.sin(timeSec * 2.4 + seed + i) * 2.2;
     const by = cy - rise;
     ctx.strokeStyle = `rgba(255, 253, 246, ${alpha.toFixed(3)})`;
     ctx.lineWidth = 2.0 + p * 1.4;
@@ -262,9 +267,10 @@ export function drawStoveCracklingSparks(
   cy: number,
   timeSec: number,
   seed: number,
-  isHigh: boolean
+  isHigh: boolean,
+  isUltra = false
 ): void {
-  const count = isHigh ? 4 : 2;
+  const count = isUltra ? 6 : isHigh ? 4 : 2;
   ctx.save();
   for (let i = 0; i < count; i++) {
     const p = (timeSec * 1.55 + seed + i * 0.27) % 1;

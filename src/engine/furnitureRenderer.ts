@@ -26,7 +26,7 @@ import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 import { drawPlatinumFameFurniture, isPlatinumCanvas2DVariant } from './platinumCanvasArt';
 import { detectWaterFeatureKind, renderWaterFeatureLivingVfx } from './vfx/livingWaterVfx';
 import { drawSilkySteamRibbon, drawStoveCracklingSparks } from './vfx/livingWorldVfx';
-import { drawPlatinumItemOrbitalGlow } from './vfx/orbitalAuraVfx';
+import { drawPlatinumItemOrbitalFront, drawPlatinumItemOrbitalGlow } from './vfx/orbitalAuraVfx';
 import type { OrbitalAuraQuality } from '../types/game';
 
 const SWAY_FOLIAGE_VARIANTS = new Set<string>([
@@ -54,6 +54,8 @@ export interface FurnitureRenderOptions {
   orbitalAuraQuality?: OrbitalAuraQuality;
   enableFoodSteam?: boolean;
   elevationOffsetPx?: number;
+  isOccupiedChair?: boolean;
+  isUltraDensity?: boolean;
 }
 
 export function renderPlacedFurniture(
@@ -86,11 +88,12 @@ export function renderPlacedFurniture(
   const footCx = drawOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
   const footCy = drawOrigin.wy + (spanX + spanY) * (HALF_H * 0.5) - elevPx;
 
+  const isUltra = Boolean(opts.isUltraDensity);
   const furnAuraTier = resolveLuxuryAuraTier(catalog.gachaRarity, catalog.isAchievementExclusive);
   if (catalog.linkedAuraPresetId) {
     drawPlatinumItemOrbitalGlow(
       ctx, catalog.linkedAuraPresetId, footCx, footCy, spanX, spanY,
-      timeSec, opts.camZoom ?? 1, opts.orbitalAuraQuality ?? 'high'
+      timeSec, opts.camZoom ?? 1, opts.orbitalAuraQuality ?? 'high', isUltra
     );
   } else if (furnAuraTier) {
     drawExclusiveFurnitureLuxuryAura(ctx, furnAuraTier, footCx, footCy, spanX, spanY, timeSec);
@@ -111,6 +114,10 @@ export function renderPlacedFurniture(
     ctx.restore();
   } else {
     drewV3 = drawV3Sprite(ctx, v3FurnId, footCx, footCy);
+    // Ghế quay lưng về camera (rot 2/3) khi TRỐNG vẽ liền lớp tựa lưng 3D; khi có khách ngồi sẽ vẽ sau nhân vật!
+    if (drewV3 && catalog.category === 'chair' && !opts.isOccupiedChair && (rot === 2 || rot === 3) && catalog.visualVariant !== 'bamboo_stool') {
+      drawV3Sprite(ctx, `${v3FurnId}_back`, footCx, footCy);
+    }
   }
   if (!drewV3 && !drawScultaFurnitureTrimmed(ctx, catalog, rot, drawX, drawY)) {
     const spriteKey = `furn_v213:${catalog.id}:rot${rot}`;
@@ -124,19 +131,20 @@ export function renderPlacedFurniture(
     drawGachaLuxurySurfaceMotif(ctx, catalog, footCx, footCy, spanX, spanY, timeSec, Boolean(opts.isGoldenHour));
   }
 
-  const isHighGfx = (opts.orbitalAuraQuality ?? 'high') === 'high';
+  const isHighGfx = (opts.orbitalAuraQuality ?? 'high') === 'high' || isUltra;
   const waterKind = detectWaterFeatureKind(catalog);
   if (waterKind) {
-    renderWaterFeatureLivingVfx(ctx, placed, catalog, waterKind, timeSec, isHighGfx, elevPx);
+    renderWaterFeatureLivingVfx(ctx, placed, catalog, waterKind, timeSec, isHighGfx, elevPx, isUltra);
   }
 
   const allowSteam = opts.enableFoodSteam ?? true;
+  const steamLayers = isUltra ? 3 : 2;
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
     drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 1 - elevPx, timeSec);
-    drawStoveCracklingSparks(ctx, footCx, footCy - 34, timeSec, placed.gx + placed.gy, isHighGfx);
-    if (allowSteam) drawSilkySteamRibbon(ctx, footCx, footCy - 40, timeSec, placed.gx * 1.4 + placed.gy, 1.12, 1.0);
+    drawStoveCracklingSparks(ctx, footCx, footCy - 34, timeSec, placed.gx + placed.gy, isHighGfx, isUltra);
+    if (allowSteam) drawSilkySteamRibbon(ctx, footCx, footCy - 40, timeSec, placed.gx * 1.4 + placed.gy, 1.12, 1.0, steamLayers);
   } else if (allowSteam && catalog.category === 'stove' && placed.stoveState?.status === 'ready') {
-    drawSilkySteamRibbon(ctx, footCx, footCy - 38, timeSec * 0.82, placed.gx * 1.4 + placed.gy, 0.95, 0.85);
+    drawSilkySteamRibbon(ctx, footCx, footCy - 38, timeSec * 0.82, placed.gx * 1.4 + placed.gy, 0.95, 0.85, steamLayers);
   } else if (catalog.visualVariant === 'lantern_stand') {
     drawLanternGlow(ctx, drawOrigin.wx, drawOrigin.wy - 46 - elevPx, timeSec);
   }
@@ -144,6 +152,12 @@ export function renderPlacedFurniture(
   renderFurnitureGameplayOverlay(
     ctx, placed, catalog, nowMs, timeSec, Boolean(opts.isHovered), Boolean(opts.isSeoulSpotlight), allowSteam, elevPx
   );
+  if (catalog.linkedAuraPresetId) {
+    drawPlatinumItemOrbitalFront(
+      ctx, catalog.linkedAuraPresetId, footCx, footCy, spanX, spanY,
+      timeSec, opts.camZoom ?? 1, opts.orbitalAuraQuality ?? 'high', isUltra
+    );
+  }
 }
 
 export function renderBuildGhost(
@@ -171,6 +185,7 @@ export function renderBuildGhost(
   const v3GhostId = resolveFurnitureV3SpriteId(catalog, rotation);
   if (drawV3Sprite(ctx, v3GhostId, footCx, footCy)) {
     if (catalog.category === 'counter') drawV3Sprite(ctx, `${v3GhostId}_glass`, footCx, footCy);
+    else if (catalog.category === 'chair' && (rotation === 2 || rotation === 3)) drawV3Sprite(ctx, `${v3GhostId}_back`, footCx, footCy);
   } else if (!drawScultaFurnitureTrimmed(ctx, catalog, rotation, drawX, drawY)) {
     const spriteKey = `furn_v213:${catalog.id}:rot${rotation}`;
     const sprite = getCachedSprite(spriteKey, SPRITE_W * SPRITE_HI_DPI, SPRITE_H * SPRITE_HI_DPI, (sCtx) => {

@@ -150,26 +150,29 @@ export const SettingsModal: React.FC = () => {
           <div className="rounded-2xl bg-white p-3 border-2 border-[#5C3A21]/30 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="font-extrabold text-xs sm:text-sm text-[#4A2E1B] flex items-center gap-1.5">
-                <Monitor className="w-4 h-4 text-[#EA580C]" /> Chất lượng đồ họa (Blender Cycles)
+                <Monitor className="w-4 h-4 text-[#EA580C]" /> Chất lượng đồ họa (Blender + WebGL2)
               </span>
               <span className="text-[10px] font-bold text-[#7C5134]">Chuyển mượt ngay</span>
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {(['medium', 'high'] as readonly GraphicsQualityPreset[]).map((preset) => {
+            <div className="grid grid-cols-3 gap-1.5">
+              {(['medium', 'high', 'ultra'] as readonly GraphicsQualityPreset[]).map((preset) => {
                 const active = (audio.graphicsQuality ?? 'high') === preset;
+                const activeClass =
+                  preset === 'ultra'
+                    ? 'bg-gradient-to-r from-[#7C3AED] to-[#EA580C] text-white border-[#4A2E1B] shadow-sm'
+                    : 'bg-[#EA580C] text-white border-[#4A2E1B]';
+                const label = preset === 'medium' ? 'Medium (1x)' : preset === 'high' ? 'High (Full HD)' : 'Ultra (WebGL2)';
                 return (
                   <button
                     key={preset}
                     type="button"
                     data-testid={`graphics-quality-${preset}`}
                     onClick={() => gameActions.updateAudioSettings({ graphicsQuality: preset })}
-                    className={`min-h-8 rounded-xl border text-xs font-extrabold cursor-pointer ${
-                      active
-                        ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
-                        : 'bg-[#FFF8EC] text-[#4A2E1B] border-[#5C3A21]/35 hover:bg-[#FEF3C7]'
+                    className={`min-h-8 px-1.5 rounded-xl border text-[11px] sm:text-xs font-extrabold cursor-pointer ${
+                      active ? activeClass : 'bg-[#FFF8EC] text-[#4A2E1B] border-[#5C3A21]/35 hover:bg-[#FEF3C7]'
                     }`}
                   >
-                    {preset === 'medium' ? 'Medium (1x • 60 FPS)' : 'High (Retina 2x)'}
+                    {label}
                   </button>
                 );
               })}
@@ -234,31 +237,15 @@ export const SettingsModal: React.FC = () => {
           </div>
 
           <div className="rounded-2xl bg-white p-3.5 border-2 border-[#5C3A21]/30 space-y-2">
-            <h3 className="font-extrabold text-sm text-[#4A2E1B]">
-              Nhập Bản Lưu (.json có kiểm tra an toàn)
-            </h3>
+            <h3 className="font-extrabold text-sm text-[#4A2E1B]">Nhập Bản Lưu (.json có kiểm tra an toàn)</h3>
             <p className="text-xs text-[#5C3A21]">
               Hệ thống sẽ kiểm tra cấu trúc và chữ ký file trước khi nạp, bảo vệ quán không bị lỗi nếu chọn nhầm file.
             </p>
-            <input
-              ref={fileInputRef}
-              id="import-save-file-input"
-              name="importSaveFile"
-              type="file"
-              accept="application/json,.json"
-              onChange={handleFileImport}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="min-h-10 px-4 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white border-2 border-[#4A2E1B] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-            >
+            <input ref={fileInputRef} id="import-save-file-input" name="importSaveFile" type="file" accept="application/json,.json" onChange={handleFileImport} className="hidden" />
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-10 px-4 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white border-2 border-[#4A2E1B] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
               <Upload className="w-4 h-4" /> Chọn File Save (.json) Để Nạp
             </button>
-            {importStatus && (
-              <div className="text-xs font-bold text-[#9A3412] pt-1">{importStatus}</div>
-            )}
+            {importStatus && <div className="text-xs font-bold text-[#9A3412] pt-1">{importStatus}</div>}
           </div>
         </div>
       ) : (

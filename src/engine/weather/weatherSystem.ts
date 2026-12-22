@@ -140,8 +140,8 @@ interface SplashSlot {
   maxR: number;
 }
 
-const MAX_RAIN_DROPS = 210;
-const MAX_SPLASHES = 44;
+const MAX_RAIN_DROPS = 264;
+const MAX_SPLASHES = 60;
 
 const rainPool: RainDropSlot[] = Array.from({ length: MAX_RAIN_DROPS }, (_, i) => ({
   nx: ((i * 73.13) % 100) / 100,
@@ -189,7 +189,7 @@ export function updateAndRenderWeather(
 
   // 3. Hạt mưa rơi chéo đa lớp trên không gian màn hình
   if (snap.rainIntensity > 0.03) {
-    drawScreenRainStreaks(ctx, viewW, viewH, timeSec, snap.rainIntensity, cfg.rainDensityScale, qualityPreset === 'high');
+    drawScreenRainStreaks(ctx, viewW, viewH, timeSec, snap.rainIntensity, cfg.rainDensityScale, qualityPreset !== 'medium');
   }
 
   // 4. v3.1.1: Trời Nắng (75% chu kỳ) trong vắt hoàn toàn — KHÔNG vẽ lớp phủ tối/xám hay hạt bụi mờ làm đục khung hình!
@@ -200,7 +200,7 @@ function drawWorldPerimeterRainSplashes(
   ctx: CanvasRenderingContext2D, viewW: number, viewH: number, cam: CameraState,
   gridSize: GridSize, timeSec: number, intensity: number, densityScale: number
 ): void {
-  const count = Math.max(4, Math.floor(MAX_SPLASHES * intensity * densityScale));
+  const count = Math.min(MAX_SPLASHES, Math.max(4, Math.floor(44 * intensity * densityScale)));
   const totalRight = gridSize + KITCHEN_DEPTH;
   ctx.save();
   ctx.translate(viewW * 0.5, viewH * 0.5);
@@ -237,7 +237,7 @@ function drawScreenRainStreaks(
   ctx: CanvasRenderingContext2D, viewW: number, viewH: number,
   timeSec: number, intensity: number, densityScale: number, multiLayer: boolean
 ): void {
-  const activeCount = Math.max(12, Math.floor(MAX_RAIN_DROPS * intensity * densityScale));
+  const activeCount = Math.min(MAX_RAIN_DROPS, Math.max(12, Math.floor(210 * intensity * densityScale)));
   const speedMul = 0.65 + intensity * 0.72;
   const slant = -0.22;
   ctx.save();

@@ -27,7 +27,11 @@ import { renderWorldCounterBadgesPass } from './worldUiOverlayPass';
 // TỔNG HỢP RENDER TOÀN CẢNH 2.5D V2.2.1 (WORLD CACHE + ZERO-CLOSURE POOL 60 FPS)
 // ============================================================================
 
-interface ChairTuckInfo { dGx: number; dGy: number; faceDir: Direction; meta: FurnitureCatalogItem; }
+export interface SceneWeatherFrameInfo { isRaining: boolean; rainIntensity: number; sunWarmth: number; }
+const reusableWeatherInfo: SceneWeatherFrameInfo = { isRaining: false, rainIntensity: 0, sunWarmth: 1 };
+const occupiedChairUids = new Set<string>();
+
+interface ChairTuckInfo { gx: number; gy: number; dGx: number; dGy: number; faceDir: Direction; meta: FurnitureCatalogItem; }
 
 interface PooledDrawEntry {
   kind: 0 | 1 | 2;
@@ -45,9 +49,10 @@ interface PooledDrawEntry {
   agent: SceneAgent | null;
   seatedChairMeta: FurnitureCatalogItem | null;
   seatedChairRot: Direction;
+  seatedChairGx: number;
+  seatedChairGy: number;
 }
 
-// Bộ đệm dùng lại để sort depth mỗi frame mà không cấp phát 100 closure/frame (Zero GC)
 const drawPool: PooledDrawEntry[] = [];
 let drawCount = 0;
 
@@ -56,7 +61,7 @@ function acquireDrawSlot(): PooledDrawEntry {
   const fresh: PooledDrawEntry = {
     kind: 0, depth: 0, hazard: null, hazardHovered: false, placed: null, meta: null,
     isSelected: false, isHovered: false, isTutorialTarget: false, offGx: 0, offGy: 0, effRot: 0,
-    agent: null, seatedChairMeta: null, seatedChairRot: 0,
+    agent: null, seatedChairMeta: null, seatedChairRot: 0, seatedChairGx: 0, seatedChairGy: 0,
   };
   drawPool.push(fresh);
   drawCount++;
@@ -106,12 +111,13 @@ function getCachedChairTableTuckMap(
     for (const d of dirs) {
       const side = tableCells.get((f.gy + d.dy) * stride + (f.gx + d.dx));
       if (side !== undefined && side === chairIndoor) {
-        map.set(f.uid, { dGx: d.dx * 0.24, dGy: d.dy * 0.24, faceDir: d.rot, meta: m });
+        const tuckAmt = d.rot === 0 || d.rot === 1 ? 0.16 : 0.18;
+        map.set(f.uid, { gx: f.gx, gy: f.gy, dGx: d.dx * tuckAmt, dGy: d.dy * tuckAmt, faceDir: d.rot, meta: m });
         paired = true;
         break;
       }
     }
-    if (!paired) map.set(f.uid, { dGx: 0, dGy: 0, faceDir: f.rotation, meta: m });
+    if (!paired) map.set(f.uid, { gx: f.gx, gy: f.gy, dGx: 0, dGy: 0, faceDir: f.rotation, meta: m });
   }
   cachedTuckMap = map;
   return map;
@@ -149,14 +155,12 @@ export function renderFullRestaurantScene(
   ctx: CanvasRenderingContext2D, dpr: number, viewW: number, viewH: number,
   cam: CameraState, st: GameStoreState, sim: RestaurantSimulation,
   timeSec: number, nowMs: number, hoveredGachaBooth = false
-): void {
-  // Đồng bộ Mipmap Atlas v3 theo đúng cam.zoom (CHỈ dùng 0.5x khi zoom out < 0.70!)
+): SceneWeatherFrameInfo {
   setV3RenderScale(cam.zoom, dpr);
-
-  // Thế giới Ảo Kiến trúc sư v3.1.1: tách biệt hoàn toàn khỏi sàn quán đang hoạt động!
   if (st.architectMode && st.architectDraft) {
     renderVirtualBlueprintStudio(ctx, dpr, viewW, viewH, cam, st, timeSec);
-    return;
+    reusableWeatherInfo.isRaining = false; reusableWeatherInfo.rainIntensity = 0; reusableWeatherInfo.sunWarmth = 0;
+    return reusableWeatherInfo;
   }
 
   const seasonId = getEffectiveVisualSeason(st.previewSeasonId);
@@ -245,24 +249,26 @@ export function renderFullRestaurantScene(
   }
 
   const agentsToDraw: readonly SceneAgent[] = sim.getAgents();
+  occupiedChairUids.clear();
   for (let i = 0; i < agentsToDraw.length; i++) {
     const agent = agentsToDraw[i];
     const chairTuck = agent.seatedChairUid ? chairTucks.get(agent.seatedChairUid) : undefined;
     const isSeated = agent.state === 'sitting' || agent.state === 'eating';
+    if (isSeated && agent.seatedChairUid) occupiedChairUids.add(agent.seatedChairUid);
     const aOffGx = chairTuck && isSeated ? chairTuck.dGx : 0;
     const aOffGy = chairTuck && isSeated ? chairTuck.dGy : 0;
     const pos = tileCenterToWorld(agent.gx + aOffGx, agent.gy + aOffGy);
-    if (!isWorldPointInViewport(pos.wx, pos.wy, 65, 95, 45, cam.x, cam.y, cam.zoom, viewW, viewH)) {
-      continue;
-    }
+    if (!isWorldPointInViewport(pos.wx, pos.wy, 65, 95, 45, cam.x, cam.y, cam.zoom, viewW, viewH)) continue;
     const slot = acquireDrawSlot();
     slot.kind = 2;
-    slot.depth = agent.gx + aOffGx + 0.5 + (agent.gy + aOffGy + 0.5) + (agent.seatedChairUid ? 0.04 : 0.02);
+    const seatBias = isSeated && chairTuck ? (chairTuck.faceDir === 0 || chairTuck.faceDir === 1 ? 0.01 : 0.04) : 0.02;
+    slot.depth = agent.gx + aOffGx + 0.5 + (agent.gy + aOffGy + 0.5) + seatBias;
     slot.agent = agent;
-    slot.offGx = aOffGx;
-    slot.offGy = aOffGy;
+    slot.offGx = aOffGx; slot.offGy = aOffGy;
     slot.seatedChairMeta = isSeated && chairTuck ? chairTuck.meta : null;
     slot.seatedChairRot = isSeated && chairTuck ? chairTuck.faceDir : agent.facing;
+    slot.seatedChairGx = isSeated && chairTuck ? chairTuck.gx : agent.gx;
+    slot.seatedChairGy = isSeated && chairTuck ? chairTuck.gy : agent.gy;
   }
 
   // Insertion sort trên slice gần như đã có thứ tự / pool nhỏ -> nhanh hơn Array.sort & 0 allocation
@@ -290,16 +296,17 @@ export function renderFullRestaurantScene(
         isGoldenHour, isSeoulSpotlight: activeSpotlightUid === e.placed.uid,
         offsetGx: e.offGx, offsetGy: e.offGy, effectiveRotation: e.effRot,
         camZoom: cam.zoom, orbitalAuraQuality: auraQuality, enableFoodSteam: gfxCfg.enableFoodSteam,
-        elevationOffsetPx: elevPx,
+        elevationOffsetPx: elevPx, isOccupiedChair: occupiedChairUids.has(e.placed.uid),
+        isUltraDensity: gfxCfg.isUltraDensity,
       });
     } else if (e.kind === 2 && e.agent) {
       const anchor = e.seatedChairMeta ? getChairSeatAnchorOffset(e.seatedChairMeta.visualVariant, e.seatedChairRot) : undefined;
       const agentAura = e.agent.kind === 'owner'
         ? st.ownerAuraPreset
         : e.agent.staffId ? (st.staffAuraPresets[e.agent.staffId] ?? null) : null;
-      renderSceneAgent(ctx, e.agent, timeSec, e.offGx, e.offGy, seasonId, nowMs, cam.zoom, anchor, agentAura, auraQuality);
-      if (cam.zoom >= 0.55 && e.seatedChairMeta && (e.seatedChairRot === 2 || e.seatedChairRot === 3)) {
-        const chairPos = tileCenterToWorld(e.agent.gx + e.offGx, e.agent.gy + e.offGy);
+      renderSceneAgent(ctx, e.agent, timeSec, e.offGx, e.offGy, seasonId, nowMs, cam.zoom, anchor, agentAura, auraQuality, gfxCfg.isUltraDensity);
+      if (e.seatedChairMeta && (e.seatedChairRot === 2 || e.seatedChairRot === 3)) {
+        const chairPos = tileCenterToWorld(e.seatedChairGx + e.offGx, e.seatedChairGy + e.offGy);
         drawChairFrontBackrestOverlay(ctx, e.seatedChairMeta, e.seatedChairRot, chairPos.wx, chairPos.wy - (e.agent.zOffset ?? 0));
       }
     }
@@ -334,4 +341,8 @@ export function renderFullRestaurantScene(
   ctx.restore();
   renderScreenSpaceWindLeaves(ctx, viewW, viewH, timeSec, graphicsQuality, weatherSnap.isRaining, seasonId);
   ctx.restore();
+  reusableWeatherInfo.isRaining = weatherSnap.isRaining;
+  reusableWeatherInfo.rainIntensity = weatherSnap.rainIntensity;
+  reusableWeatherInfo.sunWarmth = weatherSnap.sunWarmth;
+  return reusableWeatherInfo;
 }

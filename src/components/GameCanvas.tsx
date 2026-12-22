@@ -5,6 +5,8 @@ import { type CameraState, clampCameraToGrid, createCameraForGrid, screenToWorld
 import { getUnlockedCuisineList } from '../engine/customerReviews';
 import { isWorldPointOnGachaBooth } from '../engine/gachaBoothRenderer';
 import { getGraphicsQualityConfig } from '../engine/graphics/qualityPreset';
+import { UltraWebglCompositor } from '../engine/graphics/ultraWebglCompositor';
+import { clearOrbitalAuraSpriteCaches } from '../engine/vfx/orbitalAuraShapes';
 import { findHazardAtTile } from '../engine/hazardRenderer';
 import { tileCenterToWorld, worldToGridTile } from '../engine/isoMath';
 import { findFurnitureAtTile, renderFullRestaurantScene } from '../engine/sceneRenderer';
@@ -44,8 +46,8 @@ const SIM_CALLBACKS: SimulationCallbacks = {
 
 export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const simRef = useRef<RestaurantSimulation>(new RestaurantSimulation());
-  // Chỉ subscribe đúng gridSize (không subscribe toàn store -> 0 React re-render trong vòng lặp game)
   const gridSize = useGameStore((s) => s.gridSize);
   const hoveredGachaRef = useRef(false);
 
@@ -64,23 +66,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
       const curSt = getGameState();
       if ((e.ctrlKey || e.metaKey) && curSt.architectMode) {
         const lk = e.key.toLowerCase();
-        if (lk === 'z') {
-          e.preventDefault();
-          if (e.shiftKey) gameActions.redoArchitectDraft();
-          else gameActions.undoArchitectDraft();
-          return;
-        }
-        if (lk === 'y') {
-          e.preventDefault();
-          gameActions.redoArchitectDraft();
-          return;
-        }
+        if (lk === 'z') { e.preventDefault(); if (e.shiftKey) gameActions.redoArchitectDraft(); else gameActions.undoArchitectDraft(); return; }
+        if (lk === 'y') { e.preventDefault(); gameActions.redoArchitectDraft(); return; }
       }
       if (e.key === 'r' || e.key === 'R') {
-        if (curSt.architectMode) {
-          if (curSt.architectTool === 'place_stair') gameActions.rotateArchitectStairDir();
-          else gameActions.toggleArchitectEdgeSide();
-        } else gameActions.rotateActiveSelectionOrDraft();
+        if (curSt.architectMode) { if (curSt.architectTool === 'place_stair') gameActions.rotateArchitectStairDir(); else gameActions.toggleArchitectEdgeSide(); }
+        else gameActions.rotateActiveSelectionOrDraft();
       } else if (e.key === 'Escape') {
         if (curSt.architectMode) gameActions.cancelArchitectMode();
         else { gameActions.cancelDraft(); gameActions.setInspectedFurniture(null); }
@@ -122,6 +113,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     let rafId = 0;
     let lastTime = performance.now();
     let cachedCtx: CanvasRenderingContext2D | null = null;
+    let ultraComp: UltraWebglCompositor | null = null;
+    let ultraBlocked = false;
     let cachedViewW = canvasRef.current?.clientWidth ?? 0;
     let cachedViewH = canvasRef.current?.clientHeight ?? 0;
 
@@ -132,6 +125,17 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         })
       : null;
     if (ro && canvasRef.current) ro.observe(canvasRef.current);
+
+    const fallbackUltraToHigh = (reason: string) => {
+      ultraBlocked = true;
+      clearOrbitalAuraSpriteCaches();
+      if (ultraComp) { ultraComp.dispose(); ultraComp = null; }
+      if (glCanvasRef.current) glCanvasRef.current.style.display = 'none';
+      console.info(`[NhaHangVuiVe] Ultra WebGL2 tự hạ an toàn xuống mức High (${reason}).`);
+      if (getGameState().audio.graphicsQuality === 'ultra') {
+        gameActions.updateAudioSettings({ graphicsQuality: 'high' });
+      }
+    };
 
     const frame = (now: number) => {
       const dt = (now - lastTime) / 1000;
@@ -145,13 +149,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         const viewH = cachedViewH || canvas.clientHeight;
         const targetW = Math.round(viewW * dpr);
         const targetH = Math.round(viewH * dpr);
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
-        }
-        if (!cachedCtx) {
-          cachedCtx = canvas.getContext('2d', { alpha: false });
-        }
+        if (canvas.width !== targetW || canvas.height !== targetH) { canvas.width = targetW; canvas.height = targetH; }
+        if (!cachedCtx) cachedCtx = canvas.getContext('2d', { alpha: false });
         const ctx = cachedCtx;
         if (ctx && viewW > 0 && viewH > 0) {
           const sim = simRef.current;
@@ -160,15 +159,26 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
           if (st.appScreen === 'playing' && st.isPlayerInitialized && !st.architectMode) {
             const veniceSpeedMult = getVeniceChandelierWalkSpeedMultiplier(st.furniture, st.awakenedDishes);
             const unlockedCuisines = getUnlockedCuisineList(st.level, st.recipeMastery, st.ownedGachaRecipes, st.ownedAchievementRecipes);
-            sim.syncState(
-              st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff,
-              isGoldenHour, veniceSpeedMult, unlockedCuisines, SIM_CALLBACKS.onReturnUndeliveredDishes, st.architectLayout
-            );
+            sim.syncState(st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff, isGoldenHour, veniceSpeedMult, unlockedCuisines, SIM_CALLBACKS.onReturnUndeliveredDishes, st.architectLayout);
             sim.update(dt, st.gridSize, st.furniture, st.floorHazards, st.popularity, st.tutorialStep, st.rushBoostUntil > nowWall, isGoldenHour, SIM_CALLBACKS);
           }
-          renderFullRestaurantScene(
-            ctx, dpr, viewW, viewH, camRef.current, st, sim, now / 1000, nowWall, hoveredGachaRef.current
-          );
+          const weatherInfo = renderFullRestaurantScene(ctx, dpr, viewW, viewH, camRef.current, st, sim, now / 1000, nowWall, hoveredGachaRef.current);
+          const glCanvas = glCanvasRef.current;
+          const wantUltra = gfxCfg.enableWebglPost && !st.architectMode && !ultraBlocked && Boolean(glCanvas);
+          if (wantUltra && glCanvas) {
+            if (!ultraComp) {
+              ultraComp = UltraWebglCompositor.create(glCanvas, () => fallbackUltraToHigh('webglcontextlost'));
+              if (!ultraComp) fallbackUltraToHigh('WebGL2 unsupported');
+            }
+            if (ultraComp) {
+              const ok = ultraComp.render(canvas, now / 1000, weatherInfo.sunWarmth, weatherInfo.rainIntensity);
+              if (ok) { if (glCanvas.style.display !== 'block') glCanvas.style.display = 'block'; }
+              else fallbackUltraToHigh('render failed');
+            }
+          } else {
+            if (glCanvas && glCanvas.style.display !== 'none') glCanvas.style.display = 'none';
+            if (ultraComp && !gfxCfg.enableWebglPost) { ultraComp.dispose(); ultraComp = null; }
+          }
         }
       }
       rafId = window.requestAnimationFrame(frame);
@@ -178,6 +188,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     return () => {
       window.cancelAnimationFrame(rafId);
       ro?.disconnect();
+      if (ultraComp) { ultraComp.dispose(); ultraComp = null; }
     };
   }, []);
 
@@ -280,22 +291,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
 
     if (st.draft.mode !== 'none') {
       if (e.pointerType === 'touch') {
-        if (st.draft.touchAnchored && st.draft.hoverGx === clampedGx && st.draft.hoverGy === clampedGy) {
-          gameActions.commitDraftAt(clampedGx, clampedGy);
-        } else {
-          gameActions.updateDraftHover(clampedGx, clampedGy, true);
-        }
-      } else {
-        gameActions.commitDraftAt(tile.gx, tile.gy);
-      }
+        if (st.draft.touchAnchored && st.draft.hoverGx === clampedGx && st.draft.hoverGy === clampedGy) gameActions.commitDraftAt(clampedGx, clampedGy);
+        else gameActions.updateDraftHover(clampedGx, clampedGy, true);
+      } else gameActions.commitDraftAt(tile.gx, tile.gy);
       return;
     }
-
-    if (!st.buildMode && isWorldPointOnGachaBooth(world.wx, world.wy, curSize)) {
-      gameActions.setActiveModal('gacha');
-      return;
-    }
-
+    if (!st.buildMode && isWorldPointOnGachaBooth(world.wx, world.wy, curSize)) { gameActions.setActiveModal('gacha'); return; }
     if (!st.buildMode) {
       const ownHz = findHazardAtTile(st.floorHazards, tile.gx, tile.gy);
       if (ownHz) return gameActions.cleanOwnFloorHazard(ownHz.id, false);
@@ -306,19 +307,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
 
     if (hit) {
       const cat = CATALOG_MAP.get(hit.itemId)?.category;
-      if (cat === 'stove') {
-        gameActions.handleStoveTap(hit.uid);
-        return;
-      }
-      if (cat === 'table' && st.tutorialStep === 3 && (hit.dirtyPlates ?? 0) > 0) {
-        gameActions.cleanTablePlates(hit.uid, hit.gx, hit.gy);
-        return;
-      }
-      // Mọi vật phẩm trên sàn (Quầy, Bàn, Ghế, Đồ trang trí, WC) đều mở bảng Inspect đầy đủ chỉ số & Skill
+      if (cat === 'stove') { gameActions.handleStoveTap(hit.uid); return; }
+      if (cat === 'table' && st.tutorialStep === 3 && (hit.dirtyPlates ?? 0) > 0) { gameActions.cleanTablePlates(hit.uid, hit.gx, hit.gy); return; }
       gameActions.setInspectedFurniture(st.inspectedFurnitureUid === hit.uid ? null : hit.uid);
       return;
     }
-
     if (st.inspectedFurnitureUid) gameActions.setInspectedFurniture(null);
   };
 
@@ -326,17 +319,18 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     <div className="relative w-full h-full">
       <canvas
         ref={canvasRef}
-        onWheel={handleWheel}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onPointerLeave={() => {
-          hoveredGachaRef.current = false;
-          gameActions.setHoveredTile(null);
-        }}
+        onWheel={handleWheel} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp}
+        onPointerLeave={() => { hoveredGachaRef.current = false; gameActions.setHoveredTile(null); }}
         aria-label="Không gian nhà hàng Isometric 2.5D"
         className="block w-full h-full touch-none cursor-grab active:cursor-grabbing"
+      />
+      <canvas
+        ref={glCanvasRef}
+        data-testid="ultra-webgl2-canvas"
+        aria-hidden="true"
+        style={{ display: 'none' }}
+        className="pointer-events-none absolute inset-0 w-full h-full"
       />
     </div>
   );

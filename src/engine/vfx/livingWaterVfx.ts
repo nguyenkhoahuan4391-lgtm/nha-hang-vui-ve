@@ -36,7 +36,8 @@ export function renderWaterFeatureLivingVfx(
   kind: Exclude<WaterFeatureKind, null>,
   timeSec: number,
   isHighQuality: boolean,
-  elevPx = 0
+  elevPx = 0,
+  isUltraQuality = false
 ): void {
   const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, placed.rotation);
   const topOrigin = gridToWorld(placed.gx, placed.gy);
@@ -46,11 +47,11 @@ export function renderWaterFeatureLivingVfx(
 
   ctx.save();
   if (kind === 'fountain_tall') {
-    drawAnimatedFountainWater(ctx, footCx, footCy, timeSec, seed, isHighQuality, catalog.primaryColor);
+    drawAnimatedFountainWater(ctx, footCx, footCy, timeSec, seed, isHighQuality, catalog.primaryColor, isUltraQuality);
   } else if (kind === 'koi_pond') {
-    drawAnimatedKoiPondWater(ctx, footCx, footCy, timeSec, seed, isHighQuality);
+    drawAnimatedKoiPondWater(ctx, footCx, footCy, timeSec, seed, isHighQuality, isUltraQuality);
   } else {
-    drawIceSculptureGlints(ctx, footCx, footCy, timeSec, seed, isHighQuality);
+    drawIceSculptureGlints(ctx, footCx, footCy, timeSec, seed, isHighQuality, isUltraQuality);
   }
   ctx.restore();
 }
@@ -62,7 +63,8 @@ function drawAnimatedFountainWater(
   timeSec: number,
   seed: number,
   isHigh: boolean,
-  primaryColor: string
+  primaryColor: string,
+  isUltra: boolean
 ): void {
   const isGold = primaryColor.toUpperCase().includes('EAB') || primaryColor.toUpperCase().includes('F59') || primaryColor.toUpperCase().includes('D97');
   const nozzleY = cy - 52;
@@ -70,7 +72,7 @@ function drawAnimatedFountainWater(
   const lowBasinY = cy - 11;
 
   // 1. Vòng gợn sóng đồng tâm mở rộng mềm mại trên mặt bể nước
-  const rippleCount = isHigh ? 4 : 2;
+  const rippleCount = isUltra ? 5 : isHigh ? 4 : 2;
   ctx.lineWidth = 1.3;
   for (let i = 0; i < rippleCount; i++) {
     const p = (timeSec * 0.85 + seed + i / rippleCount) % 1;
@@ -84,8 +86,8 @@ function drawAnimatedFountainWater(
   }
 
   // 2. Gom toàn bộ tia nước parabol & giọt nước vào ít lệnh draw call nhất -> khóa cứng 60 FPS!
-  const jets = isHigh ? 6 : 4;
-  const dropsPerJet = isHigh ? 5 : 3;
+  const jets = isUltra ? 8 : isHigh ? 6 : 4;
+  const dropsPerJet = isUltra ? 6 : isHigh ? 5 : 3;
   const spreadMid = 14.5;
   const spreadLow = 22.5;
 
@@ -150,7 +152,7 @@ function drawAnimatedFountainWater(
   ctx.fill();
 
   // 3. Hạt sương nước bắn nhẹ quanh chân thác (1 lần fill duy nhất!)
-  const mistCount = isHigh ? 8 : 4;
+  const mistCount = isUltra ? 13 : isHigh ? 8 : 4;
   ctx.fillStyle = isGold ? 'rgba(254, 249, 195, 0.68)' : 'rgba(224, 247, 255, 0.72)';
   ctx.beginPath();
   for (let m = 0; m < mistCount; m++) {
@@ -165,9 +167,10 @@ function drawAnimatedFountainWater(
   }
   ctx.fill();
 
-  // 2 tia lấp lánh ánh nắng mặt nước hình ngôi sao 4 cánh
-  drawWaterSunGlint(ctx, cx - 10, lowBasinY + 2, timeSec * 3.4 + seed, 4.4);
-  if (isHigh) drawWaterSunGlint(ctx, cx + 11, midBasinY + 1, timeSec * 3.9 + seed + 2.1, 3.8);
+  // Tia lấp lánh ánh nắng mặt nước hình ngôi sao 4 cánh
+  drawWaterSunGlint(ctx, cx - 10, lowBasinY + 2, timeSec * 3.4 + seed, isUltra ? 5.2 : 4.4);
+  if (isHigh || isUltra) drawWaterSunGlint(ctx, cx + 11, midBasinY + 1, timeSec * 3.9 + seed + 2.1, isUltra ? 4.6 : 3.8);
+  if (isUltra) drawWaterSunGlint(ctx, cx, nozzleY - 4, timeSec * 4.5 + seed + 0.9, 4.4);
 }
 
 function drawAnimatedKoiPondWater(
@@ -176,10 +179,11 @@ function drawAnimatedKoiPondWater(
   cy: number,
   timeSec: number,
   seed: number,
-  isHigh: boolean
+  isHigh: boolean,
+  isUltra: boolean
 ): void {
   const pondY = cy - 9;
-  const count = isHigh ? 3 : 2;
+  const count = isUltra ? 4 : isHigh ? 3 : 2;
   ctx.lineWidth = 1.25;
   for (let i = 0; i < count; i++) {
     const p = (timeSec * 0.65 + seed + i / count) % 1;
@@ -201,7 +205,7 @@ function drawAnimatedKoiPondWater(
   ctx.stroke();
 
   // Cá Koi nhỏ bơi lượn uốn cong dưới mặt nước
-  const koiCount = isHigh ? 2 : 1;
+  const koiCount = isUltra ? 3 : isHigh ? 2 : 1;
   for (let k = 0; k < koiCount; k++) {
     const ang = timeSec * (0.85 + k * 0.25) + seed + k * Math.PI;
     const kx = cx + Math.cos(ang) * 14;
@@ -225,12 +229,14 @@ function drawIceSculptureGlints(
   cy: number,
   timeSec: number,
   seed: number,
-  isHigh: boolean
+  isHigh: boolean,
+  isUltra: boolean
 ): void {
-  drawWaterSunGlint(ctx, cx - 7, cy - 36, timeSec * 2.8 + seed, 4.4);
-  if (isHigh) {
-    drawWaterSunGlint(ctx, cx + 8, cy - 22, timeSec * 3.5 + seed + 1.8, 3.8);
+  drawWaterSunGlint(ctx, cx - 7, cy - 36, timeSec * 2.8 + seed, isUltra ? 5.4 : 4.4);
+  if (isHigh || isUltra) {
+    drawWaterSunGlint(ctx, cx + 8, cy - 22, timeSec * 3.5 + seed + 1.8, isUltra ? 4.8 : 3.8);
   }
+  if (isUltra) drawWaterSunGlint(ctx, cx + 1, cy - 46, timeSec * 4.2 + seed + 3.1, 4.5);
 }
 
 export function drawWaterSunGlint(

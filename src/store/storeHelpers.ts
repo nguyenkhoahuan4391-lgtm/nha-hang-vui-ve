@@ -8,7 +8,7 @@ import {
 } from '../engine/architect/architectGrid';
 import { soundEngine } from '../engine/audio';
 import { simulateOfflineProgress } from '../engine/cookingEngine';
-import { detectRecommendedGraphicsQuality } from '../engine/graphics/qualityPreset';
+import { detectRecommendedGraphicsQuality, isWebgl2Available } from '../engine/graphics/qualityPreset';
 import { setV3AtlasQualityTier } from '../engine/graphics/v3AtlasLoader';
 import { getActiveRealSeason } from '../engine/seasonEngine';
 import type {
@@ -64,7 +64,7 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     bgmVolume: 0.42,
     sfxVolume: 0.65,
     orientationHintEnabled: true,
-    orbitalAuraQuality: recommendedGfx === 'high' ? 'high' : 'compact',
+    orbitalAuraQuality: recommendedGfx === 'medium' ? 'compact' : 'high',
     graphicsQuality: recommendedGfx,
   };
   setV3AtlasQualityTier(recommendedGfx);
@@ -200,7 +200,11 @@ export function applyPersistedPayloadToState(
     rawQuality === 'high' || rawQuality === 'compact' || rawQuality === 'off' ? rawQuality : 'high';
   const rawGfx = parsed.audio?.graphicsQuality;
   const validGfx: GraphicsQualityPreset =
-    rawGfx === 'medium' || rawGfx === 'high' ? rawGfx : detectRecommendedGraphicsQuality();
+    rawGfx === 'ultra'
+      ? isWebgl2Available() ? 'ultra' : 'high'
+      : rawGfx === 'medium' || rawGfx === 'high'
+        ? rawGfx
+        : detectRecommendedGraphicsQuality();
   const audio: AudioSettings = {
     ...base.audio,
     ...(parsed.audio ?? {}),

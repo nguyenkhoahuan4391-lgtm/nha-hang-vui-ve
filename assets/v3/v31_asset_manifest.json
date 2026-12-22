@@ -1,7 +1,7 @@
 {
   "version": "3.1.0",
   "style": "AgX Medium High Contrast + PBR Wood/Marble/Glass + Compositor Albedo/Normal Denoise + Crisp #2E1C14 LineArt",
-  "updatedAt": "2026-12-22T17:28:49.040702",
+  "updatedAt": "2026-12-22T18:51:18.612077",
   "assets": {
     "arch_floor_vn_terracotta": {
       "lot": 1,
@@ -16392,6 +16392,358 @@
       "pivotY": 102.18,
       "samples": 16,
       "isGlassOverlay": true
+    },
+    "furn_chair_vn_wood_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_vn_wood_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_vn_brocade_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_vn_brocade_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_sakura_cushion_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_sakura_cushion_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_sakura_zen_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_sakura_zen_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_china_rosewood_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_china_rosewood_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_china_throne_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_china_throne_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_velvet_red_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_velvet_red_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_euro_louis_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_euro_louis_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_sea_deck_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_sea_deck_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_sea_coral_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_sea_coral_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_festive_santa_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_festive_santa_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_festive_lucky_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_festive_lucky_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_t2_mahogany_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_t2_mahogany_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_t3_alabaster_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_t3_alabaster_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_t4_velvet_grand_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_t4_velvet_grand_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_t5_diamond_velvet_r2_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_t5_diamond_velvet_r2_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_vn_wood_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_vn_wood_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_vn_brocade_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_vn_brocade_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_sakura_cushion_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_sakura_cushion_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_sakura_zen_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_sakura_zen_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_china_rosewood_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_china_rosewood_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_china_throne_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_china_throne_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_velvet_red_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_velvet_red_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_euro_louis_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_euro_louis_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_sea_deck_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_sea_deck_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_sea_coral_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_sea_coral_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_festive_santa_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_festive_santa_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_festive_lucky_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_festive_lucky_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_t2_mahogany_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_t2_mahogany_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_t3_alabaster_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_t3_alabaster_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_t4_velvet_grand_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_t4_velvet_grand_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
+    },
+    "furn_chair_t5_diamond_velvet_r3_back": {
+      "lot": 3,
+      "atlasGroup": "lot3_dining",
+      "status": "audited_pass",
+      "pngPath": "D:\\Projects\\NhaHangVuiVe\\assets\\v3\\renders_v31\\lot_3\\furn_chair_t5_diamond_velvet_r3_back.png",
+      "logicalW": 112.0,
+      "logicalH": 128.0,
+      "pivotX": 56.0,
+      "pivotY": 88.79,
+      "samples": 24
     }
   }
 }

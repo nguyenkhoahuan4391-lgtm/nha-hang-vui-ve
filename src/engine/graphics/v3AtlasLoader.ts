@@ -13,7 +13,12 @@ interface RawAtlasIndex { version: string; sheets: Record<string, RawSheetInfo>;
 export interface V3SpriteFrame { sheetId: string; ax: number; ay: number; w: number; h: number; lw: number; lh: number; px: number; py: number; }
 interface SheetSlot { highSrc: DrawableSource | null; highMipSrc: DrawableSource | null; medSrc: DrawableSource | null; medMipSrc: DrawableSource | null; highLoading: boolean; medLoading: boolean; }
 
-let activeTier: GraphicsQualityPreset = 'high';
+type AtlasBinaryTier = 'medium' | 'high';
+function normalizeAtlasTier(tier: GraphicsQualityPreset): AtlasBinaryTier {
+  return tier === 'medium' ? 'medium' : 'high';
+}
+
+let activeTier: AtlasBinaryTier = 'high';
 let currentCamZoom = 1.0;
 let indexData: RawAtlasIndex | null = null;
 let indexLoading = false;
@@ -38,20 +43,21 @@ export function subscribeV3AtlasReady(cb: () => void): () => void {
 }
 
 export function setV3AtlasQualityTier(tier: GraphicsQualityPreset): void {
-  if (activeTier === tier) return;
-  activeTier = tier;
+  const norm = normalizeAtlasTier(tier);
+  if (activeTier === norm) return;
+  activeTier = norm;
   for (const sheetId of sheetSlots.keys()) {
     ensureSheetLoaded(sheetId, activeTier);
   }
   notifyListeners();
 }
 
-export function getV3AtlasQualityTier(): GraphicsQualityPreset {
+export function getV3AtlasQualityTier(): AtlasBinaryTier {
   return activeTier;
 }
 
 export function initV3AtlasIndex(initialTier?: GraphicsQualityPreset): void {
-  if (initialTier) activeTier = initialTier;
+  if (initialTier) activeTier = normalizeAtlasTier(initialTier);
   if (indexData || indexLoading || typeof window === 'undefined' || typeof fetch === 'undefined') return;
   indexLoading = true;
   void fetch('./assets/v3/atlases.json')
