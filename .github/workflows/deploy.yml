@@ -15,10 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -33,7 +30,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Validate game data (200 dishes, 10 maps, 10 AI neighbors, 60 achievements)
+      - name: Validate game data (v3.1.5)
         run: npm run validate
 
       - name: Build production bundle
@@ -47,6 +44,13 @@ jobs:
         with:
           path: dist
 
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
