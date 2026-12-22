@@ -1,5 +1,4 @@
 import type {
-  FurnitureCatalogItem,
   GraphicsQualityPreset,
   OrbitalAuraPresetId,
   OrbitalAuraQuality,
@@ -8,24 +7,21 @@ import type {
 import {
   type HierarchicalAuraSpec,
   resolveAgentHierarchicalAuraSpec,
-  resolveFurnitureHierarchicalAuraSpec,
   resolveTierParticleCount,
 } from './auraTierConfig';
 import {
   drawBackSilkRibbonVector,
   drawBackVerticalShimmer,
   drawBackWingsVector,
-  drawFurnitureTopGleam,
-  drawFurnitureVerticalCrystalBeams,
   drawGroundHaloVector,
   drawOrbitalParticlesBatch,
   type PooledOrbitalParticle,
 } from './orbitalAuraShapes';
 
 // ============================================================================
-// HỆ THỐNG HÀO QUANG PHÂN CẤP 2 LỚP BACK/FRONT V3.1.4 (ZERO-GC 60 FPS)
-// - Nhân viên & Chủ quán: vòng chân theo bậc + cánh/luồng dọc + tinh thể bay ngang thân (né mắt)
-// - Vật phẩm đặc biệt: vòng bệ đỡ khớp footprint + tia tinh thể đứng + sao quay quanh đỉnh (0 cánh)
+// HỆ THỐNG HÀO QUANG PHÂN CẤP 2 LỚP BACK/FRONT V3.1.5 (CHỈ NHÂN VẬT — ZERO-GC 60 FPS)
+// - Đã cắt 100% hào quang vật phẩm/nội thất trên cả 3 mức Medium / High / Ultra
+// - Tái sử dụng trực tiếp particlePool giữa Back & Front -> giảm 50% lượng tính quỹ đạo!
 // ============================================================================
 
 const MAX_POOL_PARTICLES = 24;
@@ -33,6 +29,7 @@ const particlePool: PooledOrbitalParticle[] = Array.from({ length: MAX_POOL_PART
   x: 0, y: 0, z: 0, scale: 1, alpha: 1, rot: 0, tintAlt: false, isHero: false,
   trailX1: 0, trailY1: 0, trailX2: 0, trailY2: 0, trailX3: 0, trailY3: 0,
 }));
+let lastPopulatedCount = 0;
 
 function evalOrbitPoint(
   baseX: number,
@@ -138,6 +135,7 @@ export function drawAgentTieredAuraBack(
   drawBackWingsVector(ctx, spec, baseX, bodyY - 8, timeSec, isCompact || far);
 
   populateOrbitalPool(spec, count, baseX, footY, timeSec, 1, spec.minHeightPx, spec.maxHeightPx, true);
+  lastPopulatedCount = count;
   drawOrbitalParticlesBatch(ctx, spec, particlePool, count, false, !isCompact);
   return spec;
 }
@@ -145,84 +143,14 @@ export function drawAgentTieredAuraBack(
 export function drawAgentTieredAuraFront(
   ctx: CanvasRenderingContext2D,
   spec: HierarchicalAuraSpec | null,
-  baseX: number,
-  footY: number,
-  timeSec: number,
-  camZoom: number,
+  _baseX: number,
+  _footY: number,
+  _timeSec: number,
+  _camZoom: number,
   graphicsQuality: GraphicsQualityPreset,
   userAuraQuality: OrbitalAuraQuality
 ): void {
-  if (!spec || userAuraQuality === 'off') return;
+  if (!spec || userAuraQuality === 'off' || lastPopulatedCount <= 0) return;
   const isCompact = userAuraQuality === 'compact' || graphicsQuality === 'medium';
-  const count = Math.min(
-    MAX_POOL_PARTICLES,
-    resolveTierParticleCount(spec, false, graphicsQuality, userAuraQuality, camZoom)
-  );
-  populateOrbitalPool(spec, count, baseX, footY, timeSec, 1, spec.minHeightPx, spec.maxHeightPx, true);
-  drawOrbitalParticlesBatch(ctx, spec, particlePool, count, true, !isCompact);
-}
-
-export function drawFurnitureTieredAuraBack(
-  ctx: CanvasRenderingContext2D,
-  catalog: Pick<FurnitureCatalogItem, 'gachaRarity' | 'isAchievementExclusive' | 'linkedAuraPresetId'>,
-  footCx: number,
-  footCy: number,
-  spanX: number,
-  spanY: number,
-  timeSec: number,
-  camZoom: number,
-  graphicsQuality: GraphicsQualityPreset,
-  userAuraQuality: OrbitalAuraQuality
-): HierarchicalAuraSpec | null {
-  if (userAuraQuality === 'off') return null;
-  const spec = resolveFurnitureHierarchicalAuraSpec(catalog);
-  if (!spec) return null;
-
-  const isCompact = userAuraQuality === 'compact' || graphicsQuality === 'medium';
-  const far = camZoom < 0.58;
-  const footprintScale = spanX > 1 && spanY > 1 ? 1.65 : spanX > 1 || spanY > 1 ? 1.42 : 1.08;
-  const pedestalR = (spec.rank >= 4 ? 34 : spec.rank >= 2 ? 31 : 28) * footprintScale;
-  const minH = Math.max(10, spec.minHeightPx + 4);
-  const maxH = spec.maxHeightPx * (spanX > 1 || spanY > 1 ? 1.08 : 0.96);
-
-  drawGroundHaloVector(ctx, spec, footCx, footCy + 3, pedestalR, timeSec * 0.8, far);
-  if (!isCompact && !far) {
-    drawFurnitureVerticalCrystalBeams(ctx, spec, footCx, footCy + 2, pedestalR, maxH, timeSec);
-  }
-  const count = Math.min(
-    MAX_POOL_PARTICLES,
-    resolveTierParticleCount(spec, true, graphicsQuality, userAuraQuality, camZoom)
-  );
-  populateOrbitalPool(spec, count, footCx, footCy + 2, timeSec * 0.85, footprintScale * 1.02, minH, maxH, false);
-  drawOrbitalParticlesBatch(ctx, spec, particlePool, count, false, !isCompact);
-  return spec;
-}
-
-export function drawFurnitureTieredAuraFront(
-  ctx: CanvasRenderingContext2D,
-  spec: HierarchicalAuraSpec | null,
-  footCx: number,
-  footCy: number,
-  spanX: number,
-  spanY: number,
-  timeSec: number,
-  camZoom: number,
-  graphicsQuality: GraphicsQualityPreset,
-  userAuraQuality: OrbitalAuraQuality
-): void {
-  if (!spec || userAuraQuality === 'off') return;
-  const isCompact = userAuraQuality === 'compact' || graphicsQuality === 'medium';
-  const footprintScale = spanX > 1 && spanY > 1 ? 1.65 : spanX > 1 || spanY > 1 ? 1.42 : 1.08;
-  const minH = Math.max(10, spec.minHeightPx + 4);
-  const maxH = spec.maxHeightPx * (spanX > 1 || spanY > 1 ? 1.08 : 0.96);
-
-  const count = Math.min(
-    MAX_POOL_PARTICLES,
-    resolveTierParticleCount(spec, true, graphicsQuality, userAuraQuality, camZoom)
-  );
-  populateOrbitalPool(spec, count, footCx, footCy + 2, timeSec * 0.85, footprintScale * 1.02, minH, maxH, false);
-  drawOrbitalParticlesBatch(ctx, spec, particlePool, count, true, !isCompact);
-  if (!isCompact) {
-    drawFurnitureTopGleam(ctx, spec, footCx, footCy - maxH * 0.72, timeSec);
-  }
+  drawOrbitalParticlesBatch(ctx, spec, particlePool, lastPopulatedCount, true, !isCompact);
 }

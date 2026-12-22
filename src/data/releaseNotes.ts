@@ -10,12 +10,12 @@ export interface ReleaseNoteInfo {
 }
 
 export const LATEST_RELEASE: ReleaseNoteInfo = {
-  version: 'v3.1.4',
+  version: 'v3.1.5',
   date: '22/12/2026',
   changes: [
-    'Đồng bộ 100% độ sắc nét Full HD & tông sáng trong trên cả 3 mức Medium / High / Ultra: cả 3 mức cùng dùng chung bộ Atlas độ nét cao (DPR tới 3.0, 0 hạ 1x mờ), chỉ khác nhau ở mật độ tiểu tiết Living World, số hạt phụ và hậu kỳ GPU WebGL2 (Ultra).',
-    'Ra mắt hệ thống Hào Quang Phân Cấp có quy củ cho toàn bộ Nhân viên & Vật phẩm (đồng bộ 4 bậc Hòm quay Tím → Đỏ → Vàng → Xanh Lam + 100% Thành tựu cao cấp gồm Tổng Quản Arthur, 4 Quà Khó & 6 Quà Bạch Kim + Chủ quán ★ Khoa Huan): tách riêng dáng quỹ đạo cánh năng lượng cho Nhân viên và vòng bệ đỡ + tia tinh thể đứng + vương miện sao cho Vật phẩm; bậc Thường giữ sạch bóng chân không gây rối mắt.',
-    'Bổ sung Hướng dẫn Chế độ Kiến trúc sư (7 bước trực quan kèm 100% ảnh chụp thật trong game, nút "? Hướng dẫn" trên thanh công cụ, tự mở 1 lần đầu kèm tùy chọn "Không tự mở lại lần sau" & bấm vào ảnh để phóng to xem chi tiết).',
-    'Cập nhật kịch bản tự động chụp 7 ảnh minh họa WebP thật (scripts/capture-architect-tutorial.ts) đóng gói chuẩn đường dẫn tương đối cho GitHub Pages (0 lỗi 404).',
+    'Cắt sạch 100% hào quang trên mọi vật phẩm/nội thất (kể cả đồ Hòm quay, Thành tựu & 6 Quà Bạch Kim) trên cả 3 mức Medium / High / Ultra — chỉ giữ duy nhất Hào Quang Phân Cấp cho Chủ quán ★ Khoa Huan và Nhân viên.',
+    'Đại tu hiệu năng mức Medium (55–60 FPS ổn định với đủ 20 nhân viên & khách đông, giữ nguyên độ sắc nét Full HD & tông sáng trong): tắt đung đưa cây cối/lá bay/bướm, nới ngưỡng cache lớp tĩnh & tối ưu zero-allocation trong vòng lặp mô phỏng.',
+    'Nâng cấp Studio Kiến trúc & Nội thất sáng tạo 2 Tab ("Kiến trúc" & "Nội thất & Decor"): phá khung vuông Minecraft với vát góc 45°, nẹp chuyển tiếp vật liệu sàn tự động, 4 kiểu lan can bục +1, 4 kiểu cầu thang (Gỗ / Đá / Thảm đỏ VIP / Rộng 2 ô) và sân vườn tự nhiên (đá bước dạo, giàn hoa leo, mái hiên sọc, hồ nước bo mềm).',
+    'Cá nhân hóa nhà hàng độc nhất không đụng hàng: 13 loại tường/vách theo từng đoạn (gạch thô, lam gỗ Nhật, kính khung đen, bình phong Shoji, cửa vòm...), 7 Bảng phối tông màu, 4 Mẫu gợi ý bố cục, Lớp Thảm nền nằm dưới bàn ghế, Lớp Treo tường không chiếm sàn & Dịch vị trí nhẹ (Sub-tile Nudge) kèm tự động migrate Save v3.1.4 → v3.1.5.',
   ],
 };

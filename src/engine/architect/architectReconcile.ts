@@ -29,6 +29,9 @@ export function createBlankArchitectDraft(
     edges: {},
     tileBudget: computeTileBudgetForGridSize(gridSize),
     revision: prevRevision + 1,
+    paletteId: 'warm_cream',
+    rugs: [],
+    wallDecors: [],
   };
 }
 
@@ -47,7 +50,7 @@ export function isFurnitureValidOnArchitectLayout(
       const ty = item.gy + dy;
       const tile = layout.tiles[archTileKey(tx, ty)];
       if (!tile) return false;
-      if (tile.stairDir !== undefined) return false;
+      if (tile.stairDir !== undefined || tile.gardenFeature === 'garden_pond') return false;
       if (baseElevation === null) baseElevation = tile.elevation;
       else if (tile.elevation !== baseElevation) return false;
 

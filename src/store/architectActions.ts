@@ -1,3 +1,4 @@
+import { toggleArchitectGardenFeature, toggleArchitectTileChamfer } from '../engine/architect/architectCreativeOps';
 import { archTileKey, cloneArchitectLayout, countArchitectTiles, createArchitectLayoutFromLegacySquare, eraseArchitectTile, floodFillArchitectFloor, paintArchitectTile, placeArchitectStair, setArchitectEdgePartition, setArchitectTileElevation } from '../engine/architect/architectGrid';
 import { createBlankArchitectDraft, reconcileFurnitureWithArchitectLayout } from '../engine/architect/architectReconcile';
 import { validateArchitectBlueprint } from '../engine/architect/architectValidator';
@@ -6,6 +7,7 @@ import { invalidateWorldLayerCache } from '../engine/worldLayerCache';
 import type { ArchitectBlueprint, ArchitectEdgeSide, ArchitectLayout, ArchitectPartitionKind, ArchitectRiserStyle, ArchitectStairStyle, ArchitectToolId } from '../types/architect';
 import { MAX_SAVED_BLUEPRINTS } from '../types/architect';
 import type { Direction } from '../types/game';
+import { createDefaultArchitectStudioUiState } from './architectDecorActions';
 import type { GameStoreState } from './storeTypes';
 
 const MAX_ARCHITECT_UNDO = 40;
@@ -13,9 +15,14 @@ type StateGetter = () => GameStoreState;
 type StateSetter = (updater: Partial<GameStoreState> | ((prev: GameStoreState) => GameStoreState), skipSave?: boolean) => void;
 
 const TOOL_TO_EDGE_KIND: Partial<Record<ArchitectToolId, ArchitectPartitionKind>> = {
-  edge_wall: 'wall', edge_half: 'half_wall', edge_glass: 'glass',
+  edge_wall: 'wall', edge_brick: 'brick', edge_wood_slat: 'wood_slat',
+  edge_half: 'half_wall', edge_glass: 'glass', edge_shoji: 'shoji_screen',
   edge_arch: 'arch', edge_window: 'window', edge_door: 'door_main',
+  edge_rail_glass: 'railing_glass', edge_rail_iron: 'railing_iron',
+  edge_rail_wood: 'railing_wood', edge_rail_planter: 'railing_planter',
 };
+
+const STAIR_STYLE_CYCLE: readonly ArchitectStairStyle[] = ['wood', 'stone', 'vip_carpet', 'wide_2'];
 
 function pushUndoSnapshot(stack: readonly ArchitectLayout[], prev: ArchitectLayout): ArchitectLayout[] {
   const next = stack.length >= MAX_ARCHITECT_UNDO ? stack.slice(stack.length - MAX_ARCHITECT_UNDO + 1) : [...stack];
@@ -28,16 +35,20 @@ export function createArchitectActions(getState: StateGetter, setState: StateSet
     enterArchitectMode(): void {
       const st = getState();
       setState({
+        ...createDefaultArchitectStudioUiState(),
         architectMode: true, architectDraft: cloneArchitectLayout(st.architectLayout),
+        architectFurnitureDraft: st.furniture.map((f) => ({ ...f })),
+        architectInventoryDraft: { ...st.inventory },
         architectUndoStack: [], architectRedoStack: [], architectShowFurnitureGhost: false,
         architectFloorId: st.floorId, architectWallId: st.wallId, architectValidation: null,
         buildMode: false, activeModal: 'none', inspectedFurnitureUid: null, selectedStoveUid: null, selectedPlacedUid: null,
       }, true);
-      showToast('Đã vào Thế giới Ảo Kiến trúc sư! Quán thật đang tạm dừng an toàn.');
+      showToast('Đã vào Studio Kiến trúc & Nội thất! Quán thật đang tạm dừng an toàn.');
     },
 
     cancelArchitectMode(): void {
       setState({
+        ...createDefaultArchitectStudioUiState(),
         architectMode: false, architectDraft: null, architectUndoStack: [], architectRedoStack: [],
         architectShowFurnitureGhost: false, architectValidation: null,
       }, true);
@@ -90,6 +101,11 @@ export function createArchitectActions(getState: StateGetter, setState: StateSet
     toggleArchitectEdgeSide(): void { setState({ architectEdgeSide: getState().architectEdgeSide === 'N' ? 'W' : 'N' }, true); },
     rotateArchitectStairDir(): void { setState({ architectStairDir: ((getState().architectStairDir + 1) % 4) as Direction }, true); },
     setArchitectStairStyle(style: ArchitectStairStyle): void { setState({ architectStairStyle: style }, true); },
+    cycleArchitectStairStyle(): void {
+      const cur = getState().architectStairStyle;
+      const next = STAIR_STYLE_CYCLE[(STAIR_STYLE_CYCLE.indexOf(cur) + 1) % STAIR_STYLE_CYCLE.length];
+      setState({ architectStairStyle: next }, true);
+    },
     setArchitectRiserStyle(style: ArchitectRiserStyle): void { setState({ architectRiserStyle: style }, true); },
 
     applyArchitectToolAtTile(gx: number, gy: number): void {
@@ -109,6 +125,16 @@ export function createArchitectActions(getState: StateGetter, setState: StateSet
         nextDraft = res.next;
       } else if (tool === 'erase_tile') {
         nextDraft = eraseArchitectTile(nextDraft, gx, gy);
+      } else if (tool === 'chamfer_corner') {
+        nextDraft = toggleArchitectTileChamfer(nextDraft, gx, gy);
+      } else if (tool === 'garden_stepping') {
+        nextDraft = toggleArchitectGardenFeature(nextDraft, gx, gy, 'stepping_stones');
+      } else if (tool === 'garden_pergola') {
+        nextDraft = toggleArchitectGardenFeature(nextDraft, gx, gy, 'pergola_vine');
+      } else if (tool === 'garden_awning') {
+        nextDraft = toggleArchitectGardenFeature(nextDraft, gx, gy, 'awning_striped');
+      } else if (tool === 'garden_pond') {
+        nextDraft = toggleArchitectGardenFeature(nextDraft, gx, gy, 'garden_pond');
       } else if (tool === 'raise_elev') {
         nextDraft = setArchitectTileElevation(nextDraft, gx, gy, 1, st.architectRiserStyle);
       } else if (tool === 'lower_elev') {
@@ -167,11 +193,14 @@ export function createArchitectActions(getState: StateGetter, setState: StateSet
         return false;
       }
 
-      const reconciled = reconcileFurnitureWithArchitectLayout(st.architectDraft, st.furniture, st.inventory);
+      const draftFurn = st.architectFurnitureDraft ?? st.furniture;
+      const draftInv = st.architectInventoryDraft ?? st.inventory;
+      const reconciled = reconcileFurnitureWithArchitectLayout(st.architectDraft, draftFurn, draftInv);
       const committed = cloneArchitectLayout(st.architectDraft);
       committed.revision += 1;
 
       setState({
+        ...createDefaultArchitectStudioUiState(),
         architectLayout: committed,
         architectMode: false,
         architectDraft: null,

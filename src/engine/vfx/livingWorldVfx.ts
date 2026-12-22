@@ -70,6 +70,7 @@ export function renderLivingWorldBackLightsAndShimmer(
   const glowSprite = getLanternGlowSprite();
   const isHigh = quality !== 'medium';
   const isUltra = quality === 'ultra';
+  if (!isHigh) return;
   const breath = 0.72 + Math.sin(timeSec * 2.1) * 0.24;
 
   // 1. Ánh sáng thở ấm áp quanh các cột đèn đường & hai trụ đèn cửa chính
@@ -127,7 +128,7 @@ export function renderLivingWorldForegroundParticles(
   ctx: CanvasRenderingContext2D,
   gridSize: GridSize,
   agents: readonly SceneAgent[],
-  furniture: readonly PlacedFurniture[],
+  _furniture: readonly PlacedFurniture[],
   timeSec: number,
   cam: CameraState,
   viewW: number,
@@ -138,18 +139,10 @@ export function renderLivingWorldForegroundParticles(
 ): void {
   const isHigh = quality !== 'medium';
   const isUltra = quality === 'ultra';
+  // v3.1.5: Đã cắt 100% ánh kim/hào quang vật phẩm trên mọi mức; ở Medium tắt hoàn toàn hạt phụ & bướm để đạt 60 FPS!
+  if (!isHigh) return;
 
-  // 1. Vệt lấp lánh ánh kim định kỳ trên các vật phẩm Bạch Kim Danh vọng
-  for (let i = 0; i < furniture.length; i++) {
-    const f = furniture[i];
-    if (!f.itemId.startsWith('plat_fame_') && !f.itemId.startsWith('ach_')) continue;
-    const p = gridToWorld(f.gx + 0.5, f.gy + 0.5);
-    if (!isWorldPointInViewport(p.wx, p.wy - 22, 60, 70, 40, cam.x, cam.y, cam.zoom, viewW, viewH)) continue;
-    const glintPhase = timeSec * 2.1 + i * 1.9;
-    drawWaterSunGlint(ctx, p.wx + Math.sin(i * 2.7) * 14, p.wy - 34 + Math.cos(i * 1.9) * 8, glintPhase, isHigh ? 5.2 : 4.0);
-  }
-
-  // 2. Trái tim nhỏ / nốt nhạc / tia lấp lánh hài lòng nổi nhẹ khi khách Chibi đang thưởng thức món ngon
+  // 1. Trái tim nhỏ / nốt nhạc / tia lấp lánh hài lòng nổi nhẹ khi khách Chibi đang thưởng thức món ngon
   ctx.save();
   for (let i = 0; i < agents.length; i++) {
     const a = agents[i];
@@ -204,9 +197,9 @@ export function renderScreenSpaceWindLeaves(
   isRaining: boolean,
   _seasonId: SeasonId | null
 ): void {
-  // Khi đang mưa lớn thì ẩn lá/cánh hoa bay để khung hình sạch đẹp
-  if (isRaining) return;
-  const count = quality === 'ultra' ? 18 : quality === 'high' ? 11 : 5;
+  // Khi đang mưa lớn hoặc ở mức Medium: ẩn lá/cánh hoa bay để tối ưu 60 FPS mượt mà
+  if (isRaining || quality === 'medium') return;
+  const count = quality === 'ultra' ? 18 : 11;
   ctx.save();
   for (let i = 0; i < count; i++) {
     const lf = leafPool[i];

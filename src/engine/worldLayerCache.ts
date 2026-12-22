@@ -1,7 +1,7 @@
 import { KITCHEN_DEPTH } from '../constants/balance';
 import { CATALOG_MAP, isDoorGx, isKitchenDoorGy } from '../constants/starterData';
 import type { ArchitectLayout } from '../types/architect';
-import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
+import type { FurnitureCatalogItem, GraphicsQualityPreset, GridSize, SeasonId } from '../types/game';
 import { strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
 import { gridToWorld, HALF_H, HALF_W, isWorldPointInViewport, TILE_H } from './isoMath';
@@ -31,7 +31,8 @@ export function drawCachedStaticWorldLayer(
   cam: CameraState,
   viewW: number,
   viewH: number,
-  architectLayout?: ArchitectLayout | null
+  architectLayout?: ArchitectLayout | null,
+  quality: GraphicsQualityPreset = 'high'
 ): void {
   drawStaticLayerSingleBlit(
     ctx,
@@ -44,7 +45,8 @@ export function drawCachedStaticWorldLayer(
     cam,
     viewW,
     viewH,
-    architectLayout
+    architectLayout,
+    quality
   );
 }
 

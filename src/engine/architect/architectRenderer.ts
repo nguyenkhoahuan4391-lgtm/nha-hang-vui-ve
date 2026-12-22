@@ -1,4 +1,5 @@
 import { CATALOG_MAP } from '../../constants/starterData';
+import { type ArchitectPaletteDef, getArchitectPalette } from '../../data/architectPalettesAndPresets';
 import type {
   ArchitectEdgeSide,
   ArchitectLayout,
@@ -7,13 +8,21 @@ import type {
 } from '../../types/architect';
 import { ELEVATION_STEP_PX } from '../../types/architect';
 import type { Direction, FurnitureCatalogItem, GridPos, GridSize, SeasonId } from '../../types/game';
-import { ART_PALETTE, strokeHandDrawn } from '../artPalette';
+import { strokeHandDrawn } from '../artPalette';
 import type { CameraState } from '../camera';
 import { drawV3Sprite } from '../graphics/v3AtlasLoader';
 import { gridToWorld, HALF_H, HALF_W, isWorldPointInViewport, TILE_H } from '../isoMath';
 import { drawFrontStreetAndPerimeter } from '../streetRenderer';
 import { drawExtrudedSignboard3D } from '../wallFixturesRenderer';
+import {
+  drawChamferedFloorAndRiser,
+  drawEnhancedStairs,
+  drawGardenGroundFeature,
+  drawSmartFloorTrimSeams,
+} from './architectFeatureRenderer';
+import { drawCreativePartitionSegment } from './architectPartitionRenderer';
 import { archEdgeKey, archTileKey, parseArchTileKey } from './architectGrid';
+import { drawArchitectRugLayer, drawArchitectWallDecorLayer } from './architectInteriorLayerRenderer';
 
 // ============================================================================
 // RENDER KIẾN TRÚC SƯ V3.1.0: SÀN ĐA VẬT LIỆU, BẬC NỀN +1, CẦU THANG & VÁCH NGĂN
@@ -78,8 +87,12 @@ export function drawPartitionSprite(
   gy: number,
   wallId: string,
   elevPx: number,
-  cutawayAlpha = 1
+  cutawayAlpha = 1,
+  palette: ArchitectPaletteDef = getArchitectPalette()
 ): void {
+  if (drawCreativePartitionSegment(ctx, kind, side, gx, gy, elevPx, palette, cutawayAlpha)) {
+    return;
+  }
   // side 'W' chạy theo +gy (mặt trong hướng +X -> hậu tố '_l'), side 'N' chạy theo +gx (mặt trong hướng +Y -> hậu tố '_r')
   const suffix = side === 'W' ? 'l' : 'r';
   const anchor = side === 'W' ? gridToWorld(gx, gy + 0.5) : gridToWorld(gx + 0.5, gy);
@@ -87,8 +100,6 @@ export function drawPartitionSprite(
 
   let spriteId = `arch_${wallId}_${suffix}`;
   if (kind === 'half_wall') spriteId = `arch_part_half_${suffix}`;
-  else if (kind === 'glass') spriteId = `arch_part_glass_${suffix}`;
-  else if (kind === 'arch') spriteId = `arch_part_arch_${suffix}`;
   else if (kind === 'window') spriteId = `arch_window_${suffix}`;
   else if (kind === 'door_main') spriteId = `arch_door_frame_${suffix}`;
   else if (kind === 'patio_fence') spriteId = `arch_patio_fence_${suffix}`;
@@ -102,7 +113,7 @@ export function drawPartitionSprite(
     const p1 = gridToWorld(gx, gy);
     const p2 = side === 'W' ? gridToWorld(gx, gy + 1) : gridToWorld(gx + 1, gy);
     const h = kind === 'half_wall' || kind === 'patio_fence' ? 28 : 74;
-    ctx.fillStyle = kind === 'glass' ? 'rgba(186, 230, 253, 0.55)' : '#D9B38C';
+    ctx.fillStyle = side === 'W' ? palette.wallFace : palette.wallShade;
     ctx.beginPath();
     ctx.moveTo(p1.wx, p1.wy - elevPx - h);
     ctx.lineTo(p2.wx, p2.wy - elevPx - h);
@@ -110,7 +121,20 @@ export function drawPartitionSprite(
     ctx.lineTo(p1.wx, p1.wy - elevPx);
     ctx.closePath();
     ctx.fill();
-    strokeHandDrawn(ctx, 1.6, ART_PALETTE.outlineDark);
+    strokeHandDrawn(ctx, 1.6, palette.frameColor);
+  }
+  // Phủ nhẹ lớp tint bảng phối màu (chuẩn sáng trong, 0 đục hình) khi dùng bảng màu tùy biến!
+  if ((kind === 'wall' || kind === 'window') && palette.id !== 'warm_cream') {
+    const p1 = gridToWorld(gx, gy);
+    const p2 = side === 'W' ? gridToWorld(gx, gy + 1) : gridToWorld(gx + 1, gy);
+    ctx.fillStyle = palette.wallTintRgba;
+    ctx.beginPath();
+    ctx.moveTo(p1.wx, p1.wy - elevPx - 70);
+    ctx.lineTo(p2.wx, p2.wy - elevPx - 70);
+    ctx.lineTo(p2.wx, p2.wy - elevPx);
+    ctx.lineTo(p1.wx, p1.wy - elevPx);
+    ctx.closePath();
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -134,9 +158,10 @@ export function renderCustomizedArchitectWorld(
   });
   entries.sort((a, b) => a.gx + a.gy - (b.gx + b.gy) || a.gx - b.gx);
 
-  // Vẽ đường phố & vỉa hè mặt tiền phía trước quán
-  drawFrontStreetAndPerimeter(ctx, gridSize, wallItem, cam, viewW, viewH, false, seasonId, null);
+  // Vẽ đường phố & vỉa hè mặt tiền phía trước quán (bỏ tường bao khung vuông cũ để kiến trúc tự do sạch đẹp!)
+  drawFrontStreetAndPerimeter(ctx, gridSize, wallItem, cam, viewW, viewH, false, seasonId, null, false, true);
 
+  const palette = getArchitectPalette(layout.paletteId);
   // Tìm đỉnh tường hậu để gắn bảng tên quán
   let minGy = 999;
   let sumTopGx = 0;
@@ -156,53 +181,44 @@ export function renderCustomizedArchitectWorld(
     const edgeW = layout.edges[archEdgeKey('W', gx, gy)];
 
     if (!hasNorth) {
-      if (edgeN) {
-        drawPartitionSprite(ctx, edgeN.kind, 'N', gx, gy, edgeN.wallId ?? wallItem.id, elevPx);
-      } else if (tile.zone === 'patio') {
-        drawPartitionSprite(ctx, 'patio_fence', 'N', gx, gy, wallItem.id, elevPx);
-      } else {
-        const autoWallId = tile.zone === 'kitchen' ? 'wall_kitchen' : wallItem.id;
-        drawPartitionSprite(ctx, 'wall', 'N', gx, gy, autoWallId, elevPx);
-      }
+      if (edgeN) drawPartitionSprite(ctx, edgeN.kind, 'N', gx, gy, edgeN.wallId ?? wallItem.id, elevPx, 1, palette);
+      else if (tile.zone === 'patio') drawPartitionSprite(ctx, 'patio_fence', 'N', gx, gy, wallItem.id, elevPx, 1, palette);
+      else drawPartitionSprite(ctx, 'wall', 'N', gx, gy, tile.zone === 'kitchen' ? 'wall_kitchen' : wallItem.id, elevPx, 1, palette);
     }
     if (!hasWest) {
-      if (edgeW) {
-        drawPartitionSprite(ctx, edgeW.kind, 'W', gx, gy, edgeW.wallId ?? wallItem.id, elevPx);
-      } else if (tile.zone === 'patio') {
-        drawPartitionSprite(ctx, 'patio_fence', 'W', gx, gy, wallItem.id, elevPx);
-      } else {
-        drawPartitionSprite(ctx, 'wall', 'W', gx, gy, wallItem.id, elevPx);
-      }
+      if (edgeW) drawPartitionSprite(ctx, edgeW.kind, 'W', gx, gy, edgeW.wallId ?? wallItem.id, elevPx, 1, palette);
+      else if (tile.zone === 'patio') drawPartitionSprite(ctx, 'patio_fence', 'W', gx, gy, wallItem.id, elevPx, 1, palette);
+      else drawPartitionSprite(ctx, 'wall', 'W', gx, gy, wallItem.id, elevPx, 1, palette);
     }
 
-    // Bậc nền giật cấp +1 (vẽ khối đế đá/gỗ 3D Blender trước rồi ốp mặt gạch lên đỉnh!)
-    if (tile.elevation === 1) {
+    // Sàn vát góc 45° / Bậc nền giật cấp +1 / Nẹp chuyển sàn tự động
+    if (tile.chamfer) {
+      drawChamferedFloorAndRiser(ctx, tile, gx, gy, elevPx, palette);
+    } else if (tile.elevation === 1) {
       const riserId = tile.riserStyle === 'wood' ? 'arch_elev_riser_wood' : 'arch_elev_riser_stone';
-      if (!drawV3Sprite(ctx, riserId, top.wx, top.wy + HALF_H)) {
-        drawFallbackDiamond(ctx, top.wx, top.wy, '#8C7A66');
-      }
+      if (!drawV3Sprite(ctx, riserId, top.wx, top.wy + HALF_H)) drawFallbackDiamond(ctx, top.wx, top.wy, '#8C7A66');
       drawTileFloorSurface(ctx, tile, gx, gy, elevPx);
     } else {
       drawTileFloorSurface(ctx, tile, gx, gy, 0);
     }
+    drawSmartFloorTrimSeams(ctx, layout, gx, gy, tile, elevPx, palette);
+    drawGardenGroundFeature(ctx, tile, gx, gy, elevPx);
+    if (tile.stairDir !== undefined) drawEnhancedStairs(ctx, tile, gx, gy, palette);
 
-    // Cầu thang 3 bậc Blender 4 hướng
-    if (tile.stairDir !== undefined) {
-      const style = tile.stairStyle ?? 'wood';
-      const stairId = `arch_stairs_${style}_r${tile.stairDir}`;
-      drawV3Sprite(ctx, stairId, top.wx, top.wy + HALF_H);
-    }
-
-    // Vách ngăn nội thất đặt giữa 2 ô sàn (áp dụng Smart Cutaway bán trong suốt ở chế độ Chơi để không che khách/bàn!)
+    // Vách ngăn nội thất / lan can đặt giữa 2 ô sàn
     if (hasNorth && edgeN) {
-      const cutaway = edgeN.kind === 'wall' ? 0.56 : 1;
-      drawPartitionSprite(ctx, edgeN.kind, 'N', gx, gy, edgeN.wallId ?? wallItem.id, elevPx, cutaway);
+      const cutaway = edgeN.kind === 'wall' || edgeN.kind === 'brick' ? 0.62 : 1;
+      drawPartitionSprite(ctx, edgeN.kind, 'N', gx, gy, edgeN.wallId ?? wallItem.id, elevPx, cutaway, palette);
     }
     if (hasWest && edgeW) {
-      const cutaway = edgeW.kind === 'wall' ? 0.56 : 1;
-      drawPartitionSprite(ctx, edgeW.kind, 'W', gx, gy, edgeW.wallId ?? wallItem.id, elevPx, cutaway);
+      const cutaway = edgeW.kind === 'wall' || edgeW.kind === 'brick' ? 0.62 : 1;
+      drawPartitionSprite(ctx, edgeW.kind, 'W', gx, gy, edgeW.wallId ?? wallItem.id, elevPx, cutaway, palette);
     }
   }
+
+  // Lớp Thảm nền (nằm BÊN DƯỚI toàn bộ bàn ghế & Chibi!) + Lớp Treo tường mặt trong
+  drawArchitectRugLayer(ctx, layout, palette);
+  drawArchitectWallDecorLayer(ctx, layout, palette);
 
   for (const { gx, gy, tile } of entries) {
     if (tile.zone === 'indoor' && gy === minGy) {

@@ -27,15 +27,28 @@ export function hasVeniceChandelier(furniture: readonly PlacedFurniture[]): bool
   );
 }
 
+let cachedVeniceFurnRef: readonly PlacedFurniture[] | null = null;
+let cachedVeniceAwakenedRef: Readonly<Record<string, DishAwakeningBranch>> | null = null;
+let cachedVeniceMult = 1;
+
 export function getVeniceChandelierWalkSpeedMultiplier(
   furniture: readonly PlacedFurniture[],
   awakenedDishes: Readonly<Record<string, DishAwakeningBranch>>
 ): number {
-  if (!hasVeniceChandelier(furniture)) return 1;
+  if (furniture === cachedVeniceFurnRef && awakenedDishes === cachedVeniceAwakenedRef) {
+    return cachedVeniceMult;
+  }
+  cachedVeniceFurnRef = furniture;
+  cachedVeniceAwakenedRef = awakenedDishes;
+  if (!hasVeniceChandelier(furniture)) {
+    cachedVeniceMult = 1;
+    return 1;
+  }
   const awakenedCount = Object.keys(awakenedDishes).length;
   const steps = Math.floor(awakenedCount / 5);
   const bonusPct = Math.min(15, steps);
-  return 1 + bonusPct / 100;
+  cachedVeniceMult = 1 + bonusPct / 100;
+  return cachedVeniceMult;
 }
 
 export function rollMuranoMaskEffect(roll: number = Math.random()): MuranoMaskKind {

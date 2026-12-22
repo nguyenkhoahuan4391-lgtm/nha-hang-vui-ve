@@ -8,8 +8,8 @@ import type {
 } from '../../types/game';
 
 // ============================================================================
-// BẢNG PHÂN CẤP HÀO QUANG V3.1.4 — ĐỒNG BỘ HÒM QUAY + 100% THÀNH TỰU CAO CẤP
-// - Thường (Common / Shop): KHÔNG gắn hào quang (giữ sàn quán thoáng mắt)
+// BẢNG PHÂN CẤP HÀO QUANG V3.1.5 — CHỈ DÀNH CHO NHÂN VẬT (CHỦ QUÁN & NHÂN VIÊN)
+// Đã cắt 100% hào quang vật phẩm/nội thất trên cả 3 mức Medium / High / Ultra!
 // - Bậc 1 Tím (Hiếm Hòm quay): Vòng đơn + 3–4 tinh thể ngang hông–ngực, 0 cánh
 // - Bậc 2 Đỏ (Sử Thi Hòm quay): Vòng đôi + 5–6 tinh thể ngang ngực–vai + luồng dọc, 0 cánh
 // - Bậc 3 Vàng (Huyền Thoại Hòm quay): Vòng hoa văn + 6–8 sao đuôi sáng ngang vai–đầu + cánh năng lượng nhỏ (NV) / tia sáng đứng (Đồ)
@@ -77,7 +77,7 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     hasBackShimmer: false, hasCometTrails: false, hasSilkRibbon: false, hasTopGleam: false,
     minHeightPx: 14, maxHeightPx: 42, rx: 26, ry: 10.5, orbitSpeed: 1.06, riseSpeed: 0.34,
     staffCountMed: 3, staffCountHigh: 4, staffCountUltra: 5,
-    itemCountMed: 3, itemCountHigh: 4, itemCountUltra: 5,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 0, heroSizePx: 18, smallSizePx: 13,
   },
   // ---- BẬC 2: KHUNG ĐỎ (HÒM QUAY TIER 2 — 4.500–8.999 XU) ----
@@ -89,8 +89,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'double', glyph: 'star4', wingStyle: 'none',
     hasBackShimmer: true, hasCometTrails: false, hasSilkRibbon: false, hasTopGleam: false,
     minHeightPx: 12, maxHeightPx: 53, rx: 30, ry: 12.0, orbitSpeed: 1.15, riseSpeed: 0.38,
-    staffCountMed: 5, staffCountHigh: 6, staffCountUltra: 8,
-    itemCountMed: 4, itemCountHigh: 6, itemCountUltra: 7,
+    staffCountMed: 4, staffCountHigh: 6, staffCountUltra: 8,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 2, heroSizePx: 21, smallSizePx: 14,
   },
   // ---- BẬC 3: KHUNG VÀNG (HÒM QUAY TIER 3 — 9.000–13.999 XU) ----
@@ -102,8 +102,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'ornate', glyph: 'stardust', wingStyle: 'gold_crest',
     hasBackShimmer: true, hasCometTrails: true, hasSilkRibbon: false, hasTopGleam: true,
     minHeightPx: 8, maxHeightPx: 62, rx: 33, ry: 13.0, orbitSpeed: 1.22, riseSpeed: 0.42,
-    staffCountMed: 6, staffCountHigh: 8, staffCountUltra: 11,
-    itemCountMed: 5, itemCountHigh: 7, itemCountUltra: 10,
+    staffCountMed: 5, staffCountHigh: 8, staffCountUltra: 11,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 3, heroSizePx: 24, smallSizePx: 15,
   },
   // ---- BẬC 4: KHUNG XANH LAM (HÒM QUAY TIER 4 — 14.000–15.000 XU) ----
@@ -115,8 +115,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'counter_crystal', glyph: 'ice_shard', wingStyle: 'ice_crystal',
     hasBackShimmer: true, hasCometTrails: true, hasSilkRibbon: false, hasTopGleam: true,
     minHeightPx: 6, maxHeightPx: 68, rx: 35, ry: 13.8, orbitSpeed: 1.28, riseSpeed: 0.44,
-    staffCountMed: 8, staffCountHigh: 10, staffCountUltra: 14,
-    itemCountMed: 6, itemCountHigh: 9, itemCountUltra: 12,
+    staffCountMed: 5, staffCountHigh: 10, staffCountUltra: 14,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 4, heroSizePx: 26, smallSizePx: 16,
   },
   // ---- BẬC 5: BẠCH KIM DANH VỌNG (TOÀN BỘ VẬT PHẨM & NV THÀNH TỰU CAO CẤP: Arthur + 4 Quà Khó) ----
@@ -128,8 +128,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'platinum_pinnacle', glyph: 'ice_shard', wingStyle: 'platinum_wings',
     hasBackShimmer: true, hasCometTrails: true, hasSilkRibbon: true, hasTopGleam: true,
     minHeightPx: 5, maxHeightPx: 71, rx: 36, ry: 14.2, orbitSpeed: 1.26, riseSpeed: 0.42,
-    staffCountMed: 9, staffCountHigh: 12, staffCountUltra: 16,
-    itemCountMed: 7, itemCountHigh: 10, itemCountUltra: 14,
+    staffCountMed: 6, staffCountHigh: 12, staffCountUltra: 16,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 4, heroSizePx: 27, smallSizePx: 16,
   },
   // ---- CHỦ QUÁN ★ KHOA HUAN (PHA LÊ CÁNH BĂNG THƯƠNG HIỆU) ----
@@ -141,8 +141,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'platinum_pinnacle', glyph: 'ice_shard', wingStyle: 'ice_crystal',
     hasBackShimmer: true, hasCometTrails: true, hasSilkRibbon: true, hasTopGleam: true,
     minHeightPx: 5, maxHeightPx: 72, rx: 36, ry: 14.2, orbitSpeed: 1.28, riseSpeed: 0.42,
-    staffCountMed: 9, staffCountHigh: 12, staffCountUltra: 16,
-    itemCountMed: 7, itemCountHigh: 10, itemCountUltra: 14,
+    staffCountMed: 6, staffCountHigh: 12, staffCountUltra: 16,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 4, heroSizePx: 27, smallSizePx: 16,
   },
   // ---- 6 PRESET BẠCH KIM TỪ THỬ THÁCH DANH VỌNG (ĐỒNG BỘ 6 PHẦN THƯỞNG BẠCH KIM) ----
@@ -154,8 +154,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'platinum_pinnacle', glyph: 'star4', wingStyle: 'platinum_wings',
     hasBackShimmer: true, hasCometTrails: true, hasSilkRibbon: true, hasTopGleam: true,
     minHeightPx: 5, maxHeightPx: 71, rx: 36, ry: 14.0, orbitSpeed: 1.24, riseSpeed: 0.40,
-    staffCountMed: 9, staffCountHigh: 12, staffCountUltra: 16,
-    itemCountMed: 7, itemCountHigh: 10, itemCountUltra: 14,
+    staffCountMed: 6, staffCountHigh: 12, staffCountUltra: 16,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 4, heroSizePx: 27, smallSizePx: 16,
   },
   preset_sakura_moon: {
@@ -166,8 +166,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'platinum_pinnacle', glyph: 'petal', wingStyle: 'platinum_wings',
     hasBackShimmer: true, hasCometTrails: true, hasSilkRibbon: true, hasTopGleam: true,
     minHeightPx: 5, maxHeightPx: 71, rx: 36, ry: 14.2, orbitSpeed: 1.14, riseSpeed: 0.36,
-    staffCountMed: 9, staffCountHigh: 12, staffCountUltra: 16,
-    itemCountMed: 7, itemCountHigh: 10, itemCountUltra: 14,
+    staffCountMed: 6, staffCountHigh: 12, staffCountUltra: 16,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 4, heroSizePx: 26, smallSizePx: 15,
   },
   preset_jade_celestial: {
@@ -178,8 +178,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'platinum_pinnacle', glyph: 'crystal', wingStyle: 'platinum_wings',
     hasBackShimmer: true, hasCometTrails: true, hasSilkRibbon: true, hasTopGleam: true,
     minHeightPx: 5, maxHeightPx: 71, rx: 36, ry: 14.0, orbitSpeed: 1.24, riseSpeed: 0.42,
-    staffCountMed: 9, staffCountHigh: 12, staffCountUltra: 16,
-    itemCountMed: 7, itemCountHigh: 10, itemCountUltra: 14,
+    staffCountMed: 6, staffCountHigh: 12, staffCountUltra: 16,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 4, heroSizePx: 27, smallSizePx: 16,
   },
   preset_imperial_gold: {
@@ -190,8 +190,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'platinum_pinnacle', glyph: 'stardust', wingStyle: 'gold_crest',
     hasBackShimmer: true, hasCometTrails: true, hasSilkRibbon: true, hasTopGleam: true,
     minHeightPx: 5, maxHeightPx: 72, rx: 36, ry: 13.8, orbitSpeed: 1.12, riseSpeed: 0.46,
-    staffCountMed: 9, staffCountHigh: 12, staffCountUltra: 16,
-    itemCountMed: 7, itemCountHigh: 10, itemCountUltra: 14,
+    staffCountMed: 6, staffCountHigh: 12, staffCountUltra: 16,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 4, heroSizePx: 27, smallSizePx: 16,
   },
   preset_ice_crystal_wings: {
@@ -202,8 +202,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'platinum_pinnacle', glyph: 'ice_shard', wingStyle: 'ice_crystal',
     hasBackShimmer: true, hasCometTrails: true, hasSilkRibbon: false, hasTopGleam: true,
     minHeightPx: 5, maxHeightPx: 72, rx: 37, ry: 14.2, orbitSpeed: 1.30, riseSpeed: 0.42,
-    staffCountMed: 9, staffCountHigh: 12, staffCountUltra: 16,
-    itemCountMed: 7, itemCountHigh: 10, itemCountUltra: 14,
+    staffCountMed: 6, staffCountHigh: 12, staffCountUltra: 16,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 4, heroSizePx: 27, smallSizePx: 16,
   },
   preset_phoenix_ember: {
@@ -214,8 +214,8 @@ export const HIERARCHICAL_AURA_SPECS: Readonly<Record<AuraTierKey, HierarchicalA
     ringStyle: 'platinum_pinnacle', glyph: 'ember', wingStyle: 'phoenix',
     hasBackShimmer: true, hasCometTrails: true, hasSilkRibbon: true, hasTopGleam: true,
     minHeightPx: 5, maxHeightPx: 72, rx: 36, ry: 14.0, orbitSpeed: 1.34, riseSpeed: 0.46,
-    staffCountMed: 9, staffCountHigh: 12, staffCountUltra: 16,
-    itemCountMed: 7, itemCountHigh: 10, itemCountUltra: 14,
+    staffCountMed: 6, staffCountHigh: 12, staffCountUltra: 16,
+    itemCountMed: 0, itemCountHigh: 0, itemCountUltra: 0,
     itemBeamCount: 4, heroSizePx: 27, smallSizePx: 16,
   },
 };
@@ -245,15 +245,11 @@ export function resolveAgentHierarchicalAuraSpec(
   return key ? HIERARCHICAL_AURA_SPECS[key] : null;
 }
 
+// v3.1.5: Cắt sạch 100% hào quang vật phẩm/nội thất trên cả 3 mức Medium / High / Ultra
 export function resolveFurnitureHierarchicalAuraSpec(
-  catalog: Pick<FurnitureCatalogItem, 'gachaRarity' | 'isAchievementExclusive' | 'linkedAuraPresetId'>
+  _catalog: Pick<FurnitureCatalogItem, 'gachaRarity' | 'isAchievementExclusive' | 'linkedAuraPresetId'>
 ): HierarchicalAuraSpec | null {
-  const key = resolveRarityToAuraKey(
-    catalog.gachaRarity,
-    catalog.isAchievementExclusive,
-    catalog.linkedAuraPresetId
-  );
-  return key ? HIERARCHICAL_AURA_SPECS[key] : null;
+  return null;
 }
 
 export function resolveTierParticleCount(

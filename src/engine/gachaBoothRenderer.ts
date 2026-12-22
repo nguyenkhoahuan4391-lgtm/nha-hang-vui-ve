@@ -1,4 +1,4 @@
-import type { GridSize, SeasonId } from '../types/game';
+import type { GraphicsQualityPreset, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, strokeHandDrawn } from './artPalette';
 import { drawCachedGachaBoothLabel, drawRadialSprite, getLanternGlowSprite } from './fxSpriteCache';
 import { drawV3Sprite } from './graphics/v3AtlasLoader';
@@ -27,7 +27,8 @@ export function renderOutdoorGachaBooth(
   gridSize: GridSize,
   timeSec: number,
   isHovered: boolean,
-  _seasonId: SeasonId | null = null
+  _seasonId: SeasonId | null = null,
+  quality: GraphicsQualityPreset = 'high'
 ): void {
   const anchor = getGachaBoothWorldAnchor(gridSize);
 
@@ -55,41 +56,42 @@ export function renderOutdoorGachaBooth(
   }
   ctx.restore();
 
-  // Living World v3.1.2: 2 đèn lồng đỏ/vàng nhỏ đung đưa nhẹ dưới mái hiên + tia sáng lấp lánh mời gọi
-  const glowSprite = getLanternGlowSprite();
-  for (let i = 0; i < 2; i++) {
-    const lx = i === 0 ? -36 : 36;
-    const ly = -50;
-    const swing = Math.sin(timeSec * 2.35 + i * 1.4) * 0.14;
-    ctx.save();
-    ctx.translate(lx, ly);
-    ctx.rotate(swing);
-    drawRadialSprite(ctx, glowSprite, 0, 9, 13, 13, 0.24 + Math.sin(timeSec * 3.1 + i) * 0.08);
-    ctx.strokeStyle = '#7C3F1D';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, 5);
-    ctx.stroke();
-    ctx.fillStyle = '#EF4444';
-    ctx.beginPath();
-    ctx.ellipse(0, 8.5, 3.8, 4.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#FACC15';
-    ctx.lineWidth = 1.0;
-    ctx.stroke();
-    // Tua rua vàng dưới đáy đèn lồng
-    ctx.beginPath();
-    ctx.moveTo(0, 13);
-    ctx.lineTo(0, 17);
-    ctx.stroke();
-    ctx.restore();
+  // Living World v3.1.2: 2 đèn lồng đỏ/vàng nhỏ đung đưa nhẹ dưới mái hiên (tắt ở Medium để giữ 60 FPS)
+  if (quality !== 'medium') {
+    const glowSprite = getLanternGlowSprite();
+    for (let i = 0; i < 2; i++) {
+      const lx = i === 0 ? -36 : 36;
+      const ly = -50;
+      const swing = Math.sin(timeSec * 2.35 + i * 1.4) * 0.14;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(swing);
+      drawRadialSprite(ctx, glowSprite, 0, 9, 13, 13, 0.24 + Math.sin(timeSec * 3.1 + i) * 0.08);
+      ctx.strokeStyle = '#7C3F1D';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 5);
+      ctx.stroke();
+      ctx.fillStyle = '#EF4444';
+      ctx.beginPath();
+      ctx.ellipse(0, 8.5, 3.8, 4.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 1.0;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, 13);
+      ctx.lineTo(0, 17);
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawWaterSunGlint(ctx, -20, -76, timeSec * 2.8, 4.5);
+    drawWaterSunGlint(ctx, 22, -68, timeSec * 3.3 + 1.9, 4.2);
   }
-  drawWaterSunGlint(ctx, -20, -76, timeSec * 2.8, 4.5);
-  drawWaterSunGlint(ctx, 22, -68, timeSec * 3.3 + 1.9, 4.2);
 
   // Nhãn nổi "🎁 Quay Hòm" sắc nét trên đỉnh mái
-  const bob = Math.sin(timeSec * 3.4) * 2.4;
+  const bob = quality === 'medium' ? 0 : Math.sin(timeSec * 3.4) * 2.4;
   drawCachedGachaBoothLabel(ctx, 0, Math.round(-100 + bob), isHovered);
   ctx.restore();
 }

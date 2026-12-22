@@ -1,4 +1,4 @@
-# PROJECT STATE — Nhà Hàng Vui Vẻ v3.1.4 (`D:\Projects\NhaHangVuiVe`)
+# PROJECT STATE — Nhà Hàng Vui Vẻ v3.1.5 (`D:\Projects\NhaHangVuiVe`)
 
 - **GitHub Repo:** https://github.com/nguyenkhoahuan4391-lgtm/nha-hang-vui-ve
 - **Live GitHub Pages:** https://nguyenkhoahuan4391-lgtm.github.io/nha-hang-vui-ve/
@@ -13,9 +13,26 @@
 - **Quy tắc Asset Pipeline Blender Cycles v3.1.2 (`scripts/v3/`):** Toàn bộ file `.blend`, PNG render gốc, Contact Sheet audit và `catalog_dump.json` nằm trên ổ `D:` và được `.gitignore` loại khỏi Git; chỉ commit `assets/v3/v31_asset_manifest.json` và `public/assets/v3/` (`atlases.json` + `high/*.webp` + `medium/*.webp`).
 - **Kỷ luật mã nguồn:** Mọi file trong `src/` `< 350` dòng, `0 any`, không viết tắt, toàn bộ cache/build đặt trên ổ `D:`.
 
-## Trạng thái Phiên bản v3.1.4 (HOÀN THÀNH 100% — 22/12/2026)
+## Trạng thái Phiên bản v3.1.5 (HOÀN THÀNH 100% — 22/12/2026)
 
-- **[HOÀN THÀNH] Update v3.1.4 — Đồng Bộ Nét Full HD 3 Mức Đồ Họa (`Medium / High / Ultra`), Hệ Thống Hào Quang Phân Cấp Chuẩn Hòm Quay & 100% Thành Tựu Cao Cấp, và Tutorial Kiến Trúc Sư 7 Bước Kèm Ảnh Thật:**
+- **[HOÀN THÀNH] Update v3.1.5 — Cắt Sạch 100% Hào Quang Vật Phẩm + Khóa 60 FPS Mức `Medium`, Studio Kiến Trúc & Nội Thất Sáng Tạo 2 Tab ("Thoát Khung Vuông"), Sửa Triệt Để Tóc/Mũ Chibi & Khắc Phục Toàn Diện Lỗi Mờ Sàn/Nội Thất/Nhân Vật Trên Cả Desktop & Mobile:**
+  1. **Cắt sạch 100% hào quang vật phẩm & Tối ưu 60 FPS thực tế cho mức `Medium` (`auraTierConfig.ts`, `orbitalAuraVfx.ts`, `furnitureRenderer.ts`, `furnitureOverlays.ts`, `livingWorldVfx.ts`, `livingWaterVfx.ts`, `characterRenderer.ts`, `sceneRenderer.ts`, `sceneSimulation.ts`, `customerReviews.ts`, `veniceMechanics.ts`, `staticLayerCache.ts`):**
+     - Vô hiệu hóa hoàn toàn hào quang, tinh thể và lấp lánh trên **100% vật phẩm/nội thất** (Hòm quay, Thành tựu cao cấp, 6 Quà Bạch Kim) ở cả 3 mức `Medium / High / Ultra`; **chỉ giữ duy nhất Hào Quang cho Nhân vật** (Chủ quán `★ Khoa Huan` & Nhân viên phân cấp bậc hiếm).
+     - Xóa triệt để cấp phát object/mảng rác trong vòng lặp `requestAnimationFrame` (`customerReviews`, `veniceMechanics`, `sceneSimulation`, `orbitalAuraVfx`), tắt sway/lá bay/bướm/gradient trời nặng ở mức `Medium`, bổ sung **Viewport-Locked High-Res Zoom Cache** cho `cam.zoom > 1.15×` giảm `renderMs` zoom cận Mobile `@3x` từ `37.6ms` xuống **`12.0ms`** và khóa cứng **`60.0 FPS`** (`upd 1.10ms / rnd 4.00ms`) với **20/20 nhân viên thật (28 agents)** trên mặt bằng tối đa `46×46`.
+  2. **Studio Kiến trúc & Nội thất Sáng tạo 2 Tab — Phá khung vuông "Minecraft" (`src/types/architect.ts`, `architectPalettesAndPresets.ts`, `architectCreativeOps.ts`, `architectFeatureRenderer.ts`, `architectPartitionRenderer.ts`, `architectInteriorLayerRenderer.ts`, `architectRenderer.ts`, `virtualStudioRenderer.ts`, `streetRenderer.ts`, `architectDecorActions.ts`, `ArchitectToolbar.tsx`, `ArchitectDecorBar.tsx`, `ArchitectStylePopovers.tsx`, `architectTutorialSteps.ts`, `saveExportImport.ts`):**
+     - Chia rõ 2 Tab **Kiến trúc** (4 nhóm gọn: Sàn & Vát góc 45°, Bục `+1` & 4 kiểu Lan can + 4 kiểu Cầu thang gồm Thảm đỏ VIP & Đôi 2 ô, 13 loại Tường/Vách/Gạch thô/Nan gỗ/Shoji/Kính đen/Cửa vòm, Sân vườn với Đá bước dạo/Giàn hoa leo Pergola/Mái hiên sọc/Hồ nước bo mềm) và **Nội thất & Decor** (5 bộ lọc, **Lớp Thảm nền** dưới bàn ghế 0 va chạm, **Lớp Treo tường** 0 tốn ô sàn, **Dịch vị trí Sub-tile Nudge** `center/left/right/wall` đồng bộ cả đồ ăn & nhãn quầy).
+     - Bổ sung **7 Bảng phối màu kiến trúc** (dock gọn bên phải không che quán), **4 Gợi ý mẫu hoàn chỉnh** (`vip_chamfer_stage`, `garden_bistro`, `kyoto_zen`, `grand_banquet`), nẹp chuyển sàn thông minh (Smart Floor Trim), bỏ tường bao cũ lọt ra bãi cỏ (`skipLegacyPerimeterWall`), nâng **`SAVE_SCHEMA_VERSION = 8`** (auto-migrate mượt `v7 → v8`) và cập nhật **9 bước Tutorial kèm 9 ảnh chụp thật WebP**.
+  3. **Sửa triệt để lỗi tóc/mũ Chibi & tựa lưng ghế trống che mặt khách (`scripts/v3/v3_studio_core.py`, `scripts/v3/render_lot2_chibi.py`, `sceneRenderer.ts`, `furnitureRenderer.ts`):**
+     - Giảm độ bóng nhựa của shader `"hair"` (`Roughness 0.70, Coat 0.02`), điêu khắc 3 lọn tóc mái mềm, xóa đĩa highlight phẳng đỉnh đầu, dựng lại mũ lưỡi trai `cap` bọc kín ngoài tóc + viền đai + lưỡi trai cong và mũ `beret` nghiêng bồng bềnh có núm đỉnh; render lại sạch bằng Blender 4.2.3 LTS Headless đúng 240 sprite Chibi bị ảnh hưởng (4 NV cốt lõi + `venice` + 10 khách `cust_0..9`).
+     - Tự động làm mờ nhẹ tựa lưng ghế trống (`rot 2/3`, `alpha 0.36`) khi ngay phía sau có khách ngồi ăn (`fadeEmptyBackrest`), triệt tiêu hoàn toàn cảnh tựa lưng ghế trống cắt mặt khách.
+  4. **Khắc phục tận gốc lỗi mờ sàn / nội thất / nhân vật trên CẢ Desktop `1920×1080` lẫn Mobile `844×390 @3x` (`scripts/v3/manifest_and_audit.py`, `staticLayerCache.ts`, `v3AtlasLoader.ts`):**
+     - Đóng gói lại 50 Dual-Tier WebP Atlases (`atlases.json` v3.1.5, **WebP Q=95**, `0` bộ lọc làm mềm, `High = 65.29 MB`, mỗi sheet `<= 2.07 MB` & `<= 2042px` chuẩn GPU): nâng `floor_tiles` từ `232×126 (2.50×)` ➔ **`420×222 (4.60×)`**, `furniture` từ `224×256 (2.00×)` ➔ **`392×448 (3.50×)`**, `characters` từ `200×240 (2.50×)` ➔ **`320×384 (4.00×)` nguyên bản Cycles**.
+     - Khóa cứng `0.5×` Mipmap (`cam.zoom < 0.68 && cam.zoom * dpr < 0.72`) để Mobile `@3x` không bao giờ bị tụt nửa độ phân giải, kết hợp Viewport-Locked High-Res Cache khi `cam.zoom > 1.15×`.
+  5. **Nghiệm thu toàn dự án `v3.1.5`:** `OVER_350=0`, `ANY_COUNT=0`, `npx tsc --noEmit` (`0 Error`), `npm run validate` (`PASS 100%`), `npm run build` (`0 Error`), Playwright QA Desktop `1920×1080` + Mobile `844×390 @3x` + Portrait `390×844` đạt **`0 Error Console`**, `60.0 FPS` (`Medium 20/20 NV` trên `46×46`), Tutorial `9/9` ảnh tải đủ, `BAD_HEAVY_FILES=0`.
+
+## Lịch Sử Các Bản Trước (Đã Hoàn Thành & Giữ Nguyên)
+
+- **[HOÀN THÀNH] Update v3.1.4 (22/12/2026) — Đồng Bộ Nét Full HD 3 Mức Đồ Họa (`Medium / High / Ultra`), Hệ Thống Hào Quang Phân Cấp Chuẩn Hòm Quay & 100% Thành Tựu Cao Cấp, và Tutorial Kiến Trúc Sư 7 Bước Kèm Ảnh Thật:**
   1. **Đồng bộ 100% độ sắc nét Full HD & tông sáng trong trên cả 3 mức (`src/engine/graphics/qualityPreset.ts`, `src/engine/graphics/v3AtlasLoader.ts`, `src/engine/renderer/staticLayerCache.ts`, `src/components/modals/SettingsModal.tsx`):**
      - Khóa cứng cả 3 mức `Medium / High / Ultra` cùng dùng **100% bộ High Atlas Full HD**, `maxDpr = 3.0`, cache tĩnh `4096×2560` & zoom cận trực tiếp từ Atlas gốc (tuyệt đối không hạ 1x mờ hay tối màu ở `Medium`).
      - Sự khác biệt chỉ nằm ở mật độ tiểu tiết/hạt (`Medium` khóa **`60.5 FPS`** Full HD nhờ tinh gọn hạt thời tiết, thác nước & sao phụ; `High` mở đầy đủ Living World & tia tinh thể; `Ultra` bật hậu kỳ GPU WebGL2 4 pass).

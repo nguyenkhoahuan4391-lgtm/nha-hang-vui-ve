@@ -145,6 +145,7 @@ import {
   resolveAgentHierarchicalAuraSpec,
   resolveFurnitureHierarchicalAuraSpec,
 } from '../src/engine/vfx/auraTierConfig';
+import { ARCHITECT_PALETTES, ARCHITECT_RUG_CATALOG, ARCHITECT_STYLE_TEMPLATES, ARCHITECT_WALL_DECOR_CATALOG } from '../src/data/architectPalettesAndPresets';
 import { ARCHITECT_TUTORIAL_STEPS } from '../src/data/architectTutorialSteps';
 import { detectWaterFeatureKind } from '../src/engine/vfx/livingWaterVfx';
 import {
@@ -211,7 +212,7 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v3.1.4', `version releaseNotes phải là v3.1.4, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.version === 'v3.1.5', `version releaseNotes phải là v3.1.5, hiện là ${LATEST_RELEASE.version}`);
   assert(LATEST_RELEASE.date === '22/12/2026', `date releaseNotes phải là 22/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
     LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
@@ -1090,7 +1091,7 @@ function runFinalValidation(): void {
   );
 
   // 13. Kiểm định V3.1.0: Blender Cycles AgX v3.1 Manifest 100% audited_pass, Dual-Tier Atlases + foodAnchors, Thời tiết 75/25, Architect Mode (+1 & Cầu thang) & Save v6 -> v7
-  assert(SAVE_SCHEMA_VERSION === 7, `SAVE_SCHEMA_VERSION phải là 7, hiện là ${SAVE_SCHEMA_VERSION}`);
+  assert(SAVE_SCHEMA_VERSION === 8, `SAVE_SCHEMA_VERSION phải là 8, hiện là ${SAVE_SCHEMA_VERSION}`);
   assert(
     WEATHER_CYCLE_TOTAL_SEC === 720 && WEATHER_SUNNY_DURATION_SEC === 540 && WEATHER_RAIN_DURATION_SEC === 180,
     'Chu kỳ thời tiết phải khóa đúng 75% Nắng (540s) / 25% Mưa (180s) = 720s'
@@ -1133,7 +1134,8 @@ function runFinalValidation(): void {
     'resolveEffectiveAuraQuality phải giới hạn Medium xuống compact và giữ High/Ultra đầy đủ'
   );
 
-  // 13a-v314. Kiểm định Hào Quang Phân Cấp (Thường = null | Tím -> Đỏ -> Vàng -> Xanh Lam -> Bạch Kim 100% Thành tựu & Quà Bạch Kim) + 7 ảnh Tutorial Kiến trúc sư
+  // 13a-v315. Cắt sạch 100% hào quang vật phẩm (chỉ giữ Chủ quán & Nhân viên) + 7 Bảng màu + 4 Gợi ý mẫu + 9 ảnh Tutorial thật
+  assert(SAVE_SCHEMA_VERSION === 8, `SAVE_SCHEMA_VERSION v3.1.5 phải là 8, hiện là ${SAVE_SCHEMA_VERSION}`);
   assert(resolveAgentHierarchicalAuraSpec({ kind: 'chef' }, null) === null, 'NV Shop thường KHÔNG được gắn hào quang');
   assert(resolveFurnitureHierarchicalAuraSpec(CATALOG_MAP.get('table_vn_wood')!) === null, 'Nội thất Shop thường KHÔNG được gắn hào quang');
   const t1Staff = resolveAgentHierarchicalAuraSpec({ kind: 'chef', gachaRarity: 'purple' }, null)!;
@@ -1151,14 +1153,19 @@ function runFinalValidation(): void {
       ownerSpec.rank === 5 && ownerSpec.wingStyle === 'ice_crystal',
     'Thang phân cấp Hào Quang Nhân viên (Tím < Đỏ < Vàng < Xanh Lam < Bạch Kim Arthur & Chủ quán) chưa đúng bậc!'
   );
-  for (const af of [...ACHIEVEMENT_EXCLUSIVE_FURNITURE, ...PLATINUM_FAME_FURNITURE]) {
-    const fSpec = resolveFurnitureHierarchicalAuraSpec(af);
-    assert(Boolean(fSpec && fSpec.rank === 5 && fSpec.itemBeamCount >= 4), `Vật phẩm Thành tựu/Bạch Kim ${af.id} thiếu hào quang Bậc 5!`);
+  for (const item of [...ACHIEVEMENT_EXCLUSIVE_FURNITURE, ...PLATINUM_FAME_FURNITURE, ...GACHA_EXCLUSIVE_FURNITURE]) {
+    assert(resolveFurnitureHierarchicalAuraSpec(item) === null, `v3.1.5 PHẢI cắt 100% hào quang vật phẩm (${item.id})!`);
   }
-  for (const gf of GACHA_EXCLUSIVE_FURNITURE) {
-    assert(Boolean(resolveFurnitureHierarchicalAuraSpec(gf)), `Nội thất Hòm quay ${gf.id} bị sót ánh xạ hào quang!`);
+  assert(ARCHITECT_PALETTES.length === 7, `Phải có 7 Bảng phối màu kiến trúc, hiện có ${ARCHITECT_PALETTES.length}`);
+  assert(ARCHITECT_RUG_CATALOG.length === 6 && ARCHITECT_WALL_DECOR_CATALOG.length === 6, 'Thiếu danh mục Thảm nền hoặc Đồ treo tường');
+  assert(ARCHITECT_STYLE_TEMPLATES.length === 4, `Phải có 4 Mẫu gợi ý bố cục, hiện có ${ARCHITECT_STYLE_TEMPLATES.length}`);
+  for (const tpl of ARCHITECT_STYLE_TEMPLATES) {
+    const built = tpl.build(12, 'floor_vn_terracotta', 'wall_vn_cream');
+    const vRes = validateArchitectBlueprint(built, [], 12);
+    assert(vRes.valid, `Mẫu gợi ý "${tpl.name}" chưa hợp lệ: ${vRes.errors.join('; ')}`);
+    assert((built.rugs?.length ?? 0) >= 2 && (built.wallDecors?.length ?? 0) >= 3, `Mẫu "${tpl.name}" thiếu Thảm hoặc Đồ treo tường`);
   }
-  assert(ARCHITECT_TUTORIAL_STEPS.length === 7, `Tutorial Kiến trúc sư phải có đủ 7 bước, hiện có ${ARCHITECT_TUTORIAL_STEPS.length}`);
+  assert(ARCHITECT_TUTORIAL_STEPS.length === 9, `Tutorial Studio v3.1.5 phải có đủ 9 bước, hiện có ${ARCHITECT_TUTORIAL_STEPS.length}`);
   for (const step of ARCHITECT_TUTORIAL_STEPS) {
     assert(step.imagePath.startsWith('./assets/tutorials/architect/'), `Đường dẫn ảnh Tutorial ${step.id} phải dùng tương đối ./`);
     const absImg = resolve(process.cwd(), 'public', step.imagePath.replace(/^\.\//, ''));
@@ -1247,7 +1254,47 @@ function runFinalValidation(): void {
     migratedFromV6.audio.graphicsQuality === 'high' &&
       Array.isArray(migratedFromV6.savedBlueprints) &&
       migratedFromV6.coins === 80_000,
-    'Auto-migrate Save v6 (v3.0.0) -> v7 (v3.1.0) phải bảo toàn 100% tiến trình và khởi tạo savedBlueprints'
+    'Auto-migrate Save v6 (v3.0.0) -> v8 (v3.1.5) phải bảo toàn 100% tiến trình và khởi tạo savedBlueprints'
+  );
+  // 13b-v315. Auto-migrate Save v7 (v3.1.4) -> v8 (v3.1.5) bảo toàn toàn bộ ArchitectLayout cũ & bổ sung paletteId/rugs/wallDecors
+  const v7Layout = createArchitectLayoutFromLegacySquare(12, 'floor_vn_terracotta', 'wall_vn_cream');
+  v7Layout.customized = true;
+  const migratedFromV7 = applyPersistedPayloadToState(
+    {
+      schemaVersion: 7,
+      isPlayerInitialized: true,
+      restaurantName: 'Quán v3.1.4 Tùy Biến',
+      level: 55,
+      exp: 300,
+      coins: 120_000,
+      zingStars: 50,
+      popularity: 99,
+      gridSize: 12,
+      furniture: fresh.furniture,
+      staff: createInitialStaffRoster().slice(0, 14).map((m) => ({ ...m, hired: true, isReserve: false })),
+      claimedAchievements: ['ach_01', 'fame_04', 'fame_20'],
+      stats: fresh.stats,
+      architectLayout: {
+        customized: true,
+        campusSize: v7Layout.campusSize,
+        tiles: v7Layout.tiles,
+        edges: v7Layout.edges,
+        tileBudget: v7Layout.tileBudget,
+        revision: 9,
+      },
+      audio: { bgmEnabled: true, sfxEnabled: true, bgmVolume: 0.4, sfxVolume: 0.6, orientationHintEnabled: true, orbitalAuraQuality: 'high', graphicsQuality: 'medium' },
+    },
+    now,
+    false
+  );
+  assert(
+    migratedFromV7.coins === 120_000 &&
+      migratedFromV7.architectLayout.customized &&
+      migratedFromV7.architectLayout.paletteId === 'warm_cream' &&
+      Array.isArray(migratedFromV7.architectLayout.rugs) &&
+      Array.isArray(migratedFromV7.architectLayout.wallDecors) &&
+      migratedFromV7.architectLayout.revision === 9,
+    'Auto-migrate Save v7 (v3.1.4) -> v8 (v3.1.5) phải giữ nguyên 100% bố cục, tiền, cấp độ và tự khởi tạo palette/rugs/wallDecors!'
   );
 
   // 13c. Kiểm định Manifest v3.1.0 & Dual-Tier WebP Atlases + FoodSocket Anchors
@@ -1269,7 +1316,7 @@ function runFinalValidation(): void {
     frames: Record<string, readonly unknown[]>;
     foodAnchors?: Record<string, readonly [number, number]>;
   };
-  assert(atlasData.version === '3.1.3', `atlases.json phải là version 3.1.3, hiện là ${atlasData.version ?? 'missing'}`);
+  assert(atlasData.version === '3.1.5', `atlases.json phải là version 3.1.5, hiện là ${atlasData.version ?? 'missing'}`);
   for (const chairBackKey of [
     'furn_chair_vn_wood_r2_back',
     'furn_chair_vn_wood_r3_back',
@@ -1337,7 +1384,7 @@ function runFinalValidation(): void {
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
       `- Blender Cycles AgX v3.1.3 (Full HD 256-384px Q=94 + 2-Layer Chairs + Full-Body Star Auras + Ultra WebGL2 GPU): ${v3Entries.length}/${v3Entries.length} assets audited_pass | 16 Chairs 2-Layer Split + Crystal Counters + ${foodAnchorCount} 3D FoodSockets | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
       `- Thế giới Ảo Kiến trúc sư (Virtual Blueprint Studio): 28×28, Undo/Redo/Clear, Bóng mờ đồ cũ, A* cầu thang 3 bậc, Auto-Reconcile Kho & 5 Bản vẽ PASS`,
-      `- Đồng bộ Full HD 3 Mức & Hào Quang Phân Cấp v3.1.4: Medium/High/Ultra dùng chung 100% High Atlas (DPR<=3) | Thường(0) ➔ Tím ➔ Đỏ ➔ Vàng ➔ Xanh Lam ➔ Bạch Kim (100% Thành tựu & 6 Quà Bạch Kim) | 7 ảnh Tutorial Kiến trúc sư WebP PASS`,
+      `- Studio Kiến trúc & Nội thất Sáng tạo v3.1.5: Cắt 100% hào quang vật phẩm (chỉ Chủ quán & NV) | Medium 60 FPS Full HD | 2 Tab + Vát góc 45° + Nẹp chuyển sàn + 13 Vách/Lan can + 7 Bảng màu + 4 Gợi ý mẫu + Thảm nền & Treo tường + 9 ảnh Tutorial WebP PASS`,
       `- Ghế bành T2–T5 & Nhân sự 20 NV: Chuẩn hóa 4 góc xoay + z-index | 20 mốc maxStaff (3 ➔ 20 NV) | 20 NV Shop PASS`,
       `- Thực đơn: 230 món cơ bản + 21 mùa + 18 Hòm + 1 Bạch Kim = 270 món (100% Blender Cycles 3D) PASS`,
       `- Thành tựu & Danh vọng: 90 mốc (8 tab, 20 Thử thách Danh vọng) | 6 Quà Bạch Kim | 6 Preset Hào Quang 2.5D PASS`,

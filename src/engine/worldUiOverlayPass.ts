@@ -101,8 +101,10 @@ export function renderWorldCounterBadgesPass(
     const { spanX, spanY } = getRotatedSpan(meta.width, meta.depth, placed.rotation);
     const elevPx = getTileElevation(activeArchLayout, placed.gx, placed.gy) * ELEVATION_STEP_PX;
     const topOrigin = gridToWorld(placed.gx, placed.gy);
-    const footCx = topOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
-    const footCy = topOrigin.wy + (spanX + spanY) * (HALF_H * 0.5) - elevPx;
+    const nx = placed.nudge === 'left' ? -8 : placed.nudge === 'right' ? 8 : 0;
+    const ny = placed.nudge === 'left' ? 4 : placed.nudge === 'right' ? -4 : placed.nudge === 'wall' ? -8 : 0;
+    const footCx = topOrigin.wx + (spanX - spanY) * (HALF_W * 0.5) + nx;
+    const footCy = topOrigin.wy + (spanX + spanY) * (HALF_H * 0.5) - elevPx + ny;
 
     if (!isWorldPointInViewport(footCx, footCy - 20, 70, 75, 40, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;

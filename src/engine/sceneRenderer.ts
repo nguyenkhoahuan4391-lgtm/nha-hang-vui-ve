@@ -1,7 +1,9 @@
 import { CATALOG_MAP } from '../constants/starterData';
+import { getArchitectPalette } from '../data/architectPalettesAndPresets';
 import { canPlaceFurnitureAt, type GameStoreState } from '../store/useGameStore';
 import { ELEVATION_STEP_PX } from '../types/architect';
 import type { Direction, FloorHazard, FurnitureCatalogItem, PlacedFurniture, SceneAgent, SeasonId } from '../types/game';
+import { drawArchitectOverheadCanopies } from './architect/architectFeatureRenderer';
 import { getTileElevation } from './architect/architectGrid';
 import { renderVirtualBlueprintStudio } from './architect/virtualStudioRenderer';
 import type { CameraState } from './camera';
@@ -30,27 +32,14 @@ import { renderWorldCounterBadgesPass } from './worldUiOverlayPass';
 export interface SceneWeatherFrameInfo { isRaining: boolean; rainIntensity: number; sunWarmth: number; }
 const reusableWeatherInfo: SceneWeatherFrameInfo = { isRaining: false, rainIntensity: 0, sunWarmth: 1 };
 const occupiedChairUids = new Set<string>();
-
+const seatedGuestTiles = new Set<number>();
 interface ChairTuckInfo { gx: number; gy: number; dGx: number; dGy: number; faceDir: Direction; meta: FurnitureCatalogItem; }
-
 interface PooledDrawEntry {
-  kind: 0 | 1 | 2;
-  depth: number;
-  hazard: FloorHazard | null;
-  hazardHovered: boolean;
-  placed: PlacedFurniture | null;
-  meta: FurnitureCatalogItem | null;
-  isSelected: boolean;
-  isHovered: boolean;
-  isTutorialTarget: boolean;
-  offGx: number;
-  offGy: number;
-  effRot: Direction;
-  agent: SceneAgent | null;
-  seatedChairMeta: FurnitureCatalogItem | null;
-  seatedChairRot: Direction;
-  seatedChairGx: number;
-  seatedChairGy: number;
+  kind: 0 | 1 | 2; depth: number; hazard: FloorHazard | null; hazardHovered: boolean;
+  placed: PlacedFurniture | null; meta: FurnitureCatalogItem | null;
+  isSelected: boolean; isHovered: boolean; isTutorialTarget: boolean;
+  offGx: number; offGy: number; effRot: Direction; agent: SceneAgent | null;
+  seatedChairMeta: FurnitureCatalogItem | null; seatedChairRot: Direction; seatedChairGx: number; seatedChairGy: number;
 }
 
 const drawPool: PooledDrawEntry[] = [];
@@ -170,9 +159,15 @@ export function renderFullRestaurantScene(
       ? st.seoulSpotlightCounterUid
       : null;
 
+  const graphicsQuality = st.audio.graphicsQuality ?? 'high';
   ctx.save();
   ctx.scale(dpr, dpr);
-  ctx.fillStyle = getSkyGradient(ctx, viewH, seasonId);
+  if (graphicsQuality === 'medium') {
+    const sDef = getSeasonDef(seasonId);
+    ctx.fillStyle = sDef?.skyMid ?? '#C2EC98';
+  } else {
+    ctx.fillStyle = getSkyGradient(ctx, viewH, seasonId);
+  }
   ctx.fillRect(0, 0, viewW, viewH);
 
   ctx.save();
@@ -180,12 +175,11 @@ export function renderFullRestaurantScene(
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
 
-  const graphicsQuality = st.audio.graphicsQuality ?? 'high';
   // 1. Blit lớp thế giới tĩnh (Direct High-Res Atlas khi zoom cận > 1.25x | Single-Blit khi <= 1.25x)
   const activeArchLayout = st.architectMode && st.architectDraft ? st.architectDraft : st.architectLayout;
-  drawCachedStaticWorldLayer(ctx, dpr, st.gridSize, st.floorId, st.wallId, st.restaurantName, seasonId, cam, viewW, viewH, activeArchLayout);
+  drawCachedStaticWorldLayer(ctx, dpr, st.gridSize, st.floorId, st.wallId, st.restaurantName, seasonId, cam, viewW, viewH, activeArchLayout, graphicsQuality);
   if (!activeArchLayout?.customized) {
-    renderDynamicSwayingParkTrees(ctx, st.gridSize, timeSec, cam, viewW, viewH, seasonId);
+    renderDynamicSwayingParkTrees(ctx, st.gridSize, timeSec, cam, viewW, viewH, seasonId, graphicsQuality);
   }
   renderLivingWorldBackLightsAndShimmer(ctx, st.gridSize, timeSec, cam, viewW, viewH, graphicsQuality, Boolean(activeArchLayout?.customized));
   drawSeasonalWallTwinkleBulbs(ctx, st.gridSize, seasonId, timeSec, cam, viewW, viewH);
@@ -194,7 +188,7 @@ export function renderFullRestaurantScene(
     const draftCat = st.draft.mode !== 'none' && st.draft.itemId ? (CATALOG_MAP.get(st.draft.itemId)?.category ?? null) : null;
     renderBuildGridOverlay(ctx, st.gridSize, cam, viewW, viewH, draftCat);
   }
-  renderOutdoorGachaBooth(ctx, st.gridSize, timeSec, hoveredGachaBooth, seasonId);
+  renderOutdoorGachaBooth(ctx, st.gridSize, timeSec, hoveredGachaBooth, seasonId, graphicsQuality);
 
   const hover = st.hoveredTile;
   const chairTucks = getCachedChairTableTuckMap(st.furniture, st.gridSize, st.layoutVersion);
@@ -203,14 +197,10 @@ export function renderFullRestaurantScene(
   for (let i = 0; i < st.floorHazards.length; i++) {
     const hz = st.floorHazards[i];
     const pos = tileCenterToWorld(hz.gx, hz.gy);
-    if (!isWorldPointInViewport(pos.wx, pos.wy, 45, 45, 45, cam.x, cam.y, cam.zoom, viewW, viewH)) {
-      continue;
-    }
+    if (!isWorldPointInViewport(pos.wx, pos.wy, 45, 45, 45, cam.x, cam.y, cam.zoom, viewW, viewH)) continue;
     const slot = acquireDrawSlot();
-    slot.kind = 0;
-    slot.depth = hz.gx + 0.5 + (hz.gy + 0.5) - 0.16;
-    slot.hazard = hz;
-    slot.hazardHovered = Boolean(hover && hover.gx === hz.gx && hover.gy === hz.gy);
+    slot.kind = 0; slot.depth = hz.gx + hz.gy + 0.84;
+    slot.hazard = hz; slot.hazardHovered = Boolean(hover && hover.gx === hz.gx && hover.gy === hz.gy);
   }
 
   for (let i = 0; i < st.furniture.length; i++) {
@@ -220,25 +210,16 @@ export function renderFullRestaurantScene(
     if (!meta) continue;
     const { spanX, spanY } = getRotatedSpan(meta.width, meta.depth, placed.rotation);
     const origin = gridToWorld(placed.gx, placed.gy);
-    if (!isWorldPointInViewport(origin.wx, origin.wy, 130, 165, 110, cam.x, cam.y, cam.zoom, viewW, viewH)) {
-      continue;
-    }
+    if (!isWorldPointInViewport(origin.wx, origin.wy, 130, 165, 110, cam.x, cam.y, cam.zoom, viewW, viewH)) continue;
 
     const tuck = meta.category === 'chair' ? chairTucks.get(placed.uid) : undefined;
-    const offGx = tuck?.dGx ?? 0;
-    const offGy = tuck?.dGy ?? 0;
-    const effRot = tuck?.faceDir ?? placed.rotation;
-
-    const hitHover = Boolean(
-      hover && hover.gx >= placed.gx && hover.gx < placed.gx + spanX && hover.gy >= placed.gy && hover.gy < placed.gy + spanY
-    );
+    const offGx = tuck?.dGx ?? 0; const offGy = tuck?.dGy ?? 0; const effRot = tuck?.faceDir ?? placed.rotation;
+    const hitHover = Boolean(hover && hover.gx >= placed.gx && hover.gx < placed.gx + spanX && hover.gy >= placed.gy && hover.gy < placed.gy + spanY);
     const isInteractive = st.buildMode || meta.category === 'stove' || meta.category === 'counter' || meta.category === 'table';
 
     const slot = acquireDrawSlot();
-    slot.kind = 1;
+    slot.kind = 1; slot.placed = placed; slot.meta = meta;
     slot.depth = getFurnitureDepthKey(placed.gx + offGx, placed.gy + offGy, spanX, spanY, meta.category === 'chair' ? -0.04 : 0);
-    slot.placed = placed;
-    slot.meta = meta;
     slot.isSelected = st.selectedPlacedUid === placed.uid || st.selectedStoveUid === placed.uid || st.inspectedFurnitureUid === placed.uid;
     slot.isHovered = hitHover && isInteractive;
     slot.isTutorialTarget =
@@ -250,11 +231,15 @@ export function renderFullRestaurantScene(
 
   const agentsToDraw: readonly SceneAgent[] = sim.getAgents();
   occupiedChairUids.clear();
+  seatedGuestTiles.clear();
   for (let i = 0; i < agentsToDraw.length; i++) {
     const agent = agentsToDraw[i];
     const chairTuck = agent.seatedChairUid ? chairTucks.get(agent.seatedChairUid) : undefined;
     const isSeated = agent.state === 'sitting' || agent.state === 'eating';
-    if (isSeated && agent.seatedChairUid) occupiedChairUids.add(agent.seatedChairUid);
+    if (isSeated && agent.seatedChairUid) {
+      occupiedChairUids.add(agent.seatedChairUid);
+      seatedGuestTiles.add(Math.round(agent.gy) * 64 + Math.round(agent.gx));
+    }
     const aOffGx = chairTuck && isSeated ? chairTuck.dGx : 0;
     const aOffGy = chairTuck && isSeated ? chairTuck.dGy : 0;
     const pos = tileCenterToWorld(agent.gx + aOffGx, agent.gy + aOffGy);
@@ -291,6 +276,13 @@ export function renderFullRestaurantScene(
       renderFloorHazard(ctx, e.hazard, timeSec, e.hazardHovered);
     } else if (e.kind === 1 && e.placed && e.meta) {
       const elevPx = getTileElevation(activeArchLayout, e.placed.gx, e.placed.gy) * ELEVATION_STEP_PX;
+      const isEmptyBackChair = e.meta.category === 'chair' && (e.effRot === 2 || e.effRot === 3) && !occupiedChairUids.has(e.placed.uid);
+      const gx0 = e.placed.gx; const gy0 = e.placed.gy;
+      const fadeBack = isEmptyBackChair && (
+        seatedGuestTiles.has((gy0 - 1) * 64 + (gx0 - 1)) ||
+        seatedGuestTiles.has((gy0 - 1) * 64 + gx0) ||
+        seatedGuestTiles.has(gy0 * 64 + (gx0 - 1))
+      );
       renderPlacedFurniture(ctx, e.placed, e.meta, timeSec, nowMs, {
         isSelected: e.isSelected, isHovered: e.isHovered, isTutorialTarget: e.isTutorialTarget,
         isGoldenHour, isSeoulSpotlight: activeSpotlightUid === e.placed.uid,
@@ -298,6 +290,7 @@ export function renderFullRestaurantScene(
         camZoom: cam.zoom, orbitalAuraQuality: auraQuality, graphicsQuality,
         enableFoodSteam: gfxCfg.enableFoodSteam,
         elevationOffsetPx: elevPx, isOccupiedChair: occupiedChairUids.has(e.placed.uid),
+        fadeEmptyBackrest: fadeBack,
       });
     } else if (e.kind === 2 && e.agent) {
       const anchor = e.seatedChairMeta ? getChairSeatAnchorOffset(e.seatedChairMeta.visualVariant, e.seatedChairRot) : undefined;
@@ -321,28 +314,22 @@ export function renderFullRestaurantScene(
     }
   }
 
+  // Giàn hoa leo (Pergola) & Mái hiên sọc phủ phía trên khu sân vườn (vẽ sau nội thất & Chibi đúng chiều sâu!)
+  if (activeArchLayout?.customized) {
+    drawArchitectOverheadCanopies(ctx, activeArchLayout, cam, viewW, viewH, getArchitectPalette(activeArchLayout.paletteId));
+  }
   // World UI Overlay Pass (v3.1.2): vẽ nhãn số lượng Quầy line SAU CÙNG -> không bao giờ bị quầy trước che mất!
-  const hiddenMoveUid = st.draft.mode === 'move_placed' ? st.draft.placedUid : null;
-  renderWorldCounterBadgesPass(ctx, st.furniture, cam, viewW, viewH, activeSpotlightUid, activeArchLayout, hiddenMoveUid);
-
+  renderWorldCounterBadgesPass(ctx, st.furniture, cam, viewW, viewH, activeSpotlightUid, activeArchLayout, st.draft.mode === 'move_placed' ? st.draft.placedUid : null);
   if (st.floatingTexts.length > 0) renderFloatingTexts(ctx, st.floatingTexts, nowMs);
   ctx.restore();
 
-  drawSeasonalAmbientOverlayAndParticles(ctx, viewW, viewH, seasonId, timeSec);
+  drawSeasonalAmbientOverlayAndParticles(ctx, viewW, viewH, seasonId, timeSec, graphicsQuality);
   const weatherSnap = updateAndRenderWeather(ctx, viewW, viewH, cam, st.gridSize, timeSec, nowMs, graphicsQuality);
-  // Living World Foreground (bướm trời nắng, tim/nốt nhạc khách ăn ngon, ánh kim Bạch Kim) + lá bay nhẹ theo gió
-  ctx.save();
-  ctx.translate(viewW * 0.5, viewH * 0.5);
-  ctx.scale(cam.zoom, cam.zoom);
-  ctx.translate(-cam.x, -cam.y);
-  renderLivingWorldForegroundParticles(
-    ctx, st.gridSize, agentsToDraw, st.furniture, timeSec, cam, viewW, viewH, graphicsQuality, weatherSnap.isRaining, seasonId
-  );
+  ctx.save(); ctx.translate(viewW * 0.5, viewH * 0.5); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-cam.x, -cam.y);
+  renderLivingWorldForegroundParticles(ctx, st.gridSize, agentsToDraw, st.furniture, timeSec, cam, viewW, viewH, graphicsQuality, weatherSnap.isRaining, seasonId);
   ctx.restore();
   renderScreenSpaceWindLeaves(ctx, viewW, viewH, timeSec, graphicsQuality, weatherSnap.isRaining, seasonId);
   ctx.restore();
-  reusableWeatherInfo.isRaining = weatherSnap.isRaining;
-  reusableWeatherInfo.rainIntensity = weatherSnap.rainIntensity;
-  reusableWeatherInfo.sunWarmth = weatherSnap.sunWarmth;
+  reusableWeatherInfo.isRaining = weatherSnap.isRaining; reusableWeatherInfo.rainIntensity = weatherSnap.rainIntensity; reusableWeatherInfo.sunWarmth = weatherSnap.sunWarmth;
   return reusableWeatherInfo;
 }

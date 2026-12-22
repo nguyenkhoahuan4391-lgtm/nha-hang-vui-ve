@@ -222,12 +222,15 @@ export interface CounterSlotState {
   tagineSlowBonus?: number;
 }
 
+export type FurnitureNudge = 'center' | 'left' | 'right' | 'wall';
+
 export interface PlacedFurniture {
   uid: string;
   itemId: string;
   gx: number;
   gy: number;
   rotation: Direction;
+  nudge?: FurnitureNudge;
   stoveState?: StoveSlotState;
   counterState?: CounterSlotState;
   dirtyPlates?: number;

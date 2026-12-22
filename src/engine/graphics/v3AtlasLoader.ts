@@ -21,6 +21,7 @@ function normalizeAtlasTier(_tier: GraphicsQualityPreset): AtlasBinaryTier {
 
 let activeTier: AtlasBinaryTier = 'high';
 let currentCamZoom = 1.0;
+let currentDpr = 1.0;
 let indexData: RawAtlasIndex | null = null;
 let indexLoading = false;
 const frameMap = new Map<string, V3SpriteFrame>();
@@ -28,8 +29,9 @@ const foodAnchorMap = new Map<string, readonly [number, number]>();
 const sheetSlots = new Map<string, SheetSlot>();
 const readyListeners = new Set<() => void>();
 
-export function setV3RenderScale(camZoom: number, _dpr = 1): void {
+export function setV3RenderScale(camZoom: number, dpr = 1): void {
   currentCamZoom = camZoom;
+  currentDpr = Math.max(1, dpr);
 }
 
 function notifyListeners(): void {
@@ -203,9 +205,10 @@ function resolveDrawableSheet(sheetId: string): { img: DrawableSource; scaleDiv:
   ensureSheetLoaded(sheetId, activeTier);
   const slot = sheetSlots.get(sheetId);
   if (!slot) return null;
-  // v3.1.2: KHÓA CHẶT MIPMAP — CHỈ dùng tầng 0.5x khi thực sự thu nhỏ (cam.zoom < 0.70); từ 0.70x trở lên LUÔN dùng Atlas gốc sắc nét!
+  // v3.1.5: KHÓA CHẶT MIPMAP — CHỈ dùng tầng 0.5x khi cả zoom < 0.68 VÀ mật độ vật lý zoom*dpr < 0.72!
+  // Trên Mobile @3x / Retina @2x và mọi góc zoom cận trên Desktop LUÔN dùng 100% Atlas gốc siêu nét!
   if (activeTier === 'high') {
-    if (currentCamZoom < 0.70 && slot.highMipSrc) return { img: slot.highMipSrc, scaleDiv: 2 };
+    if (currentCamZoom < 0.68 && currentCamZoom * currentDpr < 0.72 && slot.highMipSrc) return { img: slot.highMipSrc, scaleDiv: 2 };
     if (slot.highSrc) return { img: slot.highSrc, scaleDiv: 1 };
     if (slot.medSrc) return { img: slot.medSrc, scaleDiv: 2 };
     return null;

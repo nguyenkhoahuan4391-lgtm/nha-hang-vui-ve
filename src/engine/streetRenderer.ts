@@ -106,7 +106,8 @@ export function drawFrontStreetAndPerimeter(
   buildMode = false,
   seasonId: SeasonId | null = null,
   activeDraftCategory: FurnitureCatalogItem['category'] | null = null,
-  overlayOnly = false
+  overlayOnly = false,
+  skipLegacyPerimeterWall = false
 ): void {
   const door = getDoorSpan(gridSize);
   const lampCols = getFixedSidewalkLampTiles(gridSize);
@@ -189,7 +190,9 @@ export function drawFrontStreetAndPerimeter(
   if (overlayOnly) return;
 
   drawSidewalkCurbs3D(ctx, gridSize, minGx, maxGx);
-  drawLowPerimeterWallsWithDoorCutout(ctx, gridSize, door, wallItem, seasonId);
+  if (!skipLegacyPerimeterWall) {
+    drawLowPerimeterWallsWithDoorCutout(ctx, gridSize, door, wallItem, seasonId);
+  }
 
   const lampWorldXs = [-2.4, ...lampCols.map((c) => c + 0.5), gridSize + KITCHEN_DEPTH + 1.8];
   for (const lampGx of lampWorldXs) {

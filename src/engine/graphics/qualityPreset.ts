@@ -29,14 +29,14 @@ const MEDIUM_CONFIG: GraphicsQualityConfig = {
   enableWebglPost: false,
   enableSunbeams: false,
   enableDustMotes: false,
-  enableFoodSteam: true,
+  enableFoodSteam: false,
   isUltraDensity: false,
-  rainDensityScale: 0.56,
-  splashDensityScale: 0.45,
+  rainDensityScale: 0.36,
+  splashDensityScale: 0.26,
   defaultAuraQuality: 'compact',
   label: 'Medium (Full HD • 60 FPS)',
   description:
-    'Cùng bộ Atlas Full HD sắc nét & tông sáng trong chuẩn High/Ultra (DPR tới 3.0); tinh gọn mật độ hạt thời tiết, thác nước & sao phụ để máy tầm trung luôn mượt 60 FPS.',
+    'Giữ trọn độ nét Full HD & màu sáng trong chuẩn High/Ultra; tắt hiệu ứng đung đưa cây cối/lá bay/bướm và tinh gọn hạt mưa/thác nước để đạt 55–60 FPS ổn định với đủ 20 nhân viên.',
 };
 
 const HIGH_CONFIG: GraphicsQualityConfig = {

@@ -59,6 +59,10 @@ export class RestaurantSimulation {
   private activeArchitectLayout: ArchitectLayout | null = null;
   private lastGridSize: GridSize = 8;
   private lastStaffSignature = '';
+  private lastOwnerRef: OwnerProfile | null = null;
+  private lastStaffRef: readonly StaffMember[] | null = null;
+  private lastGoldenRef = false;
+  private lastVeniceRef = 1;
   private readonly timers: SpawnerTimers = {
     spawnCooldown: 0.8, pedestrianCooldown: 1.2, nobleSummonCooldown: 20,
     parisAromaCooldown: 20, lighthouseCooldown: 15, nextCustomerSeq: 1,
@@ -87,10 +91,6 @@ export class RestaurantSimulation {
     const archRev = architectLayout?.customized ? architectLayout.revision : 0;
     if (unlockedCuisines && unlockedCuisines.length > 0) this.unlockedCuisines = unlockedCuisines;
 
-    const staffSig = `${owner.name}:${owner.appearance.outfitColor}:${owner.appearance.hairStyle}:${isGoldenHour ? 1 : 0}:${veniceSpeedMult.toFixed(2)}|${staff
-      .map((s) => `${s.id}:${s.hired ? 1 : 0}:${s.isReserve ? 1 : 0}:${s.isResting ? 1 : 0}:${s.role}:${Math.floor(s.stamina / 5)}`)
-      .join(',')}`;
-
     if (this.lastLayoutVersion !== layoutVersion || this.lastArchitectRev !== archRev || sizeChanged || !this.navGrid) {
       const archChanged = this.lastArchitectRev !== archRev;
       this.navGrid = buildNavigationGrid(gridSize, furniture, layoutVersion + archRev * 1000, undefined, architectLayout);
@@ -100,9 +100,14 @@ export class RestaurantSimulation {
       if (archChanged && architectLayout?.customized && this.agents.length > 0) relocateAgentsIntoArchitectLayout(this.agents, architectLayout, gridSize);
       repathAllWalkingAgents(this.navGrid, this.agents);
     }
-    if (this.agents.length === 0 || staffSig !== this.lastStaffSignature) {
-      this.lastStaffSignature = staffSig;
-      this.agents = syncStaffSceneAgents(this.agents, gridSize, this.navGrid, owner, staff, isGoldenHour, veniceSpeedMult, onReturnUndeliveredDishes);
+    const sameStaff = this.agents.length > 0 && owner === this.lastOwnerRef && staff === this.lastStaffRef && isGoldenHour === this.lastGoldenRef && veniceSpeedMult === this.lastVeniceRef;
+    if (!sameStaff) {
+      this.lastOwnerRef = owner; this.lastStaffRef = staff; this.lastGoldenRef = isGoldenHour; this.lastVeniceRef = veniceSpeedMult;
+      const sig = `${owner.name}:${owner.appearance.outfitColor}:${owner.appearance.hairStyle}:${isGoldenHour ? 1 : 0}:${veniceSpeedMult.toFixed(2)}|${staff.map((s) => `${s.id}:${s.hired ? 1 : 0}:${s.isReserve ? 1 : 0}:${s.isResting ? 1 : 0}:${s.role}:${Math.floor(s.stamina / 5)}`).join(',')}`;
+      if (this.agents.length === 0 || sig !== this.lastStaffSignature) {
+        this.lastStaffSignature = sig;
+        this.agents = syncStaffSceneAgents(this.agents, gridSize, this.navGrid, owner, staff, isGoldenHour, veniceSpeedMult, onReturnUndeliveredDishes);
+      }
     }
   }
 
@@ -121,8 +126,8 @@ export class RestaurantSimulation {
     const toRemove = this.toRemoveBuf;
     toRemove.clear();
     const totalAgents = this.agents.length;
-    // Phân bổ ngân sách A* tối đa 4 lượt/frame theo vòng xoay -> 20 NV + khách vẫn ổn định 60 FPS
-    let astarDispatchBudget = 4;
+    // Phân bổ ngân sách A* tối đa 3-4 lượt/frame theo vòng xoay -> 20 NV + khách đông vẫn ổn định 60 FPS
+    let astarDispatchBudget = totalAgents > 24 ? 3 : 4;
     const startOffset = totalAgents > 0 ? this.taskDispatchCursor % totalAgents : 0;
     let nextCursor = startOffset;
     for (let stepIdx = 0; stepIdx < totalAgents; stepIdx++) {
@@ -146,7 +151,7 @@ export class RestaurantSimulation {
         continue;
       }
       if (agent.state === 'walking' || agent.state === 'leaving') {
-        if (agent.kind === 'customer' && agent.bubble !== 'angry' && hazards.some((h) => Math.hypot(h.gx - agent.gx, h.gy - agent.gy) < 1.25)) {
+        if (hazards.length > 0 && agent.kind === 'customer' && agent.bubble !== 'angry' && hazards.some((h) => Math.hypot(h.gx - agent.gx, h.gy - agent.gy) < 1.25)) {
           agent.bubble = 'angry';
           agent.bubbleTimer = 1.8;
           agent.satisfactionPct = Math.max(0, (agent.satisfactionPct ?? 88) - 18);
@@ -332,14 +337,7 @@ export class RestaurantSimulation {
     const step = Math.max(0.4, agent.speed * sprintMult * celestineMult) * dt;
     agent.animPhase += dt;
 
-    if (dist <= step) {
-      agent.gx = nextNode.gx;
-      agent.gy = nextNode.gy;
-      agent.pathIndex++;
-    } else {
-      agent.gx += (dx / dist) * step;
-      agent.gy += (dy / dist) * step;
-      agent.facing = vectorToDirection(dx, dy, agent.facing);
-    }
+    if (dist <= step) { agent.gx = nextNode.gx; agent.gy = nextNode.gy; agent.pathIndex++; }
+    else { agent.gx += (dx / dist) * step; agent.gy += (dy / dist) * step; agent.facing = vectorToDirection(dx, dy, agent.facing); }
   }
 }

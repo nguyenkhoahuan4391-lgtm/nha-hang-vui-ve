@@ -1,11 +1,15 @@
 import type {
   ArchitectBlueprint,
+  ArchitectDecorFilter,
   ArchitectEdgeSide,
   ArchitectLayout,
   ArchitectRiserStyle,
   ArchitectStairStyle,
+  ArchitectStudioTab,
   ArchitectToolId,
   ArchitectValidationResult,
+  RugStyleId,
+  WallDecorKind,
 } from '../types/architect';
 import type {
   AppScreen,
@@ -111,11 +115,22 @@ export interface GameStoreState {
   activeModal: ActiveModalId;
   toastMessage: string | null;
   floatingTexts: FloatingText[];
-  // Chế độ Kiến trúc sư v3.1.1 (Thế giới ảo bản vẽ 28×28, nền giật cấp +1, Undo/Redo & 5 Bản vẽ)
+  // Chế độ Studio Kiến trúc & Nội thất v3.1.5 (2 Tab, vát góc 45°, bảng màu, thảm & treo tường)
   architectLayout: ArchitectLayout;
   savedBlueprints: ArchitectBlueprint[];
   architectMode: boolean;
+  architectTab: ArchitectStudioTab;
+  architectDecorFilter: ArchitectDecorFilter;
   architectDraft: ArchitectLayout | null;
+  architectFurnitureDraft: PlacedFurniture[] | null;
+  architectInventoryDraft: Record<string, number> | null;
+  architectSelectedFurnUid: string | null;
+  architectPlacingItemId: string | null;
+  architectMovingFurnUid: string | null;
+  architectDecorRotation: Direction;
+  architectSelectedRugStyle: RugStyleId | null;
+  architectSelectedWallDecor: WallDecorKind | null;
+  architectEraseLayerMode: 'none' | 'rug' | 'wall_decor';
   architectUndoStack: ArchitectLayout[];
   architectRedoStack: ArchitectLayout[];
   architectShowFurnitureGhost: boolean;

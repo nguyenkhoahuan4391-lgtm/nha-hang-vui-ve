@@ -52,6 +52,10 @@ export function getStockedCuisineSet(furniture: readonly PlacedFurniture[]): Set
 }
 
 let cachedUnlockedSig = '';
+let cachedMasteryRef: Record<string, RecipeMastery> | null = null;
+let cachedGachaRef: readonly string[] | null = null;
+let cachedAchRef: readonly string[] | null = null;
+let cachedLevelRef = -1;
 let cachedUnlockedList: CuisineId[] = ['vietnamese'];
 
 export function getUnlockedCuisineList(
@@ -60,7 +64,19 @@ export function getUnlockedCuisineList(
   ownedGachaRecipes: readonly string[],
   ownedAchievementRecipes: readonly string[] = []
 ): CuisineId[] {
+  if (
+    level === cachedLevelRef &&
+    recipeMastery === cachedMasteryRef &&
+    ownedGachaRecipes === cachedGachaRef &&
+    ownedAchievementRecipes === cachedAchRef
+  ) {
+    return cachedUnlockedList;
+  }
   const sig = `${level}:${Object.keys(recipeMastery).length}:${ownedGachaRecipes.length}:${ownedAchievementRecipes.length}`;
+  cachedLevelRef = level;
+  cachedMasteryRef = recipeMastery;
+  cachedGachaRef = ownedGachaRecipes;
+  cachedAchRef = ownedAchievementRecipes;
   if (sig === cachedUnlockedSig) return cachedUnlockedList;
   const seen = new Set<CuisineId>();
   const now = new Date();

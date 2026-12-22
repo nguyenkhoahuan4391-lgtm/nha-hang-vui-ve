@@ -19,6 +19,7 @@ import type {
   OrbitalAuraQuality,
   TutorialStep,
 } from '../types/game';
+import { createDefaultArchitectStudioUiState } from './architectDecorActions';
 import { enforceActiveStaffCap, migrateStaffRosterWithSalaries } from './financeAndPayroll';
 import { migrateLegacyStovesToKitchen } from './kitchenMigration';
 import {
@@ -102,62 +103,24 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     staffAuraPresets: {},
     recentReviews: [],
     hardTrackers: createDefaultHardTrackers(),
-    stats: {
-      totalBatchesCooked: 0,
-      totalPlatesSold: 0,
-      totalCoinsEarned: 0,
-      totalTablesCleaned: 0,
-    },
+    stats: { totalBatchesCooked: 0, totalPlatesSold: 0, totalCoinsEarned: 0, totalTablesCleaned: 0 },
     audio: defaultAudio,
-    rushBoostUntil: 0,
-    payrollElapsedSec: 0,
-    unpaidSalaryDebt: 0,
-    customersServedCount: 0,
-    wellingtonPlatesCounter: 0,
-    goldenFountainElapsedSec: 0,
-    goldenHourUntil: 0,
-    seoulSpotlightElapsedSec: 0,
-    seoulSpotlightCounterUid: null,
-    seoulSpotlightUntil: 0,
-    celestialCycleSec: 0,
-    autoCookEnabled: false,
-    autoCookFilter: 'random_all',
-    previewSeasonId: null,
-    lastSavedAt: nowMs,
-    offlineReport: null,
-    layoutVersion: 1,
-    buildMode: false,
-    selectedPlacedUid: null,
-    selectedStoveUid: null,
-    inspectedFurnitureUid: null,
-    hoveredTile: null,
-    draft: {
-      mode: 'none',
-      itemId: null,
-      placedUid: null,
-      rotation: 0,
-      hoverGx: 3,
-      hoverGy: 3,
-      touchAnchored: false,
-    },
-    activeModal: 'none',
-    toastMessage: null,
-    floatingTexts: [],
+    rushBoostUntil: 0, payrollElapsedSec: 0, unpaidSalaryDebt: 0, customersServedCount: 0,
+    wellingtonPlatesCounter: 0, goldenFountainElapsedSec: 0, goldenHourUntil: 0,
+    seoulSpotlightElapsedSec: 0, seoulSpotlightCounterUid: null, seoulSpotlightUntil: 0,
+    celestialCycleSec: 0, autoCookEnabled: false, autoCookFilter: 'random_all',
+    previewSeasonId: null, lastSavedAt: nowMs, offlineReport: null, layoutVersion: 1,
+    buildMode: false, selectedPlacedUid: null, selectedStoveUid: null, inspectedFurnitureUid: null, hoveredTile: null,
+    draft: { mode: 'none', itemId: null, placedUid: null, rotation: 0, hoverGx: 3, hoverGy: 3, touchAnchored: false },
+    activeModal: 'none', toastMessage: null, floatingTexts: [],
+    ...createDefaultArchitectStudioUiState(),
     architectLayout: createArchitectLayoutFromLegacySquare(8, 'floor_vn_terracotta', 'wall_vn_cream'),
     savedBlueprints: [],
-    architectMode: false,
-    architectDraft: null,
-    architectUndoStack: [],
-    architectRedoStack: [],
-    architectShowFurnitureGhost: false,
-    architectTool: 'paint_indoor',
-    architectFloorId: 'floor_vn_terracotta',
-    architectWallId: 'wall_vn_cream',
-    architectEdgeSide: 'N',
-    architectStairDir: 0,
-    architectStairStyle: 'wood',
-    architectRiserStyle: 'stone',
-    architectValidation: null,
+    architectMode: false, architectDraft: null, architectUndoStack: [], architectRedoStack: [],
+    architectShowFurnitureGhost: false, architectTool: 'paint_indoor',
+    architectFloorId: 'floor_vn_terracotta', architectWallId: 'wall_vn_cream',
+    architectEdgeSide: 'N', architectStairDir: 0, architectStairStyle: 'wood',
+    architectRiserStyle: 'stone', architectValidation: null,
   };
 }
 
@@ -310,9 +273,25 @@ export function applyPersistedPayloadToState(
     layoutVersion: 1,
     architectLayout:
       parsed.architectLayout && parsed.architectLayout.tiles && Object.keys(parsed.architectLayout.tiles).length > 0
-        ? { ...parsed.architectLayout, tileBudget: Math.max(parsed.architectLayout.tileBudget ?? 0, computeTileBudgetForGridSize(targetGrid)) }
+        ? {
+            ...parsed.architectLayout,
+            tileBudget: Math.max(parsed.architectLayout.tileBudget ?? 0, computeTileBudgetForGridSize(targetGrid)),
+            paletteId: parsed.architectLayout.paletteId ?? 'warm_cream',
+            rugs: Array.isArray(parsed.architectLayout.rugs) ? parsed.architectLayout.rugs : [],
+            wallDecors: Array.isArray(parsed.architectLayout.wallDecors) ? parsed.architectLayout.wallDecors : [],
+          }
         : createArchitectLayoutFromLegacySquare(targetGrid, parsed.floorId ?? base.floorId, parsed.wallId ?? base.wallId),
-    savedBlueprints: Array.isArray(parsed.savedBlueprints) ? parsed.savedBlueprints.slice(0, 5) : [],
+    savedBlueprints: Array.isArray(parsed.savedBlueprints)
+      ? parsed.savedBlueprints.slice(0, 5).map((bp) => ({
+          ...bp,
+          layout: {
+            ...bp.layout,
+            paletteId: bp.layout.paletteId ?? 'warm_cream',
+            rugs: Array.isArray(bp.layout.rugs) ? bp.layout.rugs : [],
+            wallDecors: Array.isArray(bp.layout.wallDecors) ? bp.layout.wallDecors : [],
+          },
+        }))
+      : [],
     toastMessage:
       kitchenMigrated.movedCount > 0 || kitchenMigrated.rescuedCount > 0
         ? `Đã tự động dời ${kitchenMigrated.movedCount} bếp vào phòng Nhà bếp mới${kitchenMigrated.rescuedCount > 0 ? ` và cất ${kitchenMigrated.rescuedCount} bếp dư vào Kho` : ''}!`

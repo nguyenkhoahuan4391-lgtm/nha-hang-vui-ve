@@ -81,7 +81,7 @@ export const ArchitectTutorialModal: React.FC<ArchitectTutorialModalProps> = ({ 
               <BookOpen className="w-5 h-5 text-[#FDE047] shrink-0" />
               <div className="min-w-0">
                 <h2 className="text-xs sm:text-sm font-extrabold truncate">
-                  Hướng Dẫn Chế Độ Kiến Trúc Sư (7 Bước Trực Quan)
+                  Hướng Dẫn Studio Kiến Trúc &amp; Nội Thất ({ARCHITECT_TUTORIAL_STEPS.length} Bước Trực Quan)
                 </h2>
                 <p className="text-[10px] sm:text-[11px] text-[#FDE68A] truncate">
                   Ảnh chụp thật 100% trong game — bấm vào ảnh để phóng to xem chi tiết nút bấm

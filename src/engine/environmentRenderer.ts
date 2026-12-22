@@ -1,6 +1,6 @@
 import { KITCHEN_DEPTH } from '../constants/balance';
 import { getDoorSpan } from '../constants/starterData';
-import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
+import type { FurnitureCatalogItem, GraphicsQualityPreset, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, getCachedSprite, shadeHex, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
 import { drawV3Sprite } from './graphics/v3AtlasLoader';
@@ -183,9 +183,11 @@ export function renderDynamicSwayingParkTrees(
   cam: CameraState,
   viewW: number,
   viewH: number,
-  seasonId: SeasonId | null
+  seasonId: SeasonId | null,
+  quality: GraphicsQualityPreset = 'high'
 ): void {
   const isSnow = seasonId === 'christmas';
+  const allowSway = quality !== 'medium';
   const trees: readonly { gx: number; gy: number; scale: number; flower: string }[] = [
     { gx: -2.4, gy: 1.2, scale: 1.05, flower: '#FB7185' },
     { gx: -2.6, gy: gridSize - 2.2, scale: 0.95, flower: '#FACC15' },
@@ -200,6 +202,12 @@ export function renderDynamicSwayingParkTrees(
     const t = trees[i];
     const p = gridToWorld(t.gx, t.gy);
     if (!isWorldPointInViewport(p.wx, p.wy, 80, 95, 60, cam.x, cam.y, cam.zoom, viewW, viewH)) {
+      continue;
+    }
+    if (!allowSway) {
+      if (!drawV3Sprite(ctx, isSnow ? 'arch_park_tree_snow' : 'arch_park_tree', p.wx, p.wy + 4, t.scale)) {
+        drawParkTreeAndBush(ctx, p.wx, p.wy, t.scale, t.flower, isSnow);
+      }
       continue;
     }
     // Biến đổi shear đung đưa nhẹ neo chặt tại gốc cây (p.wx, p.wy + 4) -> thân không bao giờ trượt khỏi mặt đất!

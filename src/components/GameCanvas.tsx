@@ -70,8 +70,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         if (lk === 'y') { e.preventDefault(); gameActions.redoArchitectDraft(); return; }
       }
       if (e.key === 'r' || e.key === 'R') {
-        if (curSt.architectMode) { if (curSt.architectTool === 'place_stair') gameActions.rotateArchitectStairDir(); else gameActions.toggleArchitectEdgeSide(); }
-        else gameActions.rotateActiveSelectionOrDraft();
+        if (curSt.architectMode) {
+          if (curSt.architectTab === 'decor') gameActions.rotateStudioDecorTool();
+          else if (curSt.architectTool === 'place_stair') gameActions.rotateArchitectStairDir();
+          else gameActions.toggleArchitectEdgeSide();
+        } else gameActions.rotateActiveSelectionOrDraft();
       } else if (e.key === 'Escape') {
         if (curSt.architectMode) gameActions.cancelArchitectMode();
         else { gameActions.cancelDraft(); gameActions.setInspectedFurniture(null); }
@@ -156,13 +159,18 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
           const sim = simRef.current;
           const nowWall = Date.now();
           const isGoldenHour = st.goldenHourUntil > nowWall;
+          const t0 = performance.now();
           if (st.appScreen === 'playing' && st.isPlayerInitialized && !st.architectMode) {
             const veniceSpeedMult = getVeniceChandelierWalkSpeedMultiplier(st.furniture, st.awakenedDishes);
             const unlockedCuisines = getUnlockedCuisineList(st.level, st.recipeMastery, st.ownedGachaRecipes, st.ownedAchievementRecipes);
             sim.syncState(st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff, isGoldenHour, veniceSpeedMult, unlockedCuisines, SIM_CALLBACKS.onReturnUndeliveredDishes, st.architectLayout);
             sim.update(dt, st.gridSize, st.furniture, st.floorHazards, st.popularity, st.tutorialStep, st.rushBoostUntil > nowWall, isGoldenHour, SIM_CALLBACKS);
           }
+          const t1 = performance.now();
           const weatherInfo = renderFullRestaurantScene(ctx, dpr, viewW, viewH, camRef.current, st, sim, now / 1000, nowWall, hoveredGachaRef.current);
+          const perfWin = window as Window & { __nhvvPerf?: { updateMs: number; renderMs: number; agents: number } };
+          if (!perfWin.__nhvvPerf) perfWin.__nhvvPerf = { updateMs: 0, renderMs: 0, agents: 0 };
+          perfWin.__nhvvPerf.updateMs = t1 - t0; perfWin.__nhvvPerf.renderMs = performance.now() - t1; perfWin.__nhvvPerf.agents = sim.getAgents().length;
           const glCanvas = glCanvasRef.current;
           const wantUltra = gfxCfg.enableWebglPost && !st.architectMode && !ultraBlocked && Boolean(glCanvas);
           if (wantUltra && glCanvas) {
@@ -281,7 +289,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     const tile = worldToGridTile(world.wx, world.wy);
 
     if (st.architectMode) {
-      gameActions.applyArchitectToolAtTile(tile.gx, tile.gy);
+      if (st.architectTab === 'decor') gameActions.applyStudioDecorClickAtTile(tile.gx, tile.gy);
+      else gameActions.applyArchitectToolAtTile(tile.gx, tile.gy);
       return;
     }
     const maxPlaceGy = curSize + SIDEWALK_OUTDOOR_ROWS - 1;

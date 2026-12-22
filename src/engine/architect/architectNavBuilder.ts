@@ -1,6 +1,7 @@
 import { KITCHEN_DEPTH, SIDEWALK_TOTAL_ROWS } from '../../constants/balance';
 import type { ArchitectLayout } from '../../types/architect';
 import type { GridSize } from '../../types/game';
+import { isBlockingPartitionKind } from './architectCreativeOps';
 import { parseArchTileKey } from './architectGrid';
 
 // ============================================================================
@@ -44,7 +45,7 @@ export function buildArchitectNavLayers(
     stairs[idx] = tile.stairDir !== undefined ? tile.stairDir : -1;
   }
   for (const [ek, edge] of Object.entries(architectLayout.edges)) {
-    if (edge.kind !== 'wall' && edge.kind !== 'half_wall' && edge.kind !== 'glass' && edge.kind !== 'window') {
+    if (!isBlockingPartitionKind(edge.kind)) {
       continue;
     }
     const side = ek[0];

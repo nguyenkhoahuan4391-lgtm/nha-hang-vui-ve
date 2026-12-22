@@ -15,18 +15,23 @@ import {
   getFlameGlowSprite,
   getLanternGlowSprite,
 } from './fxSpriteCache';
-import { drawGachaLuxurySurfaceMotif } from './gachaLuxuryMotifs';
 import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import { resolveFurnitureV3SpriteId } from './graphics/v3SpriteResolver';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 import { drawPlatinumFameFurniture, isPlatinumCanvas2DVariant } from './platinumCanvasArt';
 import { detectWaterFeatureKind, renderWaterFeatureLivingVfx } from './vfx/livingWaterVfx';
 import { drawSilkySteamRibbon, drawStoveCracklingSparks } from './vfx/livingWorldVfx';
-import { drawFurnitureTieredAuraBack, drawFurnitureTieredAuraFront } from './vfx/orbitalAuraVfx';
 
 const SWAY_FOLIAGE_VARIANTS = new Set<string>([
   'bonsai_pot', 'blossom_tree', 'gacha_trellis_bougainvillea', 'plat_fame_sakura_arch', 'seasonal_decor',
 ]);
+
+function getFurnitureNudgePx(nudge: PlacedFurniture['nudge']): { nx: number; ny: number } {
+  if (nudge === 'left') return { nx: -8, ny: 4 };
+  if (nudge === 'right') return { nx: 8, ny: -4 };
+  if (nudge === 'wall') return { nx: 0, ny: -8 };
+  return { nx: 0, ny: 0 };
+}
 
 // ============================================================================
 // RENDER NỘI THẤT V2.0 + HIGHLIGHT TƯƠNG TÁC + DỊCH GHẾ SÁT BÀN + LỬA BẾP ĐỘNG
@@ -51,6 +56,8 @@ export interface FurnitureRenderOptions {
   enableFoodSteam?: boolean;
   elevationOffsetPx?: number;
   isOccupiedChair?: boolean;
+  fadeEmptyBackrest?: boolean;
+  suppressGameplayOverlay?: boolean;
 }
 
 export function renderPlacedFurniture(
@@ -79,21 +86,20 @@ export function renderPlacedFurniture(
   }
 
   const elevPx = opts.elevationOffsetPx ?? 0;
+  const nudgePx = getFurnitureNudgePx(placed.nudge);
   const drawOrigin = gridToWorld(placed.gx + offGx, placed.gy + offGy);
-  const footCx = drawOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
-  const footCy = drawOrigin.wy + (spanX + spanY) * (HALF_H * 0.5) - elevPx;
+  const footCx = drawOrigin.wx + (spanX - spanY) * (HALF_W * 0.5) + nudgePx.nx;
+  const footCy = drawOrigin.wy + (spanX + spanY) * (HALF_H * 0.5) - elevPx + nudgePx.ny;
 
   const gfxQ: GraphicsQualityPreset = opts.graphicsQuality ?? 'high';
+  const isHighGfx = gfxQ !== 'medium';
   const isUltra = gfxQ === 'ultra';
-  const auraQ: OrbitalAuraQuality = opts.orbitalAuraQuality ?? 'high';
-  const activeFurnAura = drawFurnitureTieredAuraBack(
-    ctx, catalog, footCx, footCy, spanX, spanY, timeSec, opts.camZoom ?? 1, gfxQ, auraQ
-  );
 
-  const drawX = drawOrigin.wx - FURN_ANCHOR_X;
-  const drawY = drawOrigin.wy - FURN_ANCHOR_Y - elevPx;
+  const drawX = drawOrigin.wx - FURN_ANCHOR_X + nudgePx.nx;
+  const drawY = drawOrigin.wy - FURN_ANCHOR_Y - elevPx + nudgePx.ny;
   const v3FurnId = resolveFurnitureV3SpriteId(catalog, rot);
-  const shouldSway = SWAY_FOLIAGE_VARIANTS.has(catalog.visualVariant);
+  // v3.1.5: Tắt chuyển động đung đưa tán lá (sway transform) ở mức Medium để tối ưu 60 FPS!
+  const shouldSway = isHighGfx && !opts.suppressGameplayOverlay && SWAY_FOLIAGE_VARIANTS.has(catalog.visualVariant);
   let drewV3 = false;
   if (shouldSway) {
     // Đung đưa tán lá nhẹ theo gió, neo chặt tại chân chậu/gốc cây (footCx, footCy) -> không trượt đáy!
@@ -105,9 +111,16 @@ export function renderPlacedFurniture(
     ctx.restore();
   } else {
     drewV3 = drawV3Sprite(ctx, v3FurnId, footCx, footCy);
-    // Ghế quay lưng về camera (rot 2/3) khi TRỐNG vẽ liền lớp tựa lưng 3D; khi có khách ngồi sẽ vẽ sau nhân vật!
+    // Ghế quay lưng về camera (rot 2/3) khi TRỐNG vẽ liền lớp tựa lưng 3D (hạ nhẹ alpha nếu ngay phía sau có khách đang ngồi -> 0 che mặt!)
     if (drewV3 && catalog.category === 'chair' && !opts.isOccupiedChair && (rot === 2 || rot === 3) && catalog.visualVariant !== 'bamboo_stool') {
-      drawV3Sprite(ctx, `${v3FurnId}_back`, footCx, footCy);
+      if (opts.fadeEmptyBackrest) {
+        const prevA = ctx.globalAlpha;
+        ctx.globalAlpha = prevA * 0.36;
+        drawV3Sprite(ctx, `${v3FurnId}_back`, footCx, footCy);
+        ctx.globalAlpha = prevA;
+      } else {
+        drawV3Sprite(ctx, `${v3FurnId}_back`, footCx, footCy);
+      }
     }
   }
   if (!drewV3 && !drawScultaFurnitureTrimmed(ctx, catalog, rot, drawX, drawY)) {
@@ -118,11 +131,13 @@ export function renderPlacedFurniture(
     ctx.drawImage(sprite, drawX, drawY, SPRITE_W, SPRITE_H);
   }
 
-  if (!drewV3 && (catalog.gachaRarity || catalog.isAchievementExclusive)) {
-    drawGachaLuxurySurfaceMotif(ctx, catalog, footCx, footCy, spanX, spanY, timeSec, Boolean(opts.isGoldenHour));
+  if (opts.suppressGameplayOverlay) {
+    if (drewV3 && catalog.category === 'counter') {
+      drawV3Sprite(ctx, `${v3FurnId}_glass`, footCx, footCy);
+    }
+    return;
   }
 
-  const isHighGfx = gfxQ !== 'medium';
   const waterKind = detectWaterFeatureKind(catalog);
   if (waterKind) {
     renderWaterFeatureLivingVfx(ctx, placed, catalog, waterKind, timeSec, isHighGfx, elevPx, isUltra);
@@ -131,23 +146,20 @@ export function renderPlacedFurniture(
   const allowSteam = opts.enableFoodSteam ?? true;
   const steamLayers = isUltra ? 3 : isHighGfx ? 2 : 1;
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
-    drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 1 - elevPx, timeSec);
-    drawStoveCracklingSparks(ctx, footCx, footCy - 34, timeSec, placed.gx + placed.gy, isHighGfx, isUltra);
+    drawAnimatedCookingFlames(ctx, drawOrigin.wx + nudgePx.nx, drawOrigin.wy - 1 - elevPx + nudgePx.ny, timeSec);
+    if (isHighGfx) {
+      drawStoveCracklingSparks(ctx, footCx, footCy - 34, timeSec, placed.gx + placed.gy, isHighGfx, isUltra);
+    }
     if (allowSteam) drawSilkySteamRibbon(ctx, footCx, footCy - 40, timeSec, placed.gx * 1.4 + placed.gy, 1.12, 1.0, steamLayers);
   } else if (allowSteam && catalog.category === 'stove' && placed.stoveState?.status === 'ready') {
     drawSilkySteamRibbon(ctx, footCx, footCy - 38, timeSec * 0.82, placed.gx * 1.4 + placed.gy, 0.95, 0.85, steamLayers);
-  } else if (catalog.visualVariant === 'lantern_stand') {
-    drawLanternGlow(ctx, drawOrigin.wx, drawOrigin.wy - 46 - elevPx, timeSec);
+  } else if (isHighGfx && catalog.visualVariant === 'lantern_stand') {
+    drawLanternGlow(ctx, drawOrigin.wx + nudgePx.nx, drawOrigin.wy - 46 - elevPx + nudgePx.ny, timeSec);
   }
 
   renderFurnitureGameplayOverlay(
     ctx, placed, catalog, nowMs, timeSec, Boolean(opts.isHovered), Boolean(opts.isSeoulSpotlight), allowSteam, elevPx
   );
-  if (activeFurnAura) {
-    drawFurnitureTieredAuraFront(
-      ctx, activeFurnAura, footCx, footCy, spanX, spanY, timeSec, opts.camZoom ?? 1, gfxQ, auraQ
-    );
-  }
 }
 
 export function renderBuildGhost(

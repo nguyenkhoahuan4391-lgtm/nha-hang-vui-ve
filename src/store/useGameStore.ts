@@ -7,6 +7,7 @@ import { getEffectiveVisualSeason, getSeasonDef } from '../engine/seasonEngine';
 import { invalidateWorldLayerCache } from '../engine/worldLayerCache';
 import type { AudioSettings, AutoCookFilterMode, ChibiAppearance, GridPos, SeasonId } from '../types/game';
 import { createArchitectActions } from './architectActions';
+import { createArchitectDecorActions } from './architectDecorActions';
 import { createAwakeningAndSeoulActions } from './awakeningAndSeoulActions';
 import { createBuildAndSimActions } from './buildAndSimActions';
 import { createCookingAndStaffActions } from './cookingAndStaffActions';
@@ -61,6 +62,7 @@ const awakeningSeoulActions = createAwakeningAndSeoulActions(
 const vipAchActions = createVipAndAchievementActions(() => state, setState, showToast);
 const gachaActions = createGachaActions(() => state, setState, showToast);
 const architectActions = createArchitectActions(() => state, setState, showToast);
+const architectDecorActions = createArchitectDecorActions(() => state, setState, showToast);
 const buildSimActions = createBuildAndSimActions(
   () => state,
   setState,
@@ -78,6 +80,7 @@ export const gameActions = {
   ...vipAchActions,
   ...gachaActions,
   ...architectActions,
+  ...architectDecorActions,
   ...buildSimActions,
   showToast,
 

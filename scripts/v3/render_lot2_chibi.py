@@ -192,14 +192,22 @@ def build_chibi_character(spec: dict, pose: str) -> bpy.types.Object:
     else:
         objs.append(add_sphere(0.238, 0.0, head_z - 0.088, 0.012, 0.030, 0.013, make_mat("#B45309", "fabric"), segs=12, rings=6))
 
-    # 5. VOLUMETRIC SCULPTED CHIBI HAIR (sleek Nendoroid curved bangs, zero bulbous balls!)
-    # Main hair shell wrapping top & back smoothly
-    objs.append(add_sphere(-0.024, 0.0, head_z + 0.048, 0.266, 0.294, 0.248, m_hair, segs=26, rings=14))
-    # Sleek sweeping bangs curved closely along forehead dome
-    objs.append(add_dome(0.058, 0.0, head_z + 0.078, 0.235, 0.278, 0.215, m_hair, segs=22, rings=10))
+    # 5. VOLUMETRIC SCULPTED CHIBI HAIR (soft matte Nendoroid layered locks, ZERO flat crown patch!)
+    hat = spec["hat"]
+    # Main hair shell wrapping crown & back smoothly
+    objs.append(add_sphere(-0.020, 0.0, head_z + 0.046, 0.268, 0.292, 0.252, m_hair, segs=26, rings=16))
+    # Sculpted curved bangs parting softly across forehead (tucked cleanly under hats/caps/headbands!)
+    if hat in ("cap", "bandana", "headband"):
+        objs.append(add_sphere(0.082, 0.0, head_z + 0.102, 0.132, 0.138, 0.088, m_hair, segs=16, rings=10))
+        for sy in (-0.112, 0.112):
+            objs.append(add_sphere(0.080, sy, head_z + 0.088, 0.125, 0.115, 0.092, m_hair, segs=14, rings=10))
+    else:
+        objs.append(add_sphere(0.112, 0.0, head_z + 0.145, 0.152, 0.145, 0.102, m_hair, segs=18, rings=10))
+        for sy in (-0.116, 0.116):
+            objs.append(add_sphere(0.102, sy, head_z + 0.116, 0.138, 0.124, 0.110, m_hair, segs=16, rings=10))
     # Cute soft side hair locks framing cheeks gently
-    for sy in (-0.235, 0.235):
-        objs.append(add_sphere(0.075, sy, head_z + 0.005, 0.072, 0.056, 0.115, m_hair, segs=14, rings=8))
+    for sy in (-0.238, 0.238):
+        objs.append(add_sphere(0.078, sy, head_z + 0.005, 0.072, 0.056, 0.118, m_hair, segs=14, rings=8))
 
     hs = spec["hairStyle"]
     if hs == "bob":
@@ -220,7 +228,6 @@ def build_chibi_character(spec: dict, pose: str) -> bpy.types.Object:
             objs.append(add_cyl(0.06, ay, head_z + 0.22, 0.065, 0.01, 0.14, m_hair, verts=10, bevel=0.0, rot_xyz=(ay * 1.4, math.radians(-18), 0.0)))
 
     # 6. ROLE / THEME HEADGEAR
-    hat = spec["hat"]
     hz_top = head_z + 0.235
     if hat in ("chef_toque", "platinum_toque"):
         m_hat = make_mat("#F8FAFC", "fabric")
@@ -230,11 +237,13 @@ def build_chibi_character(spec: dict, pose: str) -> bpy.types.Object:
             objs.append(add_sphere(px, py, hz_top + 0.14, r_p, r_p, r_p * 0.92, m_hat, segs=14, rings=10))
     elif hat == "owner_crown":
         m_beret = make_mat("#B91C1C", "fabric")
+        m_beret_rim = make_mat("#7F1D1D", "fabric")
         m_gold = make_mat("#FACC15", "gold")
-        objs.append(add_sphere(-0.02, 0.0, hz_top + 0.03, 0.25, 0.26, 0.10, m_beret, segs=20, rings=10))
-        objs.append(add_torus(-0.01, 0.0, hz_top - 0.01, 0.22, 0.025, m_gold))
-        objs.append(add_cyl(0.02, 0.0, hz_top + 0.11, 0.095, 0.115, 0.11, m_gold, verts=8, bevel=0.012))
-        objs.append(add_sphere(0.02, 0.0, hz_top + 0.23, 0.035, 0.035, 0.035, make_mat("#EF4444", "platinum")))
+        objs.append(add_torus(-0.015, 0.0, hz_top - 0.015, 0.235, 0.030, m_beret_rim, major_seg=22, minor_seg=8))
+        objs.append(add_sphere(-0.02, 0.0, hz_top + 0.055, 0.268, 0.276, 0.118, m_beret, segs=22, rings=12))
+        objs.append(add_torus(-0.01, 0.0, hz_top + 0.012, 0.232, 0.024, m_gold, major_seg=22, minor_seg=8))
+        objs.append(add_cyl(0.02, 0.0, hz_top + 0.135, 0.095, 0.115, 0.11, m_gold, verts=8, bevel=0.012))
+        objs.append(add_sphere(0.02, 0.0, hz_top + 0.255, 0.035, 0.035, 0.035, make_mat("#EF4444", "platinum")))
     elif hat in ("gold_crown", "vip_crown", "ice_tiara"):
         m_cr = make_mat("#BAE6FD" if hat == "ice_tiara" else "#FACC15", "platinum" if hat == "ice_tiara" else "gold")
         m_gem = make_mat("#38BDF8" if hat == "ice_tiara" else "#EF4444", "platinum")
@@ -245,13 +254,13 @@ def build_chibi_character(spec: dict, pose: str) -> bpy.types.Object:
         objs.append(add_sphere(0.175, 0.0, hz_top + 0.06, 0.035, 0.038, 0.045, m_gem, segs=10, rings=6))
     elif hat == "ribbon":
         m_rb = make_mat(spec["outfit"], "fabric")
-        objs.append(add_sphere(0.06, -0.09, hz_top + 0.03, 0.05, 0.08, 0.055, m_rb, segs=12, rings=8))
-        objs.append(add_sphere(0.06, 0.09, hz_top + 0.03, 0.05, 0.08, 0.055, m_rb, segs=12, rings=8))
-        objs.append(add_sphere(0.07, 0.0, hz_top + 0.03, 0.04, 0.04, 0.04, m_acc, segs=10, rings=6))
+        objs.append(add_sphere(0.055, -0.095, hz_top + 0.068, 0.052, 0.088, 0.052, m_rb, segs=12, rings=8, rot_xyz=(math.radians(-10), math.radians(-8), 0.0)))
+        objs.append(add_sphere(0.055, 0.095, hz_top + 0.068, 0.052, 0.088, 0.052, m_rb, segs=12, rings=8, rot_xyz=(math.radians(10), math.radians(-8), 0.0)))
+        objs.append(add_sphere(0.062, 0.0, hz_top + 0.072, 0.044, 0.044, 0.044, m_acc, segs=12, rings=8))
     elif hat in ("bandana", "headband"):
         m_bd = make_mat(spec["accent"], "fabric")
-        objs.append(add_torus(0.0, 0.0, head_z + 0.125, 0.245, 0.036, m_bd, major_seg=22, minor_seg=8))
-        objs.append(add_sphere(0.245, 0.0, head_z + 0.125, 0.032, 0.045, 0.045, make_mat("#FACC15", "gold"), segs=10, rings=6))
+        objs.append(add_torus(-0.010, 0.0, head_z + 0.130, 0.268, 0.036, m_bd, major_seg=22, minor_seg=8))
+        objs.append(add_sphere(0.262, 0.0, head_z + 0.130, 0.032, 0.045, 0.045, make_mat("#FACC15", "gold"), segs=10, rings=6))
     elif hat == "nonla":
         objs.append(add_cyl(0.0, 0.0, hz_top - 0.04, 0.36, 0.02, 0.25, make_mat("#FDE68A", "wood"), verts=24, bevel=0.01))
     elif hat == "santa":
@@ -264,13 +273,21 @@ def build_chibi_character(spec: dict, pose: str) -> bpy.types.Object:
         objs.append(add_cyl(-0.02, 0.0, hz_top + 0.01, 0.19, 0.025, 0.34, m_w, verts=18, bevel=0.01, rot_xyz=(0.0, math.radians(-14), 0.0)))
         objs.append(add_torus(0.0, 0.0, hz_top + 0.04, 0.185, 0.028, make_mat("#FB923C", "fabric")))
     elif hat == "venice_feather":
-        objs.append(add_sphere(-0.02, 0.0, hz_top + 0.02, 0.24, 0.26, 0.09, make_mat("#991B1B", "fabric")))
-        objs.append(add_sphere(-0.05, 0.20, hz_top + 0.18, 0.04, 0.12, 0.16, make_mat("#FEF08A", "fabric"), rot_xyz=(0.4, 0.0, 0.0)))
+        objs.append(add_torus(-0.02, 0.0, hz_top - 0.01, 0.235, 0.028, make_mat("#7F1D1D", "fabric"), major_seg=22, minor_seg=8))
+        objs.append(add_sphere(-0.03, 0.0, hz_top + 0.055, 0.268, 0.280, 0.118, make_mat("#991B1B", "fabric"), segs=20, rings=12, rot_xyz=(math.radians(-8), math.radians(-10), 0.0)))
+        objs.append(add_sphere(-0.05, 0.21, hz_top + 0.21, 0.04, 0.12, 0.16, make_mat("#FEF08A", "fabric"), rot_xyz=(0.4, 0.0, 0.0)))
     elif hat == "beret":
-        objs.append(add_sphere(-0.04, 0.04, hz_top + 0.03, 0.25, 0.25, 0.09, m_outfit, segs=18, rings=10))
+        # Plush tilted French beret with snug dark ribbed inner band & crown stem (0 flat pancake!)
+        objs.append(add_torus(-0.02, 0.01, hz_top - 0.020, 0.242, 0.030, m_outfit_dark, major_seg=22, minor_seg=8, rot_xyz=(math.radians(-7), math.radians(-10), 0.0)))
+        objs.append(add_sphere(-0.045, 0.025, hz_top + 0.058, 0.282, 0.292, 0.128, m_outfit, segs=22, rings=12, rot_xyz=(math.radians(-9), math.radians(-12), 0.0)))
+        objs.append(add_cyl(-0.075, 0.045, hz_top + 0.165, 0.018, 0.014, 0.052, m_outfit_dark, verts=10, bevel=0.004, rot_xyz=(math.radians(-14), math.radians(-18), 0.0)))
     elif hat == "cap":
-        objs.append(add_dome(0.0, 0.0, hz_top - 0.05, 0.23, 0.24, 0.14, m_outfit, segs=18, rings=8))
-        objs.append(add_box(0.20, 0.0, hz_top - 0.05, 0.16, 0.24, 0.035, m_outfit_dark, bevel=0.015))
+        # Full 3D baseball cap wrapping CLEANLY OUTSIDE hair sphere + contrasting band rim + visor + crown button!
+        objs.append(add_dome(-0.004, 0.0, head_z + 0.114, 0.294, 0.312, 0.232, m_outfit, segs=24, rings=12))
+        objs.append(add_torus(-0.004, 0.0, head_z + 0.120, 0.294, 0.025, m_outfit_dark, major_seg=24, minor_seg=8))
+        objs.append(add_sphere(-0.004, 0.0, head_z + 0.348, 0.032, 0.032, 0.024, m_outfit_dark, segs=12, rings=8))
+        # Curved front cap visor cleanly attached right at front headband rim
+        objs.append(add_sphere(0.258, 0.0, head_z + 0.114, 0.155, 0.205, 0.028, m_outfit_dark, segs=18, rings=8, rot_xyz=(0.0, math.radians(11), 0.0)))
 
     parent_to_root(objs, root)
     return root

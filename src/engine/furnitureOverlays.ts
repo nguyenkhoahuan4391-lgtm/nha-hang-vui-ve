@@ -1,7 +1,3 @@
-import {
-  drawExclusiveDishCounterSparkles,
-  resolveLuxuryAuraTier,
-} from '../canvas/luxuryAuraRenderer';
 import { formatDurationVi } from '../constants/balance';
 import { RECIPE_MAP } from '../data/recipes';
 import type { FloatingText, FurnitureCatalogItem, PlacedFurniture } from '../types/game';
@@ -51,8 +47,10 @@ export function renderFurnitureGameplayOverlay(
 ): void {
   const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, placed.rotation);
   const topOrigin = gridToWorld(placed.gx, placed.gy);
-  const footCx = topOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
-  const footCy = topOrigin.wy + (spanX + spanY) * (HALF_H * 0.5) - elevationOffsetPx;
+  const nx = placed.nudge === 'left' ? -8 : placed.nudge === 'right' ? 8 : 0;
+  const ny = placed.nudge === 'left' ? 4 : placed.nudge === 'right' ? -4 : placed.nudge === 'wall' ? -8 : 0;
+  const footCx = topOrigin.wx + (spanX - spanY) * (HALF_W * 0.5) + nx;
+  const footCy = topOrigin.wy + (spanX + spanY) * (HALF_H * 0.5) - elevationOffsetPx + ny;
   const spriteId = resolveFurnitureV3SpriteId(catalog, placed.rotation);
   const socket = getV3FoodAnchor(spriteId);
 
@@ -175,11 +173,6 @@ function renderCounterOverlay(
     drawSilkySteamRibbon(ctx, foodX, foodY - 8, timeSec, placed.gx * 1.7 + placed.gy, 0.72, 0.75);
   }
   drawV3Sprite(ctx, glassFrontId, footCx, footCy);
-
-  const dishAura = resolveLuxuryAuraTier(recipe.gachaRarity, recipe.isAchievementExclusive);
-  if (dishAura) {
-    drawExclusiveDishCounterSparkles(ctx, dishAura, foodX, foodY + 6, timeSec);
-  }
 }
 
 function getTablePlateLayout(

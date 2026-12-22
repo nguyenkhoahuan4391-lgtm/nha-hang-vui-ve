@@ -7,7 +7,7 @@ import { type PersistedSavePayload, sanitizeFurnitureState } from './storeHelper
 // XUẤT / NHẬP FILE SAVE (.JSON) AN TOÀN + KIỂM ĐỊNH CẤU TRÚC CHỐNG FILE HỎNG
 // ============================================================================
 
-export const SAVE_SCHEMA_VERSION = 7; // v3.1.0 (tự động migrate mượt từ v3.0.0 schema v6 trở xuống sang Architect Layout 28×28)
+export const SAVE_SCHEMA_VERSION = 8; // v3.1.5 (tự động migrate mượt từ v3.1.4 schema v7 trở xuống sang Studio Kiến trúc & Nội thất)
 
 export interface ExportedSaveEnvelope {
   game: 'NhaHangVuiVeHD';

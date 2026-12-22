@@ -283,7 +283,7 @@ def mark_lot_status(
 def pack_dual_tier_webp_atlases(
     manifest_path: str = DEFAULT_MANIFEST,
     max_sheet_dim: int = 2048,
-    webp_quality_high: int = 94,
+    webp_quality_high: int = 95,
     webp_quality_med: int = 86,
 ) -> None:
     """Pack crisp Full HD High (256px-384px cells, Q=94) & Medium 1x WebP Atlases straight from Cycles PNGs."""
@@ -310,7 +310,7 @@ def pack_dual_tier_webp_atlases(
         groups.setdefault(grp, []).append((aid, meta))
 
     atlas_index: dict = {
-        "version": "3.1.3",
+        "version": "3.1.5",
         "sheets": {},
         "frames": {},
         "foodAnchors": {},
@@ -327,10 +327,20 @@ def pack_dual_tier_webp_atlases(
             im = grade_bright_cozy_daylight_rgba(im, is_glass_overlay=bool(meta.get("isGlassOverlay", False)))
             src_w, src_h = im.width, im.height
 
-            # Full HD High density: up to ~256px for 1x1/Chibi/dishes, up to ~384px for large furniture/booths (never upscaling!)
+            # v3.1.5: Restore FULL raw texel density matching food across floor_tiles (4.6x), characters (4.0x) & furniture (3.6x)!
             is_large = max(meta["logicalW"], meta["logicalH"]) >= 132.0
-            max_cell = 384 if is_large else 256
-            hi_mul = 2.5 if not is_large else 2.4
+            if grp == "lot1_arch":
+                max_cell = 512
+                hi_mul = 4.6
+            elif grp in ("lot2_staff", "lot2_guests"):
+                max_cell = 384
+                hi_mul = 4.0
+            elif grp in ("lot3_kitchen", "lot3_dining", "lot3_decor", "lot5_platinum"):
+                max_cell = 512 if is_large else 448
+                hi_mul = 3.6
+            else:
+                max_cell = 384 if is_large else 256
+                hi_mul = 2.5 if not is_large else 2.4
             target_full_w = min(src_w, max_cell, max(8, int(round(meta["logicalW"] * hi_mul))))
             target_full_h = min(src_h, max_cell, max(8, int(round(meta["logicalH"] * hi_mul))))
             # Maintain exact aspect ratio of source render so pivot & proportions stay mathematically locked

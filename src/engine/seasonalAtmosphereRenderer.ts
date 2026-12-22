@@ -1,4 +1,4 @@
-import type { GridSize, SeasonId } from '../types/game';
+import type { GraphicsQualityPreset, GridSize, SeasonId } from '../types/game';
 import { strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
 import { gridToWorld, WALL_HEIGHT } from './isoMath';
@@ -91,7 +91,8 @@ export function drawSeasonalAmbientOverlayAndParticles(
   viewW: number,
   viewH: number,
   seasonId: SeasonId | null,
-  timeSec: number
+  timeSec: number,
+  quality: GraphicsQualityPreset = 'high'
 ): void {
   const def = getSeasonDef(seasonId);
   if (!def) return;
@@ -99,7 +100,8 @@ export function drawSeasonalAmbientOverlayAndParticles(
   // Bỏ hoàn toàn lớp phủ màu toàn màn hình (def.overlayTint) gây mờ đục như sương — chỉ giữ hạt rơi lễ hội trong trẻo!
   ctx.save();
 
-  const count = def.particleKind === 'snow' ? 36 : 22;
+  const isMed = quality === 'medium';
+  const count = def.particleKind === 'snow' ? (isMed ? 12 : 36) : isMed ? 8 : 22;
   const spanW = viewW + 40;
   const spanH = viewH + 40;
 

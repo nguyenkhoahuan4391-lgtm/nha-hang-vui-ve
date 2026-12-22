@@ -13,6 +13,7 @@ import type {
 } from '../../types/architect';
 import { ARCHITECT_CAMPUS_MIN } from '../../types/architect';
 import type { Direction, GridSize } from '../../types/game';
+import { isBlockingPartitionKind } from './architectCreativeOps';
 
 // ============================================================================
 // HÀM TIỆN ÍCH LƯỚI KIẾN TRÚC SƯ V3.1.0 (TILE CRUD, FLOOD FILL, MIGRATION V6 -> V7)
@@ -98,6 +99,9 @@ export function cloneArchitectLayout(layout: ArchitectLayout): ArchitectLayout {
     edges,
     tileBudget: layout.tileBudget,
     revision: layout.revision,
+    paletteId: layout.paletteId,
+    rugs: layout.rugs ? layout.rugs.map((r) => ({ ...r })) : [],
+    wallDecors: layout.wallDecors ? layout.wallDecors.map((w) => ({ ...w })) : [],
   };
 }
 
@@ -141,6 +145,8 @@ export function paintArchitectTile(
     riserStyle: existing?.riserStyle,
     stairDir: existing?.stairDir,
     stairStyle: existing?.stairStyle,
+    chamfer: existing?.chamfer,
+    gardenFeature: existing?.gardenFeature,
   };
   return { next, changed: true };
 }
@@ -283,7 +289,7 @@ export function isArchitectEdgeBlocking(
     edge = layout.edges[archEdgeKey('W', Math.max(ax, bx), ay)];
   }
   if (!edge) return false;
-  return edge.kind === 'wall' || edge.kind === 'half_wall' || edge.kind === 'glass' || edge.kind === 'window';
+  return isBlockingPartitionKind(edge.kind);
 }
 
 export function getMainDoorAnchorTiles(layout: ArchitectLayout, fallbackGridSize: GridSize): { gx: number; gy: number }[] {

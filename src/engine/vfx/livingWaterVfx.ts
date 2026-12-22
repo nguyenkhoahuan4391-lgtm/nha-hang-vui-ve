@@ -72,7 +72,7 @@ function drawAnimatedFountainWater(
   const lowBasinY = cy - 11;
 
   // 1. Vòng gợn sóng đồng tâm mở rộng mềm mại trên mặt bể nước
-  const rippleCount = isUltra ? 5 : isHigh ? 4 : 2;
+  const rippleCount = isUltra ? 5 : isHigh ? 4 : 1;
   ctx.lineWidth = 1.3;
   for (let i = 0; i < rippleCount; i++) {
     const p = (timeSec * 0.85 + seed + i / rippleCount) % 1;
@@ -86,8 +86,8 @@ function drawAnimatedFountainWater(
   }
 
   // 2. Gom toàn bộ tia nước parabol & giọt nước vào ít lệnh draw call nhất -> khóa cứng 60 FPS!
-  const jets = isUltra ? 8 : isHigh ? 6 : 4;
-  const dropsPerJet = isUltra ? 6 : isHigh ? 5 : 3;
+  const jets = isUltra ? 8 : isHigh ? 6 : 2;
+  const dropsPerJet = isUltra ? 6 : isHigh ? 5 : 2;
   const spreadMid = 14.5;
   const spreadLow = 22.5;
 
@@ -151,21 +151,23 @@ function drawAnimatedFountainWater(
   }
   ctx.fill();
 
-  // 3. Hạt sương nước bắn nhẹ quanh chân thác (1 lần fill duy nhất!)
-  const mistCount = isUltra ? 13 : isHigh ? 8 : 4;
-  ctx.fillStyle = isGold ? 'rgba(254, 249, 195, 0.68)' : 'rgba(224, 247, 255, 0.72)';
-  ctx.beginPath();
-  for (let m = 0; m < mistCount; m++) {
-    const mp = (timeSec * 0.95 + seed + m * 0.31) % 1;
-    const ang = m * 1.25 + timeSec * 0.4;
-    const mx = cx + Math.cos(ang) * (12 + mp * 15);
-    const my = lowBasinY + Math.sin(ang) * 6 - Math.sin(mp * Math.PI) * 11;
-    const mr = (1.15 + (m % 2) * 0.55) * Math.sin(mp * Math.PI);
-    if (mr < 0.2) continue;
-    ctx.moveTo(mx + mr, my);
-    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+  // 3. Hạt sương nước bắn nhẹ quanh chân thác (tắt ở Medium để giữ 60 FPS)
+  const mistCount = isUltra ? 13 : isHigh ? 8 : 0;
+  if (mistCount > 0) {
+    ctx.fillStyle = isGold ? 'rgba(254, 249, 195, 0.68)' : 'rgba(224, 247, 255, 0.72)';
+    ctx.beginPath();
+    for (let m = 0; m < mistCount; m++) {
+      const mp = (timeSec * 0.95 + seed + m * 0.31) % 1;
+      const ang = m * 1.25 + timeSec * 0.4;
+      const mx = cx + Math.cos(ang) * (12 + mp * 15);
+      const my = lowBasinY + Math.sin(ang) * 6 - Math.sin(mp * Math.PI) * 11;
+      const mr = (1.15 + (m % 2) * 0.55) * Math.sin(mp * Math.PI);
+      if (mr < 0.2) continue;
+      ctx.moveTo(mx + mr, my);
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    }
+    ctx.fill();
   }
-  ctx.fill();
 
   // Tia lấp lánh ánh nắng mặt nước hình ngôi sao 4 cánh
   drawWaterSunGlint(ctx, cx - 10, lowBasinY + 2, timeSec * 3.4 + seed, isUltra ? 5.2 : 4.4);
@@ -183,7 +185,7 @@ function drawAnimatedKoiPondWater(
   isUltra: boolean
 ): void {
   const pondY = cy - 9;
-  const count = isUltra ? 4 : isHigh ? 3 : 2;
+  const count = isUltra ? 4 : isHigh ? 3 : 1;
   ctx.lineWidth = 1.25;
   for (let i = 0; i < count; i++) {
     const p = (timeSec * 0.65 + seed + i / count) % 1;
