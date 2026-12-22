@@ -25,28 +25,21 @@ interface GameCanvasProps {
 }
 
 const SIM_CALLBACKS: SimulationCallbacks = {
-  onConsumeCustomerOrder: (wanted, preferExpensive, preferredCuisineId) =>
-    gameActions.consumeRandomCustomerOrder(wanted, preferExpensive, preferredCuisineId),
-  onPullSpecificDishFromCounter: (recipeId) => gameActions.pullSpecificDishFromCounter(recipeId),
-  onConsumeExtraDistinctDish: (excludeIds) => gameActions.consumeExtraDistinctDish(excludeIds),
-  onConsumeMarrakechCharge: (counterUid) => gameActions.consumeMarrakechWildcardCharge(counterUid),
+  onConsumeCustomerOrder: (w, p, c) => gameActions.consumeRandomCustomerOrder(w, p, c),
+  onPullSpecificDishFromCounter: (id) => gameActions.pullSpecificDishFromCounter(id),
+  onConsumeExtraDistinctDish: (ex) => gameActions.consumeExtraDistinctDish(ex),
+  onConsumeMarrakechCharge: (uid) => gameActions.consumeMarrakechWildcardCharge(uid),
   getLatestFurniture: () => getGameState().furniture,
   onSetTableActiveDishes: (uid, dishes) => gameActions.setTableActiveDishes(uid, dishes),
-  onCustomerPaid: (uid, dishes, gx, gy, isNoble, otherEating, extras) =>
-    gameActions.recordCustomerPayment(uid, dishes, gx, gy, isNoble, otherEating, extras),
-  onEmptyCravingWalkout: (missingCuisineId) => gameActions.recordEmptyCravingWalkout(missingCuisineId),
-  onReturnUndeliveredDishes: (dishes) => gameActions.returnUndeliveredDishes(dishes),
-  onCleanTablePlates: (uid, gx, gy, staffId) =>
-    gameActions.cleanTablePlates(uid, gx, gy, staffId),
-  onChefAutoServeStove: (stoveUid, staffId, preferredCounterUid) =>
-    gameActions.serveStoveToCounter(stoveUid, staffId, preferredCounterUid),
-  onMinJaeDirectServeStove: (stoveUid, staffId) =>
-    gameActions.directServeFromStoveToCustomer(stoveUid, staffId),
-  onHenriHealStaff: (henriStaffId, gx, gy) =>
-    gameActions.healTiredStaffByHenri(henriStaffId, gx, gy),
-  onOrionCravingRescue: (waitingCuisines, gx, gy) =>
-    gameActions.triggerOrionCravingRescue(waitingCuisines, gx, gy),
-  onConsumeMinhChauFastEat: (tableUid) => gameActions.consumeMinhChauFastEatFlag(tableUid),
+  onCustomerPaid: (uid, d, gx, gy, n, o, e) => gameActions.recordCustomerPayment(uid, d, gx, gy, n, o, e),
+  onEmptyCravingWalkout: (c) => gameActions.recordEmptyCravingWalkout(c),
+  onReturnUndeliveredDishes: (d) => gameActions.returnUndeliveredDishes(d),
+  onCleanTablePlates: (uid, gx, gy, sid) => gameActions.cleanTablePlates(uid, gx, gy, sid),
+  onChefAutoServeStove: (suid, sid, cuid) => gameActions.serveStoveToCounter(suid, sid, cuid),
+  onMinJaeDirectServeStove: (suid, sid) => gameActions.directServeFromStoveToCustomer(suid, sid),
+  onHenriHealStaff: (sid, gx, gy) => gameActions.healTiredStaffByHenri(sid, gx, gy),
+  onOrionCravingRescue: (wc, gx, gy) => gameActions.triggerOrionCravingRescue(wc, gx, gy),
+  onConsumeMinhChauFastEat: (tuid) => gameActions.consumeMinhChauFastEatFlag(tuid),
   onCustomerWalkout: () => gameActions.recordCustomerWalkout(),
   onCleanFloorHazard: (hid) => gameActions.cleanOwnFloorHazard(hid, true),
   onPopularityDelta: (d) => gameActions.adjustPopularity(d),
@@ -71,10 +64,20 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === 'r' || e.key === 'R') gameActions.rotateActiveSelectionOrDraft();
-      else if (e.key === 'Escape') {
-        gameActions.cancelDraft();
-        gameActions.setInspectedFurniture(null);
+      const curSt = getGameState();
+      if (e.key === 'r' || e.key === 'R') {
+        if (curSt.architectMode) {
+          if (curSt.architectTool === 'place_stair') gameActions.rotateArchitectStairDir();
+          else gameActions.toggleArchitectEdgeSide();
+        } else {
+          gameActions.rotateActiveSelectionOrDraft();
+        }
+      } else if (e.key === 'Escape') {
+        if (curSt.architectMode) gameActions.cancelArchitectMode();
+        else {
+          gameActions.cancelDraft();
+          gameActions.setInspectedFurniture(null);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -112,6 +115,20 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
+    let cachedCtx: CanvasRenderingContext2D | null = null;
+    let cachedViewW = canvasRef.current?.clientWidth ?? 0;
+    let cachedViewH = canvasRef.current?.clientHeight ?? 0;
+
+    const ro = typeof ResizeObserver !== 'undefined' && canvasRef.current
+      ? new ResizeObserver((entries) => {
+          const r = entries[0]?.contentRect;
+          if (r) {
+            cachedViewW = Math.round(r.width);
+            cachedViewH = Math.round(r.height);
+          }
+        })
+      : null;
+    if (ro && canvasRef.current) ro.observe(canvasRef.current);
 
     const frame = (now: number) => {
       const dt = (now - lastTime) / 1000;
@@ -121,8 +138,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         const st = getGameState();
         const gfxCfg = getGraphicsQualityConfig(st.audio.graphicsQuality ?? 'high');
         const dpr = Math.min(window.devicePixelRatio || 1, gfxCfg.maxDpr);
-        const viewW = canvas.clientWidth;
-        const viewH = canvas.clientHeight;
+        const viewW = cachedViewW || canvas.clientWidth;
+        const viewH = cachedViewH || canvas.clientHeight;
         const targetW = Math.floor(viewW * dpr);
         const targetH = Math.floor(viewH * dpr);
         if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -130,7 +147,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
           canvas.height = targetH;
         }
 
-        const ctx = canvas.getContext('2d');
+        if (!cachedCtx) cachedCtx = canvas.getContext('2d', { alpha: false });
+        const ctx = cachedCtx;
         if (ctx && viewW > 0 && viewH > 0) {
           const sim = simRef.current;
           const nowWall = Date.now();
@@ -142,19 +160,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
             );
             sim.syncState(
               st.gridSize, st.furniture, st.layoutVersion, st.owner, st.staff,
-              isGoldenHour, veniceSpeedMult, unlockedCuisines, SIM_CALLBACKS.onReturnUndeliveredDishes
+              isGoldenHour, veniceSpeedMult, unlockedCuisines, SIM_CALLBACKS.onReturnUndeliveredDishes,
+              st.architectLayout
             );
-            sim.update(
-              dt,
-              st.gridSize,
-              st.furniture,
-              st.floorHazards,
-              st.popularity,
-              st.tutorialStep,
-              st.rushBoostUntil > nowWall,
-              isGoldenHour,
-              SIM_CALLBACKS
-            );
+            sim.update(dt, st.gridSize, st.furniture, st.floorHazards, st.popularity, st.tutorialStep, st.rushBoostUntil > nowWall, isGoldenHour, SIM_CALLBACKS);
           }
           renderFullRestaurantScene(
             ctx, dpr, viewW, viewH, camRef.current, st, sim, now / 1000, nowWall, hoveredGachaRef.current
@@ -167,6 +176,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     rafId = window.requestAnimationFrame(frame);
     return () => {
       window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
     };
   }, []);
 
@@ -231,28 +241,17 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     if (e.pointerType === 'mouse' && !dragStartRef.current.moved) {
       const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camRef.current, rect.width, rect.height);
       const tile = worldToGridTile(world.wx, world.wy);
-      const maxPlaceGy = curSize + SIDEWALK_OUTDOOR_ROWS - 1;
-      const maxPlaceGx = curSize + KITCHEN_DEPTH - 1;
-      const inPlaceZone =
-        tile.gx >= 0 &&
-        tile.gy >= 0 &&
-        ((tile.gx < curSize && tile.gy <= maxPlaceGy) ||
-          (tile.gx <= maxPlaceGx && tile.gy < curSize));
+      const maxPlaceGy = curState.architectMode ? (curState.architectDraft?.campusSize ?? 28) - 1 : curSize + SIDEWALK_OUTDOOR_ROWS - 1;
+      const maxPlaceGx = curState.architectMode ? (curState.architectDraft?.campusSize ?? 28) - 1 : curSize + KITCHEN_DEPTH - 1;
+      const inPlaceZone = curState.architectMode
+        ? tile.gx >= 0 && tile.gy >= 0 && tile.gx <= maxPlaceGx && tile.gy <= maxPlaceGy
+        : tile.gx >= 0 && tile.gy >= 0 && ((tile.gx < curSize && tile.gy <= maxPlaceGy) || (tile.gx <= maxPlaceGx && tile.gy < curSize));
       gameActions.setHoveredTile(inPlaceZone ? tile : null);
-      const onBooth =
-        curState.draft.mode === 'none' &&
-        !curState.buildMode &&
-        isWorldPointOnGachaBooth(world.wx, world.wy, curSize);
+      const onBooth = curState.draft.mode === 'none' && !curState.buildMode && !curState.architectMode && isWorldPointOnGachaBooth(world.wx, world.wy, curSize);
       hoveredGachaRef.current = onBooth;
-      const isInteractiveCursor =
-        onBooth ||
-        (inPlaceZone &&
-          (Boolean(findHazardAtTile(curState.floorHazards, tile.gx, tile.gy)) ||
-            Boolean(findFurnitureAtTile(curState.furniture, tile.gx, tile.gy))));
+      const isInteractiveCursor = onBooth || curState.architectMode || (inPlaceZone && (Boolean(findHazardAtTile(curState.floorHazards, tile.gx, tile.gy)) || Boolean(findFurnitureAtTile(curState.furniture, tile.gx, tile.gy))));
       const nextCursor = isInteractiveCursor ? 'pointer' : 'grab';
-      if (e.currentTarget.style.cursor !== nextCursor) {
-        e.currentTarget.style.cursor = nextCursor;
-      }
+      if (e.currentTarget.style.cursor !== nextCursor) e.currentTarget.style.cursor = nextCursor;
       if (curState.draft.mode !== 'none') {
         const clampedY = Math.min(maxPlaceGy, Math.max(0, tile.gy));
         const clampedX = Math.min(clampedY < curSize ? maxPlaceGx : curSize - 1, Math.max(0, tile.gx));
@@ -272,6 +271,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     const curSize = st.gridSize;
     const world = screenToWorld(e.clientX - rect.left, e.clientY - rect.top, camRef.current, rect.width, rect.height);
     const tile = worldToGridTile(world.wx, world.wy);
+
+    if (st.architectMode) {
+      gameActions.applyArchitectToolAtTile(tile.gx, tile.gy);
+      return;
+    }
     const maxPlaceGy = curSize + SIDEWALK_OUTDOOR_ROWS - 1;
     const maxPlaceGx = curSize + KITCHEN_DEPTH - 1;
     const clampedGy = Math.min(maxPlaceGy, Math.max(0, tile.gy));

@@ -6,6 +6,7 @@ import { setV3AtlasQualityTier } from '../engine/graphics/v3AtlasLoader';
 import { getEffectiveVisualSeason, getSeasonDef } from '../engine/seasonEngine';
 import { invalidateWorldLayerCache } from '../engine/worldLayerCache';
 import type { AudioSettings, AutoCookFilterMode, ChibiAppearance, GridPos, SeasonId } from '../types/game';
+import { createArchitectActions } from './architectActions';
 import { createAwakeningAndSeoulActions } from './awakeningAndSeoulActions';
 import { createBuildAndSimActions } from './buildAndSimActions';
 import { createCookingAndStaffActions } from './cookingAndStaffActions';
@@ -59,6 +60,7 @@ const awakeningSeoulActions = createAwakeningAndSeoulActions(
 );
 const vipAchActions = createVipAndAchievementActions(() => state, setState, showToast);
 const gachaActions = createGachaActions(() => state, setState, showToast);
+const architectActions = createArchitectActions(() => state, setState, showToast);
 const buildSimActions = createBuildAndSimActions(
   () => state,
   setState,
@@ -75,6 +77,7 @@ export const gameActions = {
   ...awakeningSeoulActions,
   ...vipAchActions,
   ...gachaActions,
+  ...architectActions,
   ...buildSimActions,
   showToast,
 

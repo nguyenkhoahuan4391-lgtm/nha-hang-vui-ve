@@ -193,16 +193,16 @@ def main() -> None:
     t_start = time.perf_counter()
     for aid in ids:
         is_ground = aid in ("ui_trash", "ui_roach", "ui_dirty_plates", "ui_rain_splash")
-        res = 128
+        res = 320
         log = 64.0
         piv_x, piv_y = configure_studio_scene(
-            samples=56,
+            samples=32,
             res_w=res,
             res_h=res,
             logical_w=log,
             logical_h=log,
             target_z=0.14 if is_ground else 0.30,
-            line_thickness=1.45,
+            line_thickness=1.20,
             use_freestyle=(aid != "ui_rain_splash"),
             use_shadow_catcher=is_ground and aid != "ui_rain_splash",
             threads=args.threads,
@@ -211,7 +211,7 @@ def main() -> None:
         meta_entries[aid] = {
             "lot": 6, "atlasGroup": "lot6_icons", "status": "rendered",
             "pngPath": png_path, "logicalW": log, "logicalH": log,
-            "pivotX": round(piv_x, 2), "pivotY": round(piv_y, 2), "samples": 56,
+            "pivotX": round(piv_x, 2), "pivotY": round(piv_y, 2), "samples": 32,
         }
         if not args.force and os.path.exists(png_path):
             continue

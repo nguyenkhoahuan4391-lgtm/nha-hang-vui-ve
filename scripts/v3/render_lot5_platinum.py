@@ -1,8 +1,4 @@
-"""Lot 5 Blender Cycles Renderer: 6 Hero Platinum Fame Rewards (Pearlescent Sculpted Cycles 96-sample).
-
-Renders all 6 unsellable Platinum Fame Rewards with intricate pearl-platinum, jade, sakura,
-imperial gold, crystal ice, and phoenix ember craftsmanship.
-"""
+"""Lot 5 Blender Cycles Renderer v3.1.0: 6 Hero Platinum Fame Rewards (512/768px AgX Pearlescent + Exact FoodSockets)."""
 import argparse
 import json
 import math
@@ -20,13 +16,16 @@ from v3_studio_core import (
     add_box,
     add_cyl,
     add_dome,
+    add_food_socket,
     add_sphere,
     add_torus,
     clear_scene_objects,
     configure_studio_scene,
     create_asset_root,
+    find_food_socket,
     make_mat,
     parent_to_root,
+    project_socket_anchor_offset,
     render_to_png,
     set_root_iso_rotation,
 )
@@ -45,43 +44,35 @@ def build_platinum_hero(item_id: str) -> bpy.types.Object:
     m_champ = make_mat("#FDE68A", "gold")
 
     if item_id == "plat_fame_star_pedestal":
-        # Đài Tinh Tú Bạch Kim: tiered octagonal platinum plinth + floating celestial armillary rings + glowing cyan star
-        m_ice = make_mat("#38BDF8", "platinum", emission=0.65)
-        m_glow = make_mat("#BAE6FD", "flame", emission=1.15)
-        objs.append(add_cyl(0.0, 0.0, 0.0, 0.44, 0.40, 0.10, m_silver, verts=8, bevel=0.022))
-        objs.append(add_cyl(0.0, 0.0, 0.09, 0.34, 0.28, 0.12, m_plat, verts=8, bevel=0.02))
-        objs.append(add_cyl(0.0, 0.0, 0.20, 0.16, 0.14, 0.42, m_plat, verts=12, bevel=0.018))
+        m_ice = make_mat("#38BDF8", "platinum", emission=0.75)
+        m_glow = make_mat("#BAE6FD", "flame", emission=1.5)
+        objs.append(add_cyl(0.0, 0.0, 0.0, 0.44, 0.40, 0.10, m_silver, verts=8, bevel=0.020))
+        objs.append(add_cyl(0.0, 0.0, 0.09, 0.34, 0.28, 0.12, m_plat, verts=8, bevel=0.018))
+        objs.append(add_cyl(0.0, 0.0, 0.20, 0.16, 0.14, 0.42, m_plat, verts=12, bevel=0.016))
         objs.append(add_torus(0.0, 0.0, 0.42, 0.19, 0.028, m_ice))
-        objs.append(add_cyl(0.0, 0.0, 0.60, 0.22, 0.28, 0.08, m_silver, verts=8, bevel=0.018))
-        # Intersecting celestial armillary rings
+        objs.append(add_cyl(0.0, 0.0, 0.60, 0.22, 0.28, 0.08, m_silver, verts=8, bevel=0.016))
         objs.append(add_torus(0.0, 0.0, 1.02, 0.34, 0.026, m_plat, rot_xyz=(math.radians(65), math.radians(20), 0.0)))
         objs.append(add_torus(0.0, 0.0, 1.02, 0.29, 0.022, m_ice, rot_xyz=(math.radians(65), math.radians(-35), math.radians(60))))
         objs.append(add_torus(0.0, 0.0, 1.02, 0.22, 0.018, m_champ, rot_xyz=(0.0, 0.0, 0.0)))
-        # Glowing 4-point platinum star core
         objs.append(add_sphere(0.0, 0.0, 1.02, 0.10, 0.10, 0.10, m_glow))
-        for ang in (0, 90):
+        for _ in (0, 90):
             objs.append(add_cyl(0.0, 0.0, 0.86, 0.01, 0.04, 0.16, m_glow, verts=8, bevel=0.0))
             objs.append(add_cyl(0.0, 0.0, 1.02, 0.04, 0.01, 0.16, m_glow, verts=8, bevel=0.0))
 
     elif item_id == "plat_fame_sakura_arch":
-        # Cổng Nguyệt Anh Đào Bạch Kim: graceful pearl arch, crescent champagne moon, lush pink sakura clusters
-        m_pink = make_mat("#F9A8D4", "fabric", emission=0.12)
+        m_pink = make_mat("#F9A8D4", "fabric", emission=0.14)
         m_rose = make_mat("#F472B6", "fabric")
         m_petal = make_mat("#FCE7F3", "ceramic")
-        # Twin platinum plinths
         for sy in (-0.36, 0.36):
-            objs.append(add_box(0.0, sy, 0.0, 0.24, 0.24, 0.12, m_silver, bevel=0.025))
-            objs.append(add_cyl(0.0, sy, 0.10, 0.085, 0.072, 0.78, m_plat, verts=16, bevel=0.015))
+            objs.append(add_box(0.0, sy, 0.0, 0.24, 0.24, 0.12, m_silver, bevel=0.022))
+            objs.append(add_cyl(0.0, sy, 0.10, 0.085, 0.072, 0.78, m_plat, verts=16, bevel=0.014))
             objs.append(add_torus(0.0, sy, 0.85, 0.095, 0.022, m_champ))
-        # Curved crescent arch top
         for i in range(9):
             a = math.radians(i * 22.5)
             py = -0.36 * math.cos(a)
             pz = 0.88 + 0.38 * math.sin(a)
             objs.append(add_sphere(0.0, py, pz, 0.068, 0.082, 0.082, m_plat, segs=14, rings=10))
-        # Golden crescent moon medallion at apex
         objs.append(add_torus(0.04, 0.0, 1.24, 0.14, 0.032, m_gold, rot_xyz=(0.0, math.radians(90), 0.0)))
-        # Lush sculpted cherry blossom clusters draping around arch
         for bx, by, bz, r in [
             (0.05, -0.34, 0.96, 0.12), (0.04, -0.24, 1.15, 0.13), (0.05, 0.0, 1.32, 0.14),
             (0.04, 0.24, 1.15, 0.13), (0.05, 0.34, 0.96, 0.12), (-0.05, -0.32, 0.82, 0.10), (0.06, 0.32, 0.82, 0.10),
@@ -91,18 +82,15 @@ def build_platinum_hero(item_id: str) -> bpy.types.Object:
             objs.append(add_sphere(bx + 0.03, by - 0.04, bz - 0.02, r * 0.38, r * 0.38, r * 0.38, m_rose, segs=10, rings=6))
 
     elif item_id == "plat_fame_jade_fountain":
-        # Đài Phun Ngọc Bích Thiên Thanh: double-tier imperial emerald jade basin + shimmering water + platinum lotus spire
-        m_jade = make_mat("#10B981", "ceramic")
-        m_jade_lt = make_mat("#A7F3D0", "ceramic")
-        m_water = make_mat("#67E8F9", "broth", alpha=0.86, emission=0.22)
-        objs.append(add_cyl(0.0, 0.0, 0.0, 0.48, 0.45, 0.14, m_plat, verts=12, bevel=0.025))
-        objs.append(add_cyl(0.0, 0.0, 0.13, 0.46, 0.50, 0.18, m_jade, verts=16, bevel=0.028))
+        m_jade = make_mat("#10B981", "marble")
+        m_jade_lt = make_mat("#A7F3D0", "marble")
+        m_water = make_mat("#67E8F9", "broth", alpha=0.86, emission=0.25)
+        objs.append(add_cyl(0.0, 0.0, 0.0, 0.48, 0.45, 0.14, m_plat, verts=12, bevel=0.022))
+        objs.append(add_cyl(0.0, 0.0, 0.13, 0.46, 0.50, 0.18, m_jade, verts=16, bevel=0.024))
         objs.append(add_cyl(0.0, 0.0, 0.24, 0.41, 0.41, 0.05, m_water, verts=20, bevel=0.01))
-        # Center column + upper basin
-        objs.append(add_cyl(0.0, 0.0, 0.25, 0.14, 0.11, 0.36, m_plat, verts=14, bevel=0.016))
-        objs.append(add_cyl(0.0, 0.0, 0.58, 0.24, 0.31, 0.14, m_jade_lt, verts=16, bevel=0.025))
+        objs.append(add_cyl(0.0, 0.0, 0.25, 0.14, 0.11, 0.36, m_plat, verts=14, bevel=0.015))
+        objs.append(add_cyl(0.0, 0.0, 0.58, 0.24, 0.31, 0.14, m_jade_lt, verts=16, bevel=0.022))
         objs.append(add_cyl(0.0, 0.0, 0.67, 0.25, 0.25, 0.04, m_water, verts=18, bevel=0.008))
-        # Crown lotus spire & cascading water droplets
         objs.append(add_cyl(0.0, 0.0, 0.69, 0.08, 0.03, 0.28, m_plat, verts=12, bevel=0.01))
         objs.append(add_sphere(0.0, 0.0, 1.02, 0.085, 0.085, 0.11, m_water))
         for k in range(6):
@@ -111,67 +99,63 @@ def build_platinum_hero(item_id: str) -> bpy.types.Object:
             objs.append(add_sphere(math.cos(a) * 0.34, math.sin(a) * 0.34, 0.46, 0.042, 0.042, 0.075, m_water, segs=10, rings=6))
 
     elif item_id == "plat_fame_imperial_table":
-        # Bàn Ngự Thiện Hoàng Kim Bạch Kim (2x1 wide banquet table — silk cream cloth + 24K gold dragon trim + centerpiece)
         m_silk = make_mat("#FFFBEB", "fabric")
-        m_mahog = make_mat("#92400E", "wood")
-        # 2x1 footprint: X in [-0.92, 0.92], Y in [-0.42, 0.42]
+        m_mahog = make_mat("#7C3412", "wood")
         for lx in (-0.70, 0.70):
             for ly in (-0.28, 0.28):
-                objs.append(add_cyl(lx, ly, 0.0, 0.065, 0.055, 0.44, m_mahog, verts=14, bevel=0.012))
+                objs.append(add_cyl(lx, ly, 0.0, 0.065, 0.055, 0.44, m_mahog, verts=16, bevel=0.012))
                 objs.append(add_torus(lx, ly, 0.12, 0.068, 0.018, m_gold))
-        # Draped platinum-gold banquet cloth body
-        objs.append(add_box(0.0, 0.0, 0.24, 1.72, 0.78, 0.30, m_silk, bevel=0.045))
-        # Gold trim ribbon band around lower edge
-        objs.append(add_box(0.0, 0.0, 0.25, 1.76, 0.82, 0.065, m_gold, bevel=0.018))
-        # Glossy platinum-edged tabletop
-        objs.append(add_box(0.0, 0.0, 0.52, 1.82, 0.84, 0.08, m_plat, bevel=0.025))
-        # Center imperial gold runner
+        objs.append(add_box(0.0, 0.0, 0.24, 1.72, 0.78, 0.30, m_silk, bevel=0.042))
+        objs.append(add_box(0.0, 0.0, 0.25, 1.76, 0.82, 0.065, m_gold, bevel=0.016))
+        objs.append(add_box(0.0, 0.0, 0.52, 1.82, 0.84, 0.08, m_plat, bevel=0.022))
         objs.append(add_box(0.0, 0.0, 0.59, 1.62, 0.28, 0.02, m_gold, bevel=0.008))
-        # Tiny golden lotus candelabrum centerpiece
         objs.append(add_cyl(0.0, 0.0, 0.60, 0.10, 0.06, 0.10, m_gold, verts=14, bevel=0.01))
-        objs.append(add_sphere(0.0, 0.0, 0.74, 0.055, 0.055, 0.055, make_mat("#FEF08A", "flame", emission=1.1)))
+        objs.append(add_sphere(0.0, 0.0, 0.74, 0.055, 0.055, 0.055, make_mat("#FEF08A", "flame", emission=1.4)))
+        objs.append(add_food_socket(0.0, 0.0, 0.615))
 
     elif item_id == "plat_fame_crystal_vitrine":
-        # Tủ Pha Lê Cánh Băng Bạch Kim (82-plate counter with sculpted crystal ice wings & glass display dome!)
-        m_ice_blue = make_mat("#0369A1", "ceramic")
-        m_glass = make_mat("#E0F2FE", "glass", alpha=0.68)
-        m_wing = make_mat("#7DD3FC", "platinum", emission=0.35)
-        objs.append(add_box(0.0, 0.0, 0.0, 0.88, 0.82, 0.10, m_silver, bevel=0.022))
-        objs.append(add_box(0.0, 0.0, 0.09, 0.82, 0.76, 0.44, m_ice_blue, bevel=0.03))
-        objs.append(add_box(0.41, 0.0, 0.16, 0.04, 0.58, 0.30, m_plat, bevel=0.015))
-        objs.append(add_box(0.0, 0.0, 0.51, 0.90, 0.84, 0.08, m_plat, bevel=0.024))
-        # Glass showcase vitrine top
-        objs.append(add_box(0.0, 0.0, 0.58, 0.76, 0.70, 0.32, m_glass, bevel=0.02))
+        m_ice_blue = make_mat("#0369A1", "marble")
+        m_glass = make_mat("#E0F2FE", "glass", alpha=0.52)
+        m_wing = make_mat("#7DD3FC", "platinum", emission=0.40)
+        objs.append(add_box(0.0, 0.0, 0.0, 0.82, 0.76, 0.075, m_silver, bevel=0.015))
+        objs.append(add_box(0.0, 0.0, 0.07, 0.88, 0.82, 0.04, m_plat, bevel=0.014))
+        objs.append(add_box(0.0, 0.0, 0.10, 0.84, 0.78, 0.42, m_ice_blue, bevel=0.024))
+        objs.append(add_box(0.425, 0.0, 0.16, 0.038, 0.58, 0.30, m_plat, bevel=0.014))
+        objs.append(add_box(0.0, 0.0, 0.51, 0.92, 0.86, 0.075, m_plat, bevel=0.022))
+        objs.append(add_box(0.0, 0.0, 0.58, 0.68, 0.62, 0.024, make_mat("#FFFBF2", "ceramic"), bevel=0.008))
+        # Crystal-clear open-front bright pane vitrine with platinum mullions
         for px in (-0.36, 0.36):
             for py in (-0.33, 0.33):
-                objs.append(add_cyl(px, py, 0.58, 0.025, 0.025, 0.34, m_plat, verts=10, bevel=0.005))
-        objs.append(add_box(0.0, 0.0, 0.90, 0.82, 0.76, 0.05, m_plat, bevel=0.018))
-        # Sculpted crystal ice wing emblem on front face!
+                objs.append(add_cyl(px, py, 0.58, 0.022, 0.022, 0.33, m_plat, verts=12, bevel=0.004))
+        objs.append(add_box(0.0, 0.0, 0.90, 0.76, 0.70, 0.016, m_glass, bevel=0.004))
+        objs.append(add_box(-0.36, 0.0, 0.59, 0.015, 0.66, 0.31, m_glass, bevel=0.003))
+        objs.append(add_box(0.0, 0.33, 0.59, 0.72, 0.015, 0.31, m_glass, bevel=0.003))
+        objs.append(add_box(0.0, -0.33, 0.90, 0.78, 0.032, 0.032, m_plat, bevel=0.008))
+        objs.append(add_box(0.0, 0.33, 0.90, 0.78, 0.032, 0.032, m_plat, bevel=0.008))
+        objs.append(add_box(-0.36, 0.0, 0.90, 0.032, 0.72, 0.032, m_plat, bevel=0.008))
+        objs.append(add_box(0.36, 0.0, 0.90, 0.032, 0.72, 0.032, m_plat, bevel=0.008))
         for sy in (-0.16, 0.16):
-            objs.append(add_box(0.44, sy, 0.24, 0.04, 0.22, 0.14, m_wing, bevel=0.012, rot_xyz=(sy * 1.4, 0.0, 0.0)))
-        objs.append(add_sphere(0.45, 0.0, 0.32, 0.055, 0.055, 0.07, m_wing))
+            objs.append(add_box(0.45, sy, 0.24, 0.04, 0.22, 0.14, m_wing, bevel=0.012, rot_xyz=(sy * 1.4, 0.0, 0.0)))
+        objs.append(add_sphere(0.46, 0.0, 0.32, 0.055, 0.055, 0.07, m_wing))
+        objs.append(add_food_socket(0.0, 0.0, 0.615))
 
     elif item_id == "plat_fame_phoenix_hearth":
-        # Lò Phượng Hoàng Bạch Kim Tối Thượng: obsidian-crimson royal hearth, platinum trim, amber phoenix wings & glowing forge
-        m_crim = make_mat("#7F1D1D", "ceramic")
-        m_dark = make_mat("#3B0A0A", "stone")
-        m_ember = make_mat("#FB923C", "flame", emission=1.35)
-        objs.append(add_box(0.0, 0.0, 0.0, 0.90, 0.86, 0.10, m_silver, bevel=0.024))
-        objs.append(add_box(0.0, 0.0, 0.09, 0.84, 0.80, 0.50, m_crim, bevel=0.032))
-        # Platinum front hearth arch with glowing amber embers
-        objs.append(add_box(0.42, 0.0, 0.14, 0.06, 0.44, 0.32, m_plat, bevel=0.02))
-        objs.append(add_box(0.44, 0.0, 0.17, 0.04, 0.32, 0.22, m_ember, bevel=0.015))
-        # Heavy forged platinum cooking top & ornate burner ring
-        objs.append(add_box(0.0, 0.0, 0.57, 0.92, 0.88, 0.09, m_plat, bevel=0.025))
-        objs.append(add_cyl(0.0, 0.0, 0.65, 0.28, 0.26, 0.05, m_dark, verts=20, bevel=0.01))
-        objs.append(add_torus(0.0, 0.0, 0.70, 0.22, 0.028, m_gold))
-        # Rear platinum-and-gold sculpted phoenix crest hood!
-        objs.append(add_box(-0.34, 0.0, 0.64, 0.16, 0.76, 0.42, m_crim, bevel=0.03))
-        objs.append(add_box(-0.34, 0.0, 1.04, 0.22, 0.82, 0.08, m_plat, bevel=0.022))
-        # Sculpted phoenix wings rising from rear crest
+        m_crim = make_mat("#7F1D1D", "marble")
+        m_dark = make_mat("#29100E", "stone")
+        m_ember = make_mat("#FB923C", "flame", emission=1.8)
+        objs.append(add_box(0.0, 0.0, 0.0, 0.90, 0.86, 0.10, m_silver, bevel=0.022))
+        objs.append(add_box(0.0, 0.0, 0.09, 0.84, 0.80, 0.50, m_crim, bevel=0.028))
+        objs.append(add_box(0.42, 0.0, 0.14, 0.06, 0.44, 0.32, m_plat, bevel=0.018))
+        objs.append(add_box(0.44, 0.0, 0.17, 0.04, 0.32, 0.22, m_ember, bevel=0.014))
+        objs.append(add_box(0.0, 0.0, 0.57, 0.92, 0.88, 0.085, m_plat, bevel=0.022))
+        objs.append(add_cyl(0.0, 0.0, 0.65, 0.28, 0.26, 0.045, m_dark, verts=22, bevel=0.01))
+        objs.append(add_torus(0.0, 0.0, 0.695, 0.22, 0.026, m_gold))
+        objs.append(add_box(-0.34, 0.0, 0.64, 0.16, 0.76, 0.42, m_crim, bevel=0.026))
+        objs.append(add_box(-0.34, 0.0, 1.04, 0.22, 0.82, 0.08, m_plat, bevel=0.020))
         for sy in (-0.28, 0.28):
             objs.append(add_box(-0.32, sy, 0.94, 0.07, 0.28, 0.28, m_gold, bevel=0.02, rot_xyz=(sy * 1.1, 0.0, 0.0)))
         objs.append(add_sphere(-0.30, 0.0, 1.15, 0.09, 0.09, 0.11, m_ember))
+        objs.append(add_food_socket(0.0, 0.0, 0.725))
 
     parent_to_root(objs, root)
     return root
@@ -217,33 +201,43 @@ def main() -> None:
 
     for item_id, g in grouped.items():
         is_wide = g[0]["wide"]
-        res_w, res_h = (320, 288) if is_wide else (256, 288)
+        res_w, res_h = (768, 692) if is_wide else (512, 576)
         log_w, log_h = (160.0, 144.0) if is_wide else (128.0, 144.0)
         piv_x, piv_y = configure_studio_scene(
-            samples=96,
+            samples=56,
             res_w=res_w,
             res_h=res_h,
             logical_w=log_w,
             logical_h=log_h,
             target_z=0.58 if not is_wide else 0.42,
-            line_thickness=1.55,
+            line_thickness=1.25,
             use_freestyle=True,
             use_shadow_catcher=True,
             threads=args.threads,
         )
         clear_scene_objects()
         root = build_platinum_hero(item_id)
+        socket_obj = find_food_socket(root)
         for j in g:
             aid = j["id"]
             png_path = os.path.join(LOT5_DIR, f"{aid}.png")
-            meta_entries[aid] = {
+            set_root_iso_rotation(root, j["rot"])
+            food_anchor = (
+                project_socket_anchor_offset(socket_obj, log_w, log_h, piv_x, piv_y)
+                if socket_obj is not None
+                else None
+            )
+            entry = {
                 "lot": 5, "atlasGroup": "lot5_platinum", "status": "rendered",
                 "pngPath": png_path, "logicalW": log_w, "logicalH": log_h,
-                "pivotX": round(piv_x, 2), "pivotY": round(piv_y, 2), "samples": 96,
+                "pivotX": round(piv_x, 2), "pivotY": round(piv_y, 2), "samples": 56,
             }
+            if food_anchor is not None:
+                entry["foodAnchor"] = food_anchor
+            meta_entries[aid] = entry
+
             if not args.force and os.path.exists(png_path):
                 continue
-            set_root_iso_rotation(root, j["rot"])
             t0 = time.perf_counter()
             render_to_png(png_path)
             print(f"[LOT5] {aid} rendered in {time.perf_counter()-t0:.2f}s", flush=True)

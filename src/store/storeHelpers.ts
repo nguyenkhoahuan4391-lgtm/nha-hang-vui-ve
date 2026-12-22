@@ -2,6 +2,10 @@ import { createInitialFurniture } from '../constants/starterData';
 import { collectUnlockedAurasFromClaimed } from '../data/fameChallenges';
 import { createDefaultHardTrackers } from '../data/hardAchievements';
 import { createInitialStaffRoster, DEFAULT_OWNER_PROFILE } from '../data/staffCandidates';
+import {
+  computeTileBudgetForGridSize,
+  createArchitectLayoutFromLegacySquare,
+} from '../engine/architect/architectGrid';
 import { soundEngine } from '../engine/audio';
 import { simulateOfflineProgress } from '../engine/cookingEngine';
 import { detectRecommendedGraphicsQuality } from '../engine/graphics/qualityPreset';
@@ -139,6 +143,18 @@ export function createFreshGameState(nowMs: number = Date.now()): GameStoreState
     activeModal: 'none',
     toastMessage: null,
     floatingTexts: [],
+    architectLayout: createArchitectLayoutFromLegacySquare(8, 'floor_vn_terracotta', 'wall_vn_cream'),
+    savedBlueprints: [],
+    architectMode: false,
+    architectDraft: null,
+    architectTool: 'paint_indoor',
+    architectFloorId: 'floor_vn_terracotta',
+    architectWallId: 'wall_vn_cream',
+    architectEdgeSide: 'N',
+    architectStairDir: 0,
+    architectStairStyle: 'wood',
+    architectRiserStyle: 'stone',
+    architectValidation: null,
   };
 }
 
@@ -164,28 +180,16 @@ export function applyPersistedPayloadToState(
     kitchenMigrated.inventory
   );
   const rescuedFurniture = rescuedDoor.furniture;
-  const rawStaff =
-    Array.isArray(parsed.staff) && parsed.staff.length > 0 ? parsed.staff : base.staff;
-  const cappedRoster = enforceActiveStaffCap(migrateStaffRosterWithSalaries(rawStaff), targetGrid);
-  const savedStaff = cappedRoster.staff;
-  const savedAt = typeof parsed.lastSavedAt === 'number' ? parsed.lastSavedAt : nowMs;
-  const savedPop = parsed.popularity ?? base.popularity;
-  const savedLv = parsed.level ?? base.level;
-  const savedExp = parsed.exp ?? base.exp;
-  const savedCoins = parsed.coins ?? base.coins;
-
-  const sim = runOfflineSim
-    ? simulateOfflineProgress(
-        rescuedFurniture, savedStaff, savedPop, savedLv, savedExp, savedCoins, savedAt, nowMs
-      )
-    : {
-        furniture: rescuedFurniture,
-        staff: savedStaff,
-        level: savedLv,
-        exp: savedExp,
-        coins: savedCoins,
-        report: null,
-      };
+    const rawStaff = Array.isArray(parsed.staff) && parsed.staff.length > 0 ? parsed.staff : base.staff;
+    const savedStaff = enforceActiveStaffCap(migrateStaffRosterWithSalaries(rawStaff), targetGrid).staff;
+    const savedAt = typeof parsed.lastSavedAt === 'number' ? parsed.lastSavedAt : nowMs;
+    const savedPop = parsed.popularity ?? base.popularity;
+    const savedLv = parsed.level ?? base.level;
+    const savedExp = parsed.exp ?? base.exp;
+    const savedCoins = parsed.coins ?? base.coins;
+    const sim = runOfflineSim
+      ? simulateOfflineProgress(rescuedFurniture, savedStaff, savedPop, savedLv, savedExp, savedCoins, savedAt, nowMs)
+      : { furniture: rescuedFurniture, staff: savedStaff, level: savedLv, exp: savedExp, coins: savedCoins, report: null };
 
   const mastery = parsed.recipeMastery ?? base.recipeMastery;
   const rawQuality = parsed.audio?.orbitalAuraQuality;
@@ -216,28 +220,15 @@ export function applyPersistedPayloadToState(
   const offlineCoins = sim.report?.coinsEarned ?? 0;
   const offlinePlates = sim.report?.platesSold ?? 0;
   const validTutorial: TutorialStep =
-    parsed.tutorialStep === 1 ||
-    parsed.tutorialStep === 2 ||
-    parsed.tutorialStep === 3 ||
-    parsed.tutorialStep === 4 ||
-    parsed.tutorialStep === 5 ||
-    parsed.tutorialStep === 'done'
-      ? parsed.tutorialStep
-      : 'done';
-
+    parsed.tutorialStep === 1 || parsed.tutorialStep === 2 || parsed.tutorialStep === 3 ||
+    parsed.tutorialStep === 4 || parsed.tutorialStep === 5 || parsed.tutorialStep === 'done'
+      ? parsed.tutorialStep : 'done';
   const defTrackers = createDefaultHardTrackers();
   const savedTrackers = parsed.hardTrackers ?? {};
-
   const claimedList = Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [];
-  const unlockedAuras = collectUnlockedAurasFromClaimed(
-    claimedList,
-    sanitizeAuraPresetList(parsed.unlockedAuraPresets)
-  );
+  const unlockedAuras = collectUnlockedAurasFromClaimed(claimedList, sanitizeAuraPresetList(parsed.unlockedAuraPresets));
   const unlockedAuraSet = new Set(unlockedAuras);
-  const safeOwnerAura =
-    isValidOrbitalAuraId(parsed.ownerAuraPreset) && unlockedAuraSet.has(parsed.ownerAuraPreset)
-      ? parsed.ownerAuraPreset
-      : null;
+  const safeOwnerAura = isValidOrbitalAuraId(parsed.ownerAuraPreset) && unlockedAuraSet.has(parsed.ownerAuraPreset) ? parsed.ownerAuraPreset : null;
   const safeStaffAuras = sanitizeStaffAuraMap(parsed.staffAuraPresets, unlockedAuraSet);
 
   return {
@@ -310,6 +301,11 @@ export function applyPersistedPayloadToState(
     offlineReport: sim.report,
     activeModal: 'none',
     layoutVersion: 1,
+    architectLayout:
+      parsed.architectLayout && parsed.architectLayout.tiles && Object.keys(parsed.architectLayout.tiles).length > 0
+        ? { ...parsed.architectLayout, tileBudget: Math.max(parsed.architectLayout.tileBudget ?? 0, computeTileBudgetForGridSize(targetGrid)) }
+        : createArchitectLayoutFromLegacySquare(targetGrid, parsed.floorId ?? base.floorId, parsed.wallId ?? base.wallId),
+    savedBlueprints: Array.isArray(parsed.savedBlueprints) ? parsed.savedBlueprints.slice(0, 5) : [],
     toastMessage:
       kitchenMigrated.movedCount > 0 || kitchenMigrated.rescuedCount > 0
         ? `Đã tự động dời ${kitchenMigrated.movedCount} bếp vào phòng Nhà bếp mới${kitchenMigrated.rescuedCount > 0 ? ` và cất ${kitchenMigrated.rescuedCount} bếp dư vào Kho` : ''}!`

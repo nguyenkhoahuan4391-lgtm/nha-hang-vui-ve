@@ -1,4 +1,6 @@
 import { CATALOG_MAP } from '../constants/starterData';
+import type { ArchitectLayout } from '../types/architect';
+import { ELEVATION_STEP_PX } from '../types/architect';
 import type {
   CuisineId, FloorHazard, GridSize, OrderedDishItem, OwnerProfile,
   PlacedFurniture, SceneAgent, StaffMember, TableDiningSnapshot, TutorialStep,
@@ -6,6 +8,7 @@ import type {
 import {
   createCustomerAgent, migrateAgentsOnGridResize, syncStaffSceneAgents,
 } from './agentFactory';
+import { getArchitectTile } from './architect/architectGrid';
 import {
   countActiveMissingCravingCustomers, CRAVING_WAIT_DURATION_SEC,
   getStockedCuisineSet, rollCustomerCuisineCraving, tickSeatedCustomerCraving,
@@ -54,6 +57,8 @@ export class RestaurantSimulation {
   private agents: SceneAgent[] = [];
   private navGrid: NavigationGrid | null = null;
   private lastLayoutVersion = -1;
+  private lastArchitectRev = -1;
+  private activeArchitectLayout: ArchitectLayout | null = null;
   private lastGridSize: GridSize = 8;
   private lastStaffSignature = '';
   private readonly timers: SpawnerTimers = {
@@ -74,20 +79,24 @@ export class RestaurantSimulation {
     gridSize: GridSize, furniture: readonly PlacedFurniture[], layoutVersion: number,
     owner: OwnerProfile, staff: readonly StaffMember[],
     isGoldenHour = false, veniceSpeedMult = 1, unlockedCuisines?: readonly CuisineId[],
-    onReturnUndeliveredDishes?: (dishes: readonly OrderedDishItem[]) => void
+    onReturnUndeliveredDishes?: (dishes: readonly OrderedDishItem[]) => void,
+    architectLayout?: ArchitectLayout | null
   ): void {
     const prevGridSize = this.lastGridSize;
     const sizeChanged = prevGridSize !== gridSize;
     this.lastGridSize = gridSize;
+    this.activeArchitectLayout = architectLayout ?? null;
+    const archRev = architectLayout?.customized ? architectLayout.revision : 0;
     if (unlockedCuisines && unlockedCuisines.length > 0) this.unlockedCuisines = unlockedCuisines;
 
     const staffSig = `${owner.name}:${owner.appearance.outfitColor}:${owner.appearance.hairStyle}:${isGoldenHour ? 1 : 0}:${veniceSpeedMult.toFixed(2)}|${staff
       .map((s) => `${s.id}:${s.hired ? 1 : 0}:${s.isReserve ? 1 : 0}:${s.isResting ? 1 : 0}:${s.role}:${Math.floor(s.stamina / 5)}`)
       .join(',')}`;
 
-    if (this.lastLayoutVersion !== layoutVersion || sizeChanged || !this.navGrid) {
-      this.navGrid = buildNavigationGrid(gridSize, furniture, layoutVersion);
+    if (this.lastLayoutVersion !== layoutVersion || this.lastArchitectRev !== archRev || sizeChanged || !this.navGrid) {
+      this.navGrid = buildNavigationGrid(gridSize, furniture, layoutVersion + archRev * 1000, undefined, architectLayout);
       this.lastLayoutVersion = layoutVersion;
+      this.lastArchitectRev = archRev;
       if (sizeChanged && this.agents.length > 0) {
         this.agents = migrateAgentsOnGridResize(this.agents, prevGridSize, gridSize, furniture, this.navGrid);
       }
@@ -95,9 +104,7 @@ export class RestaurantSimulation {
     }
     if (this.agents.length === 0 || staffSig !== this.lastStaffSignature) {
       this.lastStaffSignature = staffSig;
-      this.agents = syncStaffSceneAgents(
-        this.agents, gridSize, this.navGrid, owner, staff, isGoldenHour, veniceSpeedMult, onReturnUndeliveredDishes
-      );
+      this.agents = syncStaffSceneAgents(this.agents, gridSize, this.navGrid, owner, staff, isGoldenHour, veniceSpeedMult, onReturnUndeliveredDishes);
     }
   }
 
@@ -111,9 +118,7 @@ export class RestaurantSimulation {
     const nowMs = Date.now();
     applyLorenzoSerenadeAura(this.agents, nowMs);
     applyCelestineExclusiveAllyAura(this.agents, nowMs);
-    tickRestaurantSpawners(
-      this.timers, this.agents, dt, gridSize, furniture, popularity, tutorialStep, rushBoostActive || isGoldenHour
-    );
+    tickRestaurantSpawners(this.timers, this.agents, dt, gridSize, furniture, popularity, tutorialStep, rushBoostActive || isGoldenHour);
 
     const toRemove = this.toRemoveBuf;
     toRemove.clear();
@@ -159,9 +164,16 @@ export class RestaurantSimulation {
         if (agent.waitTimer <= 0 && astarDispatchBudget > 0) {
           astarDispatchBudget -= 1;
           nextCursor = idx + 1;
-          assignAgentNextTask(this.navGrid, agent, this.agents, gridSize, furniture, hazards, cb, toRemove, tutorialStep);
+          assignAgentNextTask(this.navGrid, agent, this.agents, gridSize, furniture, hazards, cb, toRemove, tutorialStep, this.activeArchitectLayout);
         }
       }
+      // Nội suy zOffset mượt khi nhân vật bước lên/xuống cầu thang nền giật cấp +1
+      if (this.activeArchitectLayout?.customized) {
+        const curT = getArchitectTile(this.activeArchitectLayout, Math.round(agent.gx), Math.round(agent.gy));
+        const targetZ = curT ? (curT.stairDir !== undefined ? ELEVATION_STEP_PX * 0.5 : curT.elevation * ELEVATION_STEP_PX) : 0;
+        const diff = targetZ - (agent.zOffset ?? 0);
+        agent.zOffset = Math.abs(diff) <= 0.35 ? targetZ : (agent.zOffset ?? 0) + Math.sign(diff) * Math.min(Math.abs(diff), 95 * dt);
+      } else if (agent.zOffset) agent.zOffset = 0;
     }
     this.taskDispatchCursor = nextCursor;
     if (toRemove.size > 0) this.agents = this.agents.filter((a) => !toRemove.has(a.id));
@@ -294,13 +306,10 @@ export class RestaurantSimulation {
         const hasMichelin = furniture.some((f) => CATALOG_MAP.get(f.itemId)?.passiveId === 'ach_michelin_trophy');
         agent.diningTableUid = adjTable?.uid;
         agent.facing = computeChairFacingTowardTable(chairGx, chairGy, adjTable, chairFurn?.rotation ?? 0);
-        agent.satisfactionPct = hasMichelin ? 100 : 85;
-        agent.state = 'sitting';
-        agent.waitTimer = tutorialStep === 3 ? 4.5 : 5.0;
+        agent.satisfactionPct = hasMichelin ? 100 : 85; agent.state = 'sitting'; agent.waitTimer = tutorialStep === 3 ? 4.5 : 5.0;
         if (tutorialStep === 'done' && !agent.isNobleCustomer && !agent.nonPickyRegular) {
           const nowSit = Date.now();
-          const activeMiss = countActiveMissingCravingCustomers(this.agents, getStockedCuisineSet(furniture));
-          const roll = rollCustomerCuisineCraving(furniture, this.unlockedCuisines, activeMiss, this.lastMissingCravingAt, nowSit);
+          const roll = rollCustomerCuisineCraving(furniture, this.unlockedCuisines, countActiveMissingCravingCustomers(this.agents, getStockedCuisineSet(furniture)), this.lastMissingCravingAt, nowSit);
           if (roll.cuisineId) {
             agent.cravingCuisineId = roll.cuisineId;
             if (roll.isMissing) {

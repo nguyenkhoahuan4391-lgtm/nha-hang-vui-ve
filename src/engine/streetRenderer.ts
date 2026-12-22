@@ -20,7 +20,6 @@ import {
   LOW_WALL_THICK,
 } from './streetWallGeometry';
 import { drawDoorPillar, drawSidewalkLampWithPedestal } from './wallFixturesRenderer';
-import { drawDoorwaySeasonalWreath } from './wallSeasonArt';
 
 // ============================================================================
 // CỬA CHÍNH 2 Ô CÂN XỨNG & PHÂN VÙNG 4 Ô VỈA HÈ (Ô 1-2 BÀN GHẾ | Ô 3-4 TRANG TRÍ)
@@ -207,7 +206,7 @@ function drawLowPerimeterWallsWithDoorCutout(
   gridSize: GridSize,
   door: DoorwaySpan,
   wallItem: FurnitureCatalogItem,
-  seasonId: SeasonId | null
+  _seasonId: SeasonId | null
 ): void {
   const t = LOW_WALL_THICK;
   const h = LOW_WALL_HEIGHT;
@@ -283,7 +282,5 @@ function drawLowPerimeterWallsWithDoorCutout(
   const pRight = gridToWorld(door.rightGx + 1.04, gridSize + t * 0.5);
   drawDoorPillar(ctx, pLeft.wx, pLeft.wy + 4);
   drawDoorPillar(ctx, pRight.wx, pRight.wy + 4);
-  drawDoorwaySeasonalWreath(ctx, pLeft.wx, pLeft.wy - 10, seasonId);
-  drawDoorwaySeasonalWreath(ctx, pRight.wx, pRight.wy - 10, seasonId);
   ctx.restore();
 }

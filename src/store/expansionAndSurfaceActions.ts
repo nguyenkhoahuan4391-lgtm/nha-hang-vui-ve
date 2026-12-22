@@ -1,5 +1,9 @@
 import { EXPANSION_TIERS } from '../constants/balance';
 import { CATALOG_MAP } from '../constants/starterData';
+import {
+  computeTileBudgetForGridSize,
+  createArchitectLayoutFromLegacySquare,
+} from '../engine/architect/architectGrid';
 import { shiftRestaurantLayoutCenteredOnDoor } from '../engine/expansionShift';
 import { getRotatedSpan } from '../engine/isoMath';
 import { invalidateWorldLayerCache } from '../engine/worldLayerCache';
@@ -77,6 +81,14 @@ export function createExpansionAndSurfaceActions(
       );
 
       const cappedStaff = enforceActiveStaffCap(s.staff, targetSize);
+      const nextArchitectLayout = s.architectLayout.customized
+        ? {
+            ...s.architectLayout,
+            campusSize: Math.max(s.architectLayout.campusSize, targetSize + 5),
+            tileBudget: Math.max(s.architectLayout.tileBudget, computeTileBudgetForGridSize(targetSize)),
+            revision: s.architectLayout.revision + 1,
+          }
+        : createArchitectLayoutFromLegacySquare(targetSize, s.floorId, s.wallId);
       invalidateWorldLayerCache();
       setState({
         coins: sandboxFree ? s.coins : s.coins - tierInfo.priceCoins,
@@ -85,6 +97,7 @@ export function createExpansionAndSurfaceActions(
         inventory: migrated.inventory,
         floorHazards: migrated.floorHazards,
         staff: cappedStaff.staff,
+        architectLayout: nextArchitectLayout,
         layoutVersion: s.layoutVersion + 1,
         activeModal: 'none',
       });

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActionDock } from './components/ActionDock';
+import { ArchitectToolbar } from './components/architect/ArchitectToolbar';
 import { ExpansionModal } from './components/ExpansionModal';
 import { FloorInspectPopover } from './components/FloorInspectPopover';
 import { GameCanvas } from './components/GameCanvas';
@@ -59,6 +60,7 @@ export const App: React.FC = () => {
           <KitchenControlPopover />
           <FloorInspectPopover cameraActionRef={cameraActionRef} />
           <PlacementToolbar />
+          <ArchitectToolbar />
           <ActionDock />
 
           <CookbookModal />

@@ -1,10 +1,20 @@
 import type {
+  ArchitectBlueprint,
+  ArchitectEdgeSide,
+  ArchitectLayout,
+  ArchitectRiserStyle,
+  ArchitectStairStyle,
+  ArchitectToolId,
+  ArchitectValidationResult,
+} from '../types/architect';
+import type {
   AppScreen,
   AudioSettings,
   AutoCookFilterMode,
   BuildDraft,
   ConsumableId,
   CustomerReviewEntry,
+  Direction,
   DishAwakeningBranch,
   FloatingText,
   FloorHazard,
@@ -101,4 +111,17 @@ export interface GameStoreState {
   activeModal: ActiveModalId;
   toastMessage: string | null;
   floatingTexts: FloatingText[];
+  // Chế độ Kiến trúc sư v3.1.0 (mặt bằng tự do 28×28, nền giật cấp +1 & 5 Bản vẽ)
+  architectLayout: ArchitectLayout;
+  savedBlueprints: ArchitectBlueprint[];
+  architectMode: boolean;
+  architectDraft: ArchitectLayout | null;
+  architectTool: ArchitectToolId;
+  architectFloorId: string;
+  architectWallId: string;
+  architectEdgeSide: ArchitectEdgeSide;
+  architectStairDir: Direction;
+  architectStairStyle: ArchitectStairStyle;
+  architectRiserStyle: ArchitectRiserStyle;
+  architectValidation: ArchitectValidationResult | null;
 }

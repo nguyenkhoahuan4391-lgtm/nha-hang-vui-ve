@@ -47,6 +47,7 @@ export interface FurnitureRenderOptions {
   camZoom?: number;
   orbitalAuraQuality?: OrbitalAuraQuality;
   enableFoodSteam?: boolean;
+  elevationOffsetPx?: number;
 }
 
 export function renderPlacedFurniture(
@@ -74,9 +75,10 @@ export function renderPlacedFurniture(
     drawFootprintOutline(ctx, placed.gx, placed.gy, spanX, spanY, '#FACC15', 'rgba(254, 240, 138, 0.28)');
   }
 
+  const elevPx = opts.elevationOffsetPx ?? 0;
   const drawOrigin = gridToWorld(placed.gx + offGx, placed.gy + offGy);
   const footCx = drawOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
-  const footCy = drawOrigin.wy + (spanX + spanY) * (HALF_H * 0.5);
+  const footCy = drawOrigin.wy + (spanX + spanY) * (HALF_H * 0.5) - elevPx;
 
   const furnAuraTier = resolveLuxuryAuraTier(catalog.gachaRarity, catalog.isAchievementExclusive);
   if (catalog.linkedAuraPresetId) {
@@ -89,9 +91,10 @@ export function renderPlacedFurniture(
   }
 
   const drawX = drawOrigin.wx - FURN_ANCHOR_X;
-  const drawY = drawOrigin.wy - FURN_ANCHOR_Y;
+  const drawY = drawOrigin.wy - FURN_ANCHOR_Y - elevPx;
   const v3FurnId = resolveFurnitureV3SpriteId(catalog, rot);
-  if (!drawV3Sprite(ctx, v3FurnId, footCx, footCy) && !drawScultaFurnitureTrimmed(ctx, catalog, rot, drawX, drawY)) {
+  const drewV3 = drawV3Sprite(ctx, v3FurnId, footCx, footCy);
+  if (!drewV3 && !drawScultaFurnitureTrimmed(ctx, catalog, rot, drawX, drawY)) {
     const spriteKey = `furn_v213:${catalog.id}:rot${rot}`;
     const sprite = getCachedSprite(spriteKey, SPRITE_W * SPRITE_HI_DPI, SPRITE_H * SPRITE_HI_DPI, (sCtx) => {
       sCtx.save();
@@ -102,7 +105,8 @@ export function renderPlacedFurniture(
     ctx.drawImage(sprite, drawX, drawY, SPRITE_W, SPRITE_H);
   }
 
-  if (catalog.gachaRarity || catalog.isAchievementExclusive) {
+  // v3.1.0: Đồ Blender Cycles đã có đầy đủ chạm khắc/vàng/pha lê 3D -> chỉ vẽ lớp motif vector 2D khi fallback
+  if (!drewV3 && (catalog.gachaRarity || catalog.isAchievementExclusive)) {
     drawGachaLuxurySurfaceMotif(
       ctx,
       catalog,
@@ -117,13 +121,13 @@ export function renderPlacedFurniture(
 
   const allowSteam = opts.enableFoodSteam ?? true;
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
-    drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 1, timeSec);
-    if (allowSteam) drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 16, timeSec);
+    drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 1 - elevPx, timeSec);
+    if (allowSteam) drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 16 - elevPx, timeSec);
   } else if (allowSteam && catalog.category === 'stove' && placed.stoveState?.status === 'ready') {
     // Hơi nóng thơm lừng bốc nhẹ trên cả bếp có món chín chờ bưng (bật ở mức High)
-    drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 14, timeSec * 0.72);
+    drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 14 - elevPx, timeSec * 0.72);
   } else if (catalog.visualVariant === 'lantern_stand') {
-    drawLanternGlow(ctx, drawOrigin.wx, drawOrigin.wy - 46, timeSec);
+    drawLanternGlow(ctx, drawOrigin.wx, drawOrigin.wy - 46 - elevPx, timeSec);
   }
 
   renderFurnitureGameplayOverlay(
@@ -134,7 +138,8 @@ export function renderPlacedFurniture(
     timeSec,
     Boolean(opts.isHovered),
     Boolean(opts.isSeoulSpotlight),
-    allowSteam
+    allowSteam,
+    elevPx
   );
 }
 

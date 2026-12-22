@@ -13,6 +13,11 @@ export interface AStarGridLike {
   kitchenDoorTop: number;
   kitchenDoorBottom: number;
   cells: Uint8Array;
+  elevations?: Uint8Array;
+  stairs?: Int8Array;
+  blockedN?: Uint8Array;
+  blockedW?: Uint8Array;
+  customMask?: Uint8Array;
 }
 
 const MAX_ASTAR_ITERATIONS = 3200;
@@ -96,11 +101,35 @@ function heapPopMin(size: number): number {
 }
 
 function canCrossWalls(nav: AStarGridLike, cx: number, cy: number, nx: number, ny: number): boolean {
-  if ((cy === nav.size - 1 && ny === nav.size) || (cy === nav.size && ny === nav.size - 1)) {
-    if (cx !== nav.doorLeft && cx !== nav.doorRight) return false;
+  const cIdx = cy * nav.cols + cx;
+  const nIdx = ny * nav.cols + nx;
+
+  if (nav.customMask) {
+    if (nav.customMask[nIdx] === 0) return false;
+    // Kiểm tra vách ngăn trên cạnh chung giữa (cx,cy) và (nx,ny)
+    if (cx === nx) {
+      const southIdx = Math.max(cy, ny) * nav.cols + cx;
+      if (nav.blockedN && nav.blockedN[southIdx] === 1) return false;
+    } else if (cy === ny) {
+      const eastIdx = cy * nav.cols + Math.max(cx, nx);
+      if (nav.blockedW && nav.blockedW[eastIdx] === 1) return false;
+    }
+  } else {
+    if ((cy === nav.size - 1 && ny === nav.size) || (cy === nav.size && ny === nav.size - 1)) {
+      if (cx !== nav.doorLeft && cx !== nav.doorRight) return false;
+    }
+    if ((cx === nav.size - 1 && nx === nav.size) || (cx === nav.size && nx === nav.size - 1)) {
+      if (cy !== nav.kitchenDoorTop && cy !== nav.kitchenDoorBottom) return false;
+    }
   }
-  if ((cx === nav.size - 1 && nx === nav.size) || (cx === nav.size && nx === nav.size - 1)) {
-    if (cy !== nav.kitchenDoorTop && cy !== nav.kitchenDoorBottom) return false;
+
+  // Luật cao độ nền giật cấp +1: chỉ cho phép chuyển 0 <-> 1 qua ô cầu thang!
+  if (nav.elevations && nav.stairs) {
+    const eCur = nav.elevations[cIdx];
+    const eNext = nav.elevations[nIdx];
+    if (eCur !== eNext && nav.stairs[cIdx] < 0 && nav.stairs[nIdx] < 0) {
+      return false;
+    }
   }
   return true;
 }
@@ -153,7 +182,7 @@ export function runZeroGcAStar(
       const nx = cx + ORTHO_DX[d];
       const ny = cy + ORTHO_DY[d];
       if (nx < 0 || nx >= cols || ny < 0 || ny >= nav.rows) continue;
-      if (nx >= nav.size && ny >= nav.size) continue;
+      if (!nav.customMask && nx >= nav.size && ny >= nav.size) continue;
       if (!canCrossWalls(nav, cx, cy, nx, ny)) continue;
 
       const nIdx = ny * cols + nx;

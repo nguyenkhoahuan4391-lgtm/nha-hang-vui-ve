@@ -3,6 +3,7 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Hammer,
   Maximize2,
   Package,
@@ -19,6 +20,7 @@ import { computeLuxuryScore, gameActions, useGameStore } from '../store/useGameS
 
 export const ActionDock: React.FC = () => {
   const buildMode = useGameStore((s) => s.buildMode);
+  const architectMode = useGameStore((s) => s.architectMode);
   const activeModal = useGameStore((s) => s.activeModal);
   const furniture = useGameStore((s) => s.furniture);
   const inventory = useGameStore((s) => s.inventory);
@@ -52,6 +54,7 @@ export const ActionDock: React.FC = () => {
     window.addEventListener('resize', checkOverflow);
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(checkOverflow) : null;
     if (ro && listRef.current) ro.observe(listRef.current);
+
     return () => {
       window.removeEventListener('resize', checkOverflow);
       ro?.disconnect();
@@ -90,6 +93,8 @@ export const ActionDock: React.FC = () => {
     stats,
     claimed,
   ]);
+
+  if (architectMode) return null;
 
   return (
     <nav
@@ -138,6 +143,13 @@ export const ActionDock: React.FC = () => {
             label="Sắp xếp quán"
             active={buildMode}
             onClick={() => gameActions.toggleBuildMode()}
+          />
+          <DockButton
+            icon={<Compass className="w-4 h-4" />}
+            label="Kiến trúc sư"
+            dataTutorial="dock-architect"
+            active={architectMode}
+            onClick={() => gameActions.enterArchitectMode()}
           />
           <DockButton
             icon={<Award className="w-4 h-4" />}

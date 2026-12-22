@@ -134,7 +134,7 @@ export function drawPlatinumItemOrbitalGlow(
   const compactOrFar = quality === 'compact' || camZoom < 0.72;
   drawGroundHaloVector(ctx, spec, footCx, footCy + 3, radius, timeSec * 0.8, compactOrFar);
 
-  const count = compactOrFar ? 10 : 14;
+  const count = camZoom < 0.5 ? 4 : compactOrFar ? 8 : 12;
   populateOrbitalPool(spec, count, footCx, footCy + 2, timeSec * 0.85, spanX > 1 || spanY > 1 ? 1.45 : 1.12);
   for (let i = 0; i < count; i++) {
     drawOrbitalParticleGlyph(ctx, spec, particlePool[i]);

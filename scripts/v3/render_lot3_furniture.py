@@ -1,9 +1,4 @@
-"""Lot 3 Blender Cycles Renderer: All 164 Furniture Items (6 Themes, T1-T5, Seasonal, Gacha & Achievement).
-
-Renders true 4-direction isometric angles (0=SE, 1=SW, 2=NW, 3=NE) for every directional/rotatable item
-(100% of chairs including T2-T5 armchairs, stoves, counters, tables, WC booths, and directional decor),
-and hero angles for strictly radially-symmetric decor.
-"""
+"""Lot 3 Blender Cycles Renderer v3.1.0: All 164 Furniture Items with 512/768px Supersampling & Exact FoodSocket Anchors."""
 import argparse
 import json
 import os
@@ -21,7 +16,9 @@ from v3_studio_core import (
     clear_scene_objects,
     configure_studio_scene,
     create_asset_root,
+    find_food_socket,
     parent_to_root,
+    project_socket_anchor_offset,
     render_to_png,
     set_root_iso_rotation,
 )
@@ -74,7 +71,6 @@ def needs_4_rotations(item: dict) -> bool:
     if cat in ("chair", "stove", "counter", "wc"):
         return True
     if cat == "table":
-        # Wide 2x1 tables & square/asymmetric tables get 4 directions; strictly round tables get 1
         v = item["visualVariant"]
         is_wide = item.get("width", 1) > 1 or item.get("depth", 1) > 1
         if is_wide:
@@ -82,7 +78,6 @@ def needs_4_rotations(item: dict) -> bool:
         if v in ("round_table", "gacha_table_parasol", "gacha_table_santorini_dome", "gacha_table_morocco_lantern"):
             return False
         return True
-    # Decor: arches, screens, carts, lucky cat, snowman, pumpkin face, flags, clocks, couplets get 4 rots!
     if item["id"] in RADIAL_SEASONAL_IDS:
         return False
     if item["visualVariant"] in RADIAL_DECOR_VARIANTS:
@@ -158,10 +153,11 @@ def main() -> None:
         item = e["item"]
         is_wide = e["wide"]
         nrot = e["nrot"]
-        res_w, res_h = (320, 272) if is_wide else (224, 256)
+        is_excl = bool(item.get("gachaRarity") or item.get("isAchievementExclusive"))
+        res_w, res_h = (768, 652) if is_wide else ((512, 512) if is_excl else (448, 512))
         log_w, log_h = (160.0, 136.0) if is_wide else (112.0, 128.0)
         tz = 0.44 if is_wide else (0.46 if item["category"] == "chair" else 0.54)
-        samples = 48 if item.get("gachaRarity") or item.get("isAchievementExclusive") else 40
+        samples = 28 if is_excl else 24
 
         piv_x, piv_y = configure_studio_scene(
             samples=samples,
@@ -170,31 +166,45 @@ def main() -> None:
             logical_w=log_w,
             logical_h=log_h,
             target_z=tz,
-            line_thickness=1.45,
+            line_thickness=1.20,
             use_freestyle=True,
             use_shadow_catcher=True,
             threads=args.threads,
         )
 
         rot_list = [r for r in range(nrot) if not only_set or f"furn_{item['id']}_r{r}" in only_set]
-        need_any = args.force or any(not os.path.exists(os.path.join(LOT3_DIR, f"furn_{item['id']}_r{r}.png")) for r in rot_list)
+        # Always build geometry if we need to render OR compute FoodSocket anchor!
+        needs_socket = item["category"] in ("counter", "table", "stove")
+        need_render_any = args.force or any(not os.path.exists(os.path.join(LOT3_DIR, f"furn_{item['id']}_r{r}.png")) for r in rot_list)
         root = None
-        if need_any:
+        socket_obj = None
+        if need_render_any or needs_socket:
             clear_scene_objects()
             root = build_furniture_root(item)
+            socket_obj = find_food_socket(root)
 
         for r in rot_list:
             aid = f"furn_{item['id']}_r{r}"
             png_path = os.path.join(LOT3_DIR, f"{aid}.png")
-            meta_entries[aid] = {
+            if root is not None:
+                set_root_iso_rotation(root, r)
+            food_anchor = (
+                project_socket_anchor_offset(socket_obj, log_w, log_h, piv_x, piv_y)
+                if socket_obj is not None
+                else None
+            )
+            entry = {
                 "lot": 3, "atlasGroup": e["atlasGroup"], "status": "rendered",
                 "pngPath": png_path, "logicalW": log_w, "logicalH": log_h,
                 "pivotX": round(piv_x, 2), "pivotY": round(piv_y, 2), "samples": samples,
             }
+            if food_anchor is not None:
+                entry["foodAnchor"] = food_anchor
+            meta_entries[aid] = entry
+
             if not args.force and os.path.exists(png_path):
                 done += 1
                 continue
-            set_root_iso_rotation(root, r)
             t0 = time.perf_counter()
             render_to_png(png_path)
             done += 1

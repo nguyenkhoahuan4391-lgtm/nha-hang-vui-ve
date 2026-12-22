@@ -7,13 +7,14 @@ import { ART_PALETTE, shadeHex, strokeHandDrawn } from './artPalette';
 export type CachedCanvas = OffscreenCanvas | HTMLCanvasElement;
 
 export function createOffscreenOrCanvas(w: number, h: number): CachedCanvas {
-  if (typeof OffscreenCanvas !== 'undefined') {
-    return new OffscreenCanvas(w, h);
+  // Trên trình duyệt chính (Windows D3D11/Skia), HTMLCanvasElement dùng chung GPU context với main canvas -> 0 stall!
+  if (typeof document !== 'undefined') {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
   }
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
+  return new OffscreenCanvas(w, h);
 }
 
 function get2dCtx(c: CachedCanvas): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null {

@@ -189,9 +189,9 @@ export function updateAndRenderWeather(
   rainAudioEngine.updateIntensity(snap.rainIntensity);
   const cfg = getGraphicsQualityConfig(qualityPreset);
 
-  // 1. Lớp phủ dịu mát khi có mây/mưa (alpha <= 0.14 — tuyệt đối không tối sầm thành ban đêm!)
+  // 1. Lớp phủ dịu mát khi có mây/mưa (alpha <= 0.12 — trong trẻo, tuyệt đối không mờ đục hay tối thành đêm!)
   if (snap.cloudVeil > 0.01) {
-    const alpha = Math.min(0.14, snap.cloudVeil * 0.135);
+    const alpha = Math.min(0.12, snap.cloudVeil * 0.115);
     ctx.save();
     ctx.fillStyle = `rgba(116, 158, 198, ${alpha.toFixed(3)})`;
     ctx.fillRect(0, 0, viewW, viewH);
@@ -208,9 +208,9 @@ export function updateAndRenderWeather(
     drawScreenRainStreaks(ctx, viewW, viewH, timeSec, snap.rainIntensity, cfg.rainDensityScale, qualityPreset === 'high');
   }
 
-  // 4. Khi Nắng rực rỡ (mức High): tia nắng ấm chéo dịu & hạt bụi ánh sáng lơ lửng
-  if (snap.sunWarmth > 0.25 && (cfg.enableSunbeams || cfg.enableDustMotes)) {
-    drawSunnyAtmosphereHigh(ctx, viewW, viewH, timeSec, snap.sunWarmth, cfg.enableSunbeams, cfg.enableDustMotes);
+  // 4. Khi Nắng rực rỡ (mức High): CHỈ giữ hạt bụi ánh sáng lấp lánh tinh tế — BỎ hoàn toàn dải màn sương trắng/vàng phủ toàn cảnh!
+  if (snap.sunWarmth > 0.25 && cfg.enableDustMotes) {
+    drawSunnyDustMotesHigh(ctx, viewW, viewH, timeSec, snap.sunWarmth);
   }
   return snap;
 }
@@ -226,21 +226,27 @@ function drawWorldPerimeterRainSplashes(
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
   ctx.lineWidth = 1.15;
-  for (let i = 0; i < count; i++) {
-    const s = splashPool[i];
-    const p = (timeSec * s.speed + s.phase) % 1;
-    let gx = 0;
-    let gy = 0;
-    if (s.edgeIdx === 0) { gx = -1.5 + s.tAlong * (totalRight + 3); gy = gridSize + 0.6 + ((i * 19) % 34) * 0.11; }
-    else if (s.edgeIdx === 1) { gx = -3.4 + ((i * 7) % 10) * 0.24; gy = s.tAlong * (gridSize + 2); }
-    else if (s.edgeIdx === 2) { gx = totalRight + 0.4 + ((i * 11) % 10) * 0.22; gy = s.tAlong * (gridSize + 1); }
-    else { gx = s.tAlong * totalRight; gy = -0.7 - ((i * 13) % 8) * 0.14; }
-    const wPos = gridToWorld(gx, gy);
-    const rx = 2.0 + p * s.maxR;
-    const alpha = (1 - p) * (0.28 + intensity * 0.34);
-    ctx.strokeStyle = `rgba(224, 242, 254, ${alpha.toFixed(3)})`;
+  // Gom gợn nước theo 2 tầng alpha -> giảm từ 36 lệnh stroke() xuống đúng 2 lệnh/frame!
+  for (let band = 0; band < 2; band++) {
+    ctx.strokeStyle = band === 0
+      ? `rgba(224, 242, 254, ${(0.38 * (0.5 + intensity * 0.5)).toFixed(3)})`
+      : `rgba(224, 242, 254, ${(0.18 * (0.5 + intensity * 0.5)).toFixed(3)})`;
     ctx.beginPath();
-    ctx.ellipse(wPos.wx, wPos.wy, rx, rx * 0.5, 0, 0, Math.PI * 2);
+    for (let i = 0; i < count; i++) {
+      const s = splashPool[i];
+      const p = (timeSec * s.speed + s.phase) % 1;
+      if ((p < 0.5 ? 0 : 1) !== band) continue;
+      let gx = 0;
+      let gy = 0;
+      if (s.edgeIdx === 0) { gx = -1.5 + s.tAlong * (totalRight + 3); gy = gridSize + 0.6 + ((i * 19) % 34) * 0.11; }
+      else if (s.edgeIdx === 1) { gx = -3.4 + ((i * 7) % 10) * 0.24; gy = s.tAlong * (gridSize + 2); }
+      else if (s.edgeIdx === 2) { gx = totalRight + 0.4 + ((i * 11) % 10) * 0.22; gy = s.tAlong * (gridSize + 1); }
+      else { gx = s.tAlong * totalRight; gy = -0.7 - ((i * 13) % 8) * 0.14; }
+      const wPos = gridToWorld(gx, gy);
+      const rx = 2.0 + p * s.maxR;
+      ctx.moveTo(wPos.wx + rx, wPos.wy);
+      ctx.ellipse(wPos.wx, wPos.wy, rx, rx * 0.5, 0, 0, Math.PI * 2);
+    }
     ctx.stroke();
   }
   ctx.restore();
@@ -288,39 +294,20 @@ function drawScreenRainStreaks(
   ctx.restore();
 }
 
-function drawSunnyAtmosphereHigh(
+function drawSunnyDustMotesHigh(
   ctx: CanvasRenderingContext2D, viewW: number, viewH: number,
-  timeSec: number, sunWarmth: number, enableSunbeams: boolean, enableDustMotes: boolean
+  timeSec: number, sunWarmth: number
 ): void {
   ctx.save();
-  if (enableSunbeams) {
-    for (let i = 0; i < 3; i++) {
-      const x0 = viewW * (0.08 + i * 0.27) + Math.sin(timeSec * 0.25 + i * 1.7) * 18;
-      const beamW = viewW * 0.14;
-      const grad = ctx.createLinearGradient(x0, 0, x0 + viewH * 0.42, viewH * 0.78);
-      grad.addColorStop(0, `rgba(255, 247, 204, ${(0.10 * sunWarmth).toFixed(3)})`);
-      grad.addColorStop(0.55, `rgba(255, 244, 196, ${(0.045 * sunWarmth).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(255, 244, 196, 0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(x0, 0); ctx.lineTo(x0 + beamW, 0);
-      ctx.lineTo(x0 + beamW + viewH * 0.42, viewH * 0.85);
-      ctx.lineTo(x0 + viewH * 0.42, viewH * 0.85);
-      ctx.closePath();
-      ctx.fill();
-    }
+  ctx.fillStyle = `rgba(255, 250, 214, ${(0.22 * sunWarmth).toFixed(3)})`;
+  ctx.beginPath();
+  for (let i = 0; i < MAX_DUST_MOTES; i++) {
+    const m = dustPool[i];
+    const x = ((m.nx + Math.sin(timeSec * 0.22 + m.phase) * 0.03 + 1) % 1) * viewW;
+    const y = ((m.ny - timeSec * 0.012 + 10) % 1) * viewH;
+    ctx.moveTo(x + m.size, y);
+    ctx.arc(x, y, m.size, 0, Math.PI * 2);
   }
-  if (enableDustMotes) {
-    for (let i = 0; i < MAX_DUST_MOTES; i++) {
-      const m = dustPool[i];
-      const pulse = 0.35 + 0.65 * Math.abs(Math.sin(timeSec * 0.85 + m.phase));
-      const x = ((m.nx + Math.sin(timeSec * 0.22 + m.phase) * 0.03 + 1) % 1) * viewW;
-      const y = ((m.ny - timeSec * 0.012 + 10) % 1) * viewH;
-      ctx.fillStyle = `rgba(255, 250, 214, ${(0.34 * pulse * sunWarmth).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(x, y, m.size, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  ctx.fill();
   ctx.restore();
 }

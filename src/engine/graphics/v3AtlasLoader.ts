@@ -1,12 +1,12 @@
 import type { GraphicsQualityPreset } from '../../types/game';
 
 // ============================================================================
-// TRÌNH NẠP & HOT-SWAP WEBP SPRITE ATLAS BLENDER CYCLES V3.0.0 (MEDIUM 1x / HIGH 2x)
-// Tải lười theo nhóm sheet, chuyển đổi mượt không gián đoạn game, 0 allocation trong 60 FPS
+// TRÌNH NẠP & HOT-SWAP WEBP SPRITE ATLAS BLENDER CYCLES V3.1.0 (IMAGEBITMAP + FOODANCHORS)
+// Giải mã trước ImageBitmap lên GPU, làm tròn pixel chống nhòe, 0 allocation trong 60 FPS
 // ============================================================================
 
-// Format nén của atlases.json: [sheetId, ax, ay, w, h, logicalW, logicalH, pivotX, pivotY]
 type RawAtlasFrame = readonly [string, number, number, number, number, number, number, number, number];
+type DrawableSource = ImageBitmap | HTMLImageElement;
 
 interface RawSheetInfo {
   group: string;
@@ -20,6 +20,7 @@ interface RawAtlasIndex {
   version: string;
   sheets: Record<string, RawSheetInfo>;
   frames: Record<string, RawAtlasFrame>;
+  foodAnchors?: Record<string, readonly [number, number]>;
 }
 
 export interface V3SpriteFrame {
@@ -35,8 +36,8 @@ export interface V3SpriteFrame {
 }
 
 interface SheetSlot {
-  highImg: HTMLImageElement | null;
-  medImg: HTMLImageElement | null;
+  highSrc: DrawableSource | null;
+  medSrc: DrawableSource | null;
   highLoading: boolean;
   medLoading: boolean;
 }
@@ -45,6 +46,7 @@ let activeTier: GraphicsQualityPreset = 'high';
 let indexData: RawAtlasIndex | null = null;
 let indexLoading = false;
 const frameMap = new Map<string, V3SpriteFrame>();
+const foodAnchorMap = new Map<string, readonly [number, number]>();
 const sheetSlots = new Map<string, SheetSlot>();
 const readyListeners = new Set<() => void>();
 
@@ -62,7 +64,6 @@ export function subscribeV3AtlasReady(cb: () => void): () => void {
 export function setV3AtlasQualityTier(tier: GraphicsQualityPreset): void {
   if (activeTier === tier) return;
   activeTier = tier;
-  // Tự động nâng cấp/tải trước toàn bộ các sheet đã được kích hoạt sang tier mới (hot-swap không chớp)
   for (const sheetId of sheetSlots.keys()) {
     ensureSheetLoaded(sheetId, activeTier);
   }
@@ -84,6 +85,7 @@ export function initV3AtlasIndex(initialTier?: GraphicsQualityPreset): void {
       if (!parsed || !parsed.frames) return;
       indexData = parsed;
       frameMap.clear();
+      foodAnchorMap.clear();
       for (const [id, raw] of Object.entries(parsed.frames)) {
         frameMap.set(id, {
           sheetId: raw[0],
@@ -97,7 +99,13 @@ export function initV3AtlasIndex(initialTier?: GraphicsQualityPreset): void {
           py: raw[8],
         });
       }
-      // Tải trước ngay lớp kiến trúc, nhân vật và biểu tượng cốt lõi cho màn chơi đầu tiên
+      if (parsed.foodAnchors) {
+        for (const [id, anchor] of Object.entries(parsed.foodAnchors)) {
+          if (Array.isArray(anchor) && anchor.length >= 2) {
+            foodAnchorMap.set(id, [anchor[0], anchor[1]]);
+          }
+        }
+      }
       preloadAtlasGroup('lot1_arch');
       preloadAtlasGroup('lot2_staff');
       preloadAtlasGroup('lot2_guests');
@@ -109,42 +117,57 @@ export function initV3AtlasIndex(initialTier?: GraphicsQualityPreset): void {
     });
 }
 
+function storeDecodedSheet(sheetId: string, tier: GraphicsQualityPreset, src: DrawableSource): void {
+  const cur = sheetSlots.get(sheetId);
+  if (!cur) return;
+  if (tier === 'high') {
+    cur.highSrc = src;
+    cur.highLoading = false;
+  } else {
+    cur.medSrc = src;
+    cur.medLoading = false;
+  }
+  notifyListeners();
+}
+
 function ensureSheetLoaded(sheetId: string, tier: GraphicsQualityPreset): void {
   if (typeof Image === 'undefined') return;
   let slot = sheetSlots.get(sheetId);
   if (!slot) {
-    slot = { highImg: null, medImg: null, highLoading: false, medLoading: false };
+    slot = { highSrc: null, medSrc: null, highLoading: false, medLoading: false };
     sheetSlots.set(sheetId, slot);
   }
   if (tier === 'high') {
-    if (slot.highImg || slot.highLoading) return;
+    if (slot.highSrc || slot.highLoading) return;
     slot.highLoading = true;
   } else {
-    if (slot.medImg || slot.medLoading) return;
+    if (slot.medSrc || slot.medLoading) return;
     slot.medLoading = true;
   }
 
+  const url = `./assets/v3/${tier}/${sheetId}.webp`;
+  if (typeof fetch !== 'undefined' && typeof createImageBitmap === 'function') {
+    void fetch(url)
+      .then((res) => (res.ok ? res.blob() : Promise.reject(new Error('HTTP'))))
+      .then((blob) => createImageBitmap(blob))
+      .then((bmp) => storeDecodedSheet(sheetId, tier, bmp))
+      .catch(() => loadViaHtmlImage(sheetId, tier, url));
+    return;
+  }
+  loadViaHtmlImage(sheetId, tier, url);
+}
+
+function loadViaHtmlImage(sheetId: string, tier: GraphicsQualityPreset, url: string): void {
   const img = new Image();
   img.decoding = 'async';
-  img.onload = () => {
-    const cur = sheetSlots.get(sheetId);
-    if (!cur) return;
-    if (tier === 'high') {
-      cur.highImg = img;
-      cur.highLoading = false;
-    } else {
-      cur.medImg = img;
-      cur.medLoading = false;
-    }
-    notifyListeners();
-  };
+  img.onload = () => storeDecodedSheet(sheetId, tier, img);
   img.onerror = () => {
     const cur = sheetSlots.get(sheetId);
     if (!cur) return;
     if (tier === 'high') cur.highLoading = false;
     else cur.medLoading = false;
   };
-  img.src = `./assets/v3/${tier}/${sheetId}.webp`;
+  img.src = url;
 }
 
 export function preloadAtlasGroup(groupName: string): void {
@@ -164,21 +187,25 @@ export function getV3SpriteFrame(spriteId: string): V3SpriteFrame | null {
   return frameMap.get(spriteId) ?? null;
 }
 
-function resolveDrawableSheet(sheetId: string): { img: HTMLImageElement; scaleDiv: number } | null {
+export function getV3FoodAnchor(spriteId: string): readonly [number, number] | null {
+  return foodAnchorMap.get(spriteId) ?? null;
+}
+
+function resolveDrawableSheet(sheetId: string): { img: DrawableSource; scaleDiv: number } | null {
   ensureSheetLoaded(sheetId, activeTier);
   const slot = sheetSlots.get(sheetId);
   if (!slot) return null;
   if (activeTier === 'high') {
-    if (slot.highImg) return { img: slot.highImg, scaleDiv: 1 };
-    if (slot.medImg) return { img: slot.medImg, scaleDiv: 2 };
+    if (slot.highSrc) return { img: slot.highSrc, scaleDiv: 1 };
+    if (slot.medSrc) return { img: slot.medSrc, scaleDiv: 2 };
     return null;
   }
-  if (slot.medImg) return { img: slot.medImg, scaleDiv: 2 };
-  if (slot.highImg) return { img: slot.highImg, scaleDiv: 1 };
+  if (slot.medSrc) return { img: slot.medSrc, scaleDiv: 2 };
+  if (slot.highSrc) return { img: slot.highSrc, scaleDiv: 1 };
   return null;
 }
 
-// Vẽ sprite neo đúng tâm chân đế (pivotX, pivotY) tại (anchorX, anchorY) với độ nét chuẩn
+// Vẽ sprite neo đúng tâm chân đế (pivotX, pivotY) tại tọa độ nguyên Math.round -> sắc nét tuyệt đối
 export function drawV3Sprite(
   ctx: CanvasRenderingContext2D,
   spriteId: string,
@@ -191,21 +218,22 @@ export function drawV3Sprite(
   const resolved = resolveDrawableSheet(frame.sheetId);
   if (!resolved) return false;
   const inv = 1 / resolved.scaleDiv;
+  const dx = Math.round(anchorX - frame.px * scale);
+  const dy = Math.round(anchorY - frame.py * scale);
   ctx.drawImage(
     resolved.img,
     frame.ax * inv,
     frame.ay * inv,
     frame.w * inv,
     frame.h * inv,
-    anchorX - frame.px * scale,
-    anchorY - frame.py * scale,
+    dx,
+    dy,
     frame.lw * scale,
     frame.lh * scale
   );
   return true;
 }
 
-// Vẽ sprite căn vừa gọn vào hộp chữ nhật (dùng cho thẻ Thực đơn, Cửa hàng, Kho đồ, Thành tựu)
 export function drawV3SpriteFit(
   ctx: CanvasRenderingContext2D,
   spriteId: string,
@@ -225,8 +253,8 @@ export function drawV3SpriteFit(
   const ratio = Math.min(innerW / Math.max(1, frame.lw), innerH / Math.max(1, frame.lh));
   const outW = frame.lw * ratio;
   const outH = frame.lh * ratio;
-  const ox = dx + (dw - outW) * 0.5;
-  const oy = dy + (dh - outH) * 0.5;
+  const ox = Math.round(dx + (dw - outW) * 0.5);
+  const oy = Math.round(dy + (dh - outH) * 0.5);
   ctx.drawImage(
     resolved.img,
     frame.ax * inv,
@@ -244,26 +272,42 @@ export function drawV3SpriteFit(
 export function isV3SheetLoaded(sheetId: string): boolean {
   const slot = sheetSlots.get(sheetId);
   if (!slot) return false;
-  return activeTier === 'high' ? Boolean(slot.highImg) : Boolean(slot.medImg);
+  return activeTier === 'high' ? Boolean(slot.highSrc) : Boolean(slot.medSrc);
+}
+
+export function isV3ArchReady(): boolean {
+  if (!indexData) return false;
+  let hasArch = false;
+  for (const [sheetId, info] of Object.entries(indexData.sheets)) {
+    if (info.group === 'lot1_arch') {
+      hasArch = true;
+      if (!isV3SheetLoaded(sheetId)) return false;
+    }
+  }
+  return hasArch;
 }
 
 export function getV3AtlasStats(): {
   ready: boolean;
+  version: string;
   tier: GraphicsQualityPreset;
   totalFrames: number;
+  foodAnchors: number;
   loadedSheets: number;
   totalSheets: number;
 } {
   let loadedSheets = 0;
   for (const slot of sheetSlots.values()) {
-    if ((activeTier === 'high' && slot.highImg) || (activeTier === 'medium' && slot.medImg)) {
+    if ((activeTier === 'high' && slot.highSrc) || (activeTier === 'medium' && slot.medSrc)) {
       loadedSheets++;
     }
   }
   return {
     ready: Boolean(indexData),
+    version: indexData?.version ?? '0.0.0',
     tier: activeTier,
     totalFrames: frameMap.size,
+    foodAnchors: foodAnchorMap.size,
     loadedSheets,
     totalSheets: indexData ? Object.keys(indexData.sheets).length : 0,
   };

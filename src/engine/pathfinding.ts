@@ -1,6 +1,8 @@
 import { KITCHEN_DEPTH, SIDEWALK_TOTAL_ROWS } from '../constants/balance';
 import { CATALOG_MAP, getDoorSpan, getKitchenDoorSpan } from '../constants/starterData';
+import type { ArchitectLayout } from '../types/architect';
 import type { Direction, FurnitureCatalogItem, GridPos, GridSize, PlacedFurniture } from '../types/game';
+import { buildArchitectNavLayers } from './architect/architectNavBuilder';
 import { runZeroGcAStar } from './astarKernel';
 import { getRotatedSpan } from './isoMath';
 
@@ -24,6 +26,11 @@ export interface NavigationGrid {
   kitchenDoorBottom: number;
   version: number;
   cells: Uint8Array; // 0 = đi được, 1 = vật cản cứng / góc ngoài Nhà bếp, 2 = ghế ngồi
+  elevations?: Uint8Array;
+  stairs?: Int8Array;
+  blockedN?: Uint8Array;
+  blockedW?: Uint8Array;
+  customMask?: Uint8Array;
 }
 
 const MAX_PATH_CACHE_SIZE = 2048;
@@ -46,15 +53,17 @@ export function buildNavigationGrid(
   size: GridSize,
   furniture: readonly PlacedFurniture[],
   version: number,
-  catalogLookup: (itemId: string) => FurnitureCatalogItem | undefined = (id) => CATALOG_MAP.get(id)
+  catalogLookup: (itemId: string) => FurnitureCatalogItem | undefined = (id) => CATALOG_MAP.get(id),
+  architectLayout?: ArchitectLayout | null
 ): NavigationGrid {
-  const cols = size + KITCHEN_DEPTH;
-  const rows = size + SIDEWALK_TOTAL_ROWS;
+  const layers = architectLayout?.customized ? buildArchitectNavLayers(size, architectLayout) : null;
+  const cols = layers ? layers.cols : size + KITCHEN_DEPTH;
+  const rows = layers ? layers.rows : size + SIDEWALK_TOTAL_ROWS;
   const cells = new Uint8Array(cols * rows);
 
-  for (let gy = size; gy < rows; gy++) {
-    for (let gx = size; gx < cols; gx++) {
-      cells[gy * cols + gx] = 1;
+  if (!layers) {
+    for (let gy = size; gy < rows; gy++) {
+      for (let gx = size; gx < cols; gx++) cells[gy * cols + gx] = 1;
     }
   }
 
@@ -67,9 +76,7 @@ export function buildNavigationGrid(
       for (let dy = 0; dy < spanY; dy++) {
         const tx = item.gx + dx;
         const ty = item.gy + dy;
-        if (tx >= 0 && tx < cols && ty >= 0 && ty < rows) {
-          cells[ty * cols + tx] = code;
-        }
+        if (tx >= 0 && tx < cols && ty >= 0 && ty < rows) cells[ty * cols + tx] = code;
       }
     }
   }
@@ -77,21 +84,16 @@ export function buildNavigationGrid(
   const door = getDoorSpan(size);
   const kDoor = getKitchenDoorSpan(size);
   return {
-    size,
-    cols,
-    rows,
-    doorGx: door.leftGx,
-    doorLeft: door.leftGx,
-    doorRight: door.rightGx,
-    kitchenDoorTop: kDoor.topGy,
-    kitchenDoorBottom: kDoor.bottomGy,
-    version,
-    cells,
+    size, cols, rows, doorGx: door.leftGx, doorLeft: door.leftGx, doorRight: door.rightGx,
+    kitchenDoorTop: kDoor.topGy, kitchenDoorBottom: kDoor.bottomGy, version, cells,
+    elevations: layers?.elevations, stairs: layers?.stairs,
+    blockedN: layers?.blockedN, blockedW: layers?.blockedW, customMask: layers?.customMask,
   };
 }
 
 export function isInsideNav(nav: NavigationGrid, gx: number, gy: number): boolean {
   if (gx < 0 || gx >= nav.cols || gy < 0 || gy >= nav.rows) return false;
+  if (nav.customMask) return nav.customMask[gy * nav.cols + gx] === 1;
   if (gx >= nav.size && gy >= nav.size) return false;
   return true;
 }
@@ -303,14 +305,7 @@ export function findPathToFurnitureInteraction(
   // Cluster / Ranged Reach: áp dụng cho CẢ cụm bếp Nhà bếp (r<=5) lẫn bàn đa ô / vỉa hè kẹp ghế-tường (r<=3)
   const rangedRadius = targetRegion === 'kitchen' ? KITCHEN_CLUSTER_REACH_RADIUS : 3;
   const clusterEdges = findClusterRangedStandingTiles(
-    nav,
-    target,
-    spanX,
-    spanY,
-    effStart.gx,
-    effStart.gy,
-    targetRegion,
-    rangedRadius
+    nav, target, spanX, spanY, effStart.gx, effStart.gy, targetRegion, rangedRadius
   );
   for (const goal of clusterEdges) {
     const res = findPathAStar(nav, effStart.gx, effStart.gy, goal.gx, goal.gy, false);

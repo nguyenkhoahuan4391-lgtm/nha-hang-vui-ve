@@ -10,12 +10,12 @@ export interface ReleaseNoteInfo {
 }
 
 export const LATEST_RELEASE: ReleaseNoteInfo = {
-  version: 'v3.0.0',
+  version: 'v3.1.0',
   date: '22/12/2026',
   changes: [
-    'Đại tu 100% đồ họa toàn game sang Pre-rendered 2.5D vẽ tay bằng Blender Cycles (phong cách Cozy Toy Diorama + cọ gouache ấm + viền nâu mảnh #3D281E) cho toàn bộ sàn tường, nhân vật Chibi đầu to siêu dễ thương, 164 nội thất 4 góc xoay, 270 món ăn, 6 phần thưởng Bạch Kim & icon bản đồ.',
-    'Ra mắt hệ thống Thời tiết tự động 75% Nắng / 25% Mưa chuyển pha mượt (chuyển mây & mưa lớn ➔ mưa vừa ➔ mưa nhỏ dần ➔ tạnh & hửng nắng) kèm gợn nước văng rìa quán và tiếng mưa tự nhiên bằng Web Audio.',
-    'Bổ sung tùy chọn Chất lượng đồ họa Medium (WebP 1x, tối ưu 60 FPS máy tầm trung) & High (WebP Retina 2x Ultra-HD, tia nắng ấm, hạt bụi sáng, khói món ăn nóng, mưa đa lớp & Hào Quang đầy đủ), chuyển đổi tức thì không gián đoạn.',
-    'Tự động nâng cấp mượt file Save từ v2.2.6 trở xuống lên v3.0.0, giữ nguyên 100% logic 20 mốc mặt bằng, 20 nhân viên, ghế bành Tầng 2–5, 90 thành tựu & Hào Quang Hàng Rong HD.',
+    'Đại tu chất lượng Blender Cycles chuẩn AgX Medium High Contrast + Compositor khử nhiễu 3 kênh (Image + Albedo + Normal) & siêu lấy mẫu 512–768px (Lanczos + Unsharp Mask): vân gỗ, gân đá hoa cương, nẹp kim loại, kính tủ trong suốt và viền mực #2E1C14 trong sắc nét, hết sạch mờ sương.',
+    'Khắc phục triệt để 3 lỗi hiển thị v3.0.0: gỡ hoàn toàn màn sương trắng lúc trời nắng, căn đĩa thức ăn khớp tuyệt đối vào tâm FoodSocket 3D có bóng tiếp xúc (bỏ lớp kính 2D cũ & badge không đè món), và gộp Gian hàng Quay Hòm thành 1 lớp sprite 3D duy nhất.',
+    'Tối ưu hiệu năng Canvas 2D mượt 60 FPS vượt trội hơn cả v2.2.6 nhờ gom toàn bộ lớp sàn/tường/phố tĩnh vào 1 OffscreenCanvas duy nhất (1 lệnh drawImage/frame), giải mã ImageBitmap sẵn lên GPU và cắt tỉa chặt ngoài màn hình.',
+    'Ra mắt Chế độ Kiến trúc sư (Architect Mode): khuôn viên tự do 28×28, xóa ô sàn miễn phí 100%, cọ & thùng đổ vùng phối nhiều loại sàn, vách ngăn/vách kính/cửa vòm có Smart Cutaway, nâng nền giật cấp +1 có cầu thang 3 bậc 4 hướng (Chibi leo mượt), trình kiểm định lối đi và lưu tối đa 5 Bản vẽ.',
   ],
 };

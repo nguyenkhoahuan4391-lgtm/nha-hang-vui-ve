@@ -142,6 +142,13 @@ import { computeSplitBatchPlatingPlan } from '../src/store/platingHelpers';
 import { validateAndParseImportedSave, SAVE_SCHEMA_VERSION } from '../src/store/saveExportImport';
 import { getGraphicsQualityConfig, resolveEffectiveAuraQuality } from '../src/engine/graphics/qualityPreset';
 import {
+  archTileKey,
+  computeTileBudgetForGridSize,
+  createArchitectLayoutFromLegacySquare,
+} from '../src/engine/architect/architectGrid';
+import { validateArchitectBlueprint } from '../src/engine/architect/architectValidator';
+import { MAX_SAVED_BLUEPRINTS } from '../src/types/architect';
+import {
   evaluateWeatherAt,
   setWeatherAuditOverrideSec,
   WEATHER_CYCLE_TOTAL_SEC,
@@ -194,7 +201,7 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v3.0.0', `version releaseNotes phải là v3.0.0, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.version === 'v3.1.0', `version releaseNotes phải là v3.1.0, hiện là ${LATEST_RELEASE.version}`);
   assert(LATEST_RELEASE.date === '22/12/2026', `date releaseNotes phải là 22/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
     LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
@@ -1070,8 +1077,8 @@ function runFinalValidation(): void {
     'Auto-migrate Save v4 -> v5 (v2.2.6) phải bảo toàn dữ liệu và mở khóa đúng Hào Quang + 20 NV Shop'
   );
 
-  // 13. Kiểm định V3.0.0: Blender Cycles Manifest 100% audited_pass, Dual-Tier WebP Atlases, Thời tiết 75/25, Medium/High & Save v5 -> v6
-  assert(SAVE_SCHEMA_VERSION === 6, `SAVE_SCHEMA_VERSION phải là 6, hiện là ${SAVE_SCHEMA_VERSION}`);
+  // 13. Kiểm định V3.1.0: Blender Cycles AgX v3.1 Manifest 100% audited_pass, Dual-Tier Atlases + foodAnchors, Thời tiết 75/25, Architect Mode (+1 & Cầu thang) & Save v6 -> v7
+  assert(SAVE_SCHEMA_VERSION === 7, `SAVE_SCHEMA_VERSION phải là 7, hiện là ${SAVE_SCHEMA_VERSION}`);
   assert(
     WEATHER_CYCLE_TOTAL_SEC === 720 && WEATHER_SUNNY_DURATION_SEC === 540 && WEATHER_RAIN_DURATION_SEC === 180,
     'Chu kỳ thời tiết phải khóa đúng 75% Nắng (540s) / 25% Mưa (180s) = 720s'
@@ -1104,11 +1111,55 @@ function runFinalValidation(): void {
     'resolveEffectiveAuraQuality phải giới hạn Medium xuống compact và giữ High đầy đủ'
   );
 
-  const migratedFromV5 = applyPersistedPayloadToState(
+  // 13a. Chế độ Kiến trúc sư: Nền giật cấp +1, Cầu thang A*, Blueprint Validator & 5 Bản vẽ
+  assert(MAX_SAVED_BLUEPRINTS === 5, 'Phải hỗ trợ tối đa 5 Bản vẽ (Blueprints)');
+  const archDefault = createArchitectLayoutFromLegacySquare(10, 'floor_vn_wood', 'wall_vn_bamboo');
+  assert(
+    archDefault.campusSize >= 28 && computeTileBudgetForGridSize(10) >= 150,
+    'Khuôn viên Architect Mode phải >= 28×28 và quỹ ô 10×10 đủ vẽ tự do'
+  );
+  const defaultVal = validateArchitectBlueprint(archDefault, [], 10);
+  assert(defaultVal.valid && defaultVal.errors.length === 0, `Mặt bằng Architect mặc định phải hợp lệ: ${defaultVal.errors.join('; ')}`);
+
+  // Thử nâng nền +1 không cầu thang -> Validator & A* phải CHẶN
+  const elevatedNoStairs = {
+    ...archDefault,
+    customized: true,
+    tiles: {
+      ...archDefault.tiles,
+      [archTileKey(2, 2)]: { ...archDefault.tiles[archTileKey(2, 2)], elevation: 1 as const },
+      [archTileKey(3, 2)]: { ...archDefault.tiles[archTileKey(3, 2)], elevation: 1 as const },
+    },
+  };
+  const noStairsNav = buildNavigationGrid(10, [], 301, undefined, elevatedNoStairs);
+  assert(findPathAStar(noStairsNav, 4, 5, 2, 2, false).blocked, 'A* PHẢI chặn bước thẳng từ nền 0 lên nền +1 khi chưa đặt cầu thang');
+  const noStairsVal = validateArchitectBlueprint(elevatedNoStairs, [], 10);
+  assert(!noStairsVal.valid && noStairsVal.blockedTiles.length > 0, 'Validator PHẢI chặn khu nền +1 bị cô lập không có cầu thang');
+
+  // Đặt cầu thang 3 bậc nối (3,3) [nền 0] <-> (3,2) [nền +1] -> A* & Validator phải THÔNG
+  const elevatedWithStairs = {
+    ...elevatedNoStairs,
+    tiles: {
+      ...elevatedNoStairs.tiles,
+      [archTileKey(3, 3)]: {
+        ...elevatedNoStairs.tiles[archTileKey(3, 3)],
+        stairDir: 3 as const,
+        stairStyle: 'wood' as const,
+      },
+    },
+  };
+  const withStairsNav = buildNavigationGrid(10, [], 302, undefined, elevatedWithStairs);
+  const climbPath = findPathAStar(withStairsNav, 4, 5, 2, 2, false);
+  assert(!climbPath.blocked && climbPath.path.length > 0, 'A* PHẢI cho phép Chibi bước lên nền +1 thông qua cầu thang 3 bậc');
+  const withStairsVal = validateArchitectBlueprint(elevatedWithStairs, [], 10);
+  assert(withStairsVal.valid, `Validator phải PASS sau khi đặt cầu thang nối nền +1: ${withStairsVal.errors.join('; ')}`);
+
+  // 13b. Auto-migrate Save v5/v6 (v2.2.6 / v3.0.0) -> v7 (v3.1.0)
+  const migratedFromV6 = applyPersistedPayloadToState(
     {
-      schemaVersion: 5,
+      schemaVersion: 6,
       isPlayerInitialized: true,
-      restaurantName: 'Quán Cũ v2.2.6',
+      restaurantName: 'Quán Cũ v3.0.0',
       level: 50,
       exp: 250,
       coins: 80_000,
@@ -1119,32 +1170,40 @@ function runFinalValidation(): void {
       staff: createInitialStaffRoster().slice(0, 12).map((m) => ({ ...m, hired: true, isReserve: false })),
       claimedAchievements: ['ach_01', 'fame_04', 'fame_20'],
       stats: fresh.stats,
-      audio: { bgmEnabled: true, sfxEnabled: true, bgmVolume: 0.4, sfxVolume: 0.6, orientationHintEnabled: true, orbitalAuraQuality: 'high' },
+      audio: { bgmEnabled: true, sfxEnabled: true, bgmVolume: 0.4, sfxVolume: 0.6, orientationHintEnabled: true, orbitalAuraQuality: 'high', graphicsQuality: 'high' },
     },
     now,
     false
   );
   assert(
-    migratedFromV5.audio.graphicsQuality === 'medium' || migratedFromV5.audio.graphicsQuality === 'high',
-    'Auto-migrate Save v5 (v2.2.6) -> v6 (v3.0.0) phải gán graphicsQuality hợp lệ và giữ nguyên toàn bộ save'
+    migratedFromV6.audio.graphicsQuality === 'high' &&
+      Array.isArray(migratedFromV6.savedBlueprints) &&
+      migratedFromV6.coins === 80_000,
+    'Auto-migrate Save v6 (v3.0.0) -> v7 (v3.1.0) phải bảo toàn 100% tiến trình và khởi tạo savedBlueprints'
   );
 
-  const manifestPath = resolve(process.cwd(), 'assets/v3/v3_asset_manifest.json');
-  assert(existsSync(manifestPath), 'Thiếu assets/v3/v3_asset_manifest.json');
+  // 13c. Kiểm định Manifest v3.1.0 & Dual-Tier WebP Atlases + FoodSocket Anchors
+  const manifestPath = resolve(process.cwd(), 'assets/v3/v31_asset_manifest.json');
+  assert(existsSync(manifestPath), 'Thiếu assets/v3/v31_asset_manifest.json');
   const v3Manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as {
     assets: Record<string, { lot: number; status: string }>;
   };
   const v3Entries = Object.entries(v3Manifest.assets);
-  assert(v3Entries.length >= 1200, `Manifest v3 quá ít tài sản (${v3Entries.length})`);
+  assert(v3Entries.length >= 1280, `Manifest v3.1 quá ít tài sản (${v3Entries.length})`);
   const notPassed = v3Entries.filter(([, entry]) => entry.status !== 'audited_pass');
-  assert(notPassed.length === 0, `Còn ${notPassed.length} tài sản v3 chưa audited_pass: ${notPassed.slice(0, 5).map(([k]) => k).join(', ')}`);
+  assert(notPassed.length === 0, `Còn ${notPassed.length} tài sản v3.1 chưa audited_pass: ${notPassed.slice(0, 5).map(([k]) => k).join(', ')}`);
 
   const atlasPath = resolve(process.cwd(), 'public/assets/v3/atlases.json');
   assert(existsSync(atlasPath), 'Thiếu public/assets/v3/atlases.json');
   const atlasData = JSON.parse(readFileSync(atlasPath, 'utf-8')) as {
+    version?: string;
     sheets: Record<string, { group: string; w: number; h: number; highBytes: number; medBytes: number }>;
     frames: Record<string, readonly unknown[]>;
+    foodAnchors?: Record<string, readonly [number, number]>;
   };
+  assert(atlasData.version === '3.1.0', `atlases.json phải là version 3.1.0, hiện là ${atlasData.version ?? 'missing'}`);
+  const foodAnchorCount = Object.keys(atlasData.foodAnchors ?? {}).length;
+  assert(foodAnchorCount >= 180, `atlases.json thiếu foodAnchors 3D FoodSocket (hiện có ${foodAnchorCount})`);
   let highTotalBytes = 0;
   let medTotalBytes = 0;
   for (const sheetId of Object.keys(atlasData.sheets)) {
@@ -1153,20 +1212,23 @@ function runFinalValidation(): void {
     assert(existsSync(hf) && existsSync(mf), `Thiếu file WebP cho sheet ${sheetId}`);
     const hs = statSync(hf).size;
     const ms = statSync(mf).size;
-    assert(hs > 500 && hs < 5 * 1024 * 1024, `File High ${sheetId}.webp kích thước bất thường (${hs} bytes)`);
-    assert(ms > 300 && ms < 5 * 1024 * 1024, `File Medium ${sheetId}.webp kích thước bất thường (${ms} bytes)`);
+    assert(hs > 500 && hs < 8 * 1024 * 1024, `File High ${sheetId}.webp kích thước bất thường (${hs} bytes)`);
+    assert(ms > 300 && ms < 6 * 1024 * 1024, `File Medium ${sheetId}.webp kích thước bất thường (${ms} bytes)`);
     highTotalBytes += hs;
     medTotalBytes += ms;
   }
   for (const r of ALL_EXTENDED_RECIPES) {
-    assert(Boolean(atlasData.frames[`dish_${r.id}`]), `Thiếu sprite món ăn v3: dish_${r.id}`);
+    assert(Boolean(atlasData.frames[`dish_${r.id}`]), `Thiếu sprite món ăn v3.1: dish_${r.id}`);
   }
   for (const pf of PLATINUM_FAME_FURNITURE) {
-    assert(Boolean(atlasData.frames[`plat_${pf.id}_r0`]), `Thiếu sprite Quà Bạch Kim v3: plat_${pf.id}_r0`);
+    assert(Boolean(atlasData.frames[`plat_${pf.id}_r0`]), `Thiếu sprite Quà Bạch Kim v3.1: plat_${pf.id}_r0`);
   }
   for (const f of ALL_FURNITURE_ITEMS) {
     if (f.category === 'floor' || f.category === 'wall' || f.id.startsWith('plat_fame_')) continue;
-    assert(Boolean(atlasData.frames[`furn_${f.id}_r0`]), `Thiếu sprite nội thất v3: furn_${f.id}_r0`);
+    assert(Boolean(atlasData.frames[`furn_${f.id}_r0`]), `Thiếu sprite nội thất v3.1: furn_${f.id}_r0`);
+  }
+  for (const archKey of ['arch_gacha_booth', 'arch_stairs_wood_r0', 'arch_stairs_stone_r0', 'arch_part_glass_l', 'arch_part_arch_l', 'arch_elev_riser_stone', 'arch_patio_fence_l', 'arch_door_frame_l']) {
+    assert(Boolean(atlasData.frames[archKey]), `Thiếu sprite Kiến trúc sư v3.1: ${archKey}`);
   }
   for (const iconKey of ['ui_coin', 'ui_star', 'ui_trash', 'ui_roach', 'ui_dirty_plates', 'ui_ready_bell']) {
     assert(Boolean(atlasData.frames[iconKey]), `Thiếu sprite icon Lot 6: ${iconKey}`);
@@ -1175,12 +1237,13 @@ function runFinalValidation(): void {
   process.stdout.write(
     [
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
-      `- Blender Cycles v3.0.0: ${v3Entries.length}/${v3Entries.length} assets audited_pass | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
+      `- Blender Cycles AgX v3.1.0: ${v3Entries.length}/${v3Entries.length} assets audited_pass | ${foodAnchorCount} 3D FoodSockets | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
+      `- Chế độ Kiến trúc sư (+1 & Cầu thang): Quỹ ô mở rộng, A* cầu thang 3 bậc, Blueprint Validator & 5 Bản vẽ PASS`,
       `- Thời tiết & Chất lượng: Khóa 75% Nắng (540s) / 25% Mưa (180s) 4 pha mượt | Medium (1x, DPR<=2) & High (2x, DPR<=3) PASS`,
       `- Ghế bành T2–T5 & Nhân sự 20 NV: Chuẩn hóa 4 góc xoay + z-index | 20 mốc maxStaff (3 ➔ 20 NV) | 20 NV Shop PASS`,
       `- Thực đơn: 230 món cơ bản + 21 mùa + 18 Hòm + 1 Bạch Kim = 270 món (100% Blender Cycles 3D) PASS`,
-      `- Thành tựu & Danh vọng: 90 mốc (8 tab, 20 Thử thách Danh vọng) | 6 Quà Bạch Kim 96-sample | 6 Preset Hào Quang 2.5D PASS`,
-      `- Save Migration v4/v5 ➔ v6 & Hòm Kho Báu: Auto-migrate 100% PASS | 18 Hòm | MP3 PASS`,
+      `- Thành tựu & Danh vọng: 90 mốc (8 tab, 20 Thử thách Danh vọng) | 6 Quà Bạch Kim | 6 Preset Hào Quang 2.5D PASS`,
+      `- Save Migration v5/v6 ➔ v7 & Hòm Kho Báu: Auto-migrate 100% PASS | 18 Hòm | MP3 PASS`,
       '',
     ].join('\n')
   );

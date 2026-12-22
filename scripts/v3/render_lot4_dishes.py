@@ -348,16 +348,16 @@ def main() -> None:
 
     os.makedirs(LOT4_DIR, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    res = 160
+    res = 320
     log = 80.0
     piv_x, piv_y = configure_studio_scene(
-        samples=40,
+        samples=24,
         res_w=res,
         res_h=res,
         logical_w=log,
         logical_h=log,
         target_z=0.30,
-        line_thickness=1.35,
+        line_thickness=1.15,
         use_freestyle=True,
         use_shadow_catcher=True,
         threads=args.threads,
@@ -372,7 +372,7 @@ def main() -> None:
         meta_entries[aid] = {
             "lot": 4, "atlasGroup": grp, "status": "rendered",
             "pngPath": png_path, "logicalW": log, "logicalH": log,
-            "pivotX": round(piv_x, 2), "pivotY": round(piv_y, 2), "samples": 40,
+            "pivotX": round(piv_x, 2), "pivotY": round(piv_y, 2), "samples": 24,
         }
         if not args.force and os.path.exists(png_path):
             continue

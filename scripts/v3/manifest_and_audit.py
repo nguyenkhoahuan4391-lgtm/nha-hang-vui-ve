@@ -1,38 +1,51 @@
-"""Checkpoint Manifest Manager, Contact Sheet Generator & Dual-Tier WebP Atlas Packer (v3.0.0).
+"""Checkpoint Manifest Manager, Contact Sheet Generator & Dual-Tier WebP Atlas Packer (v3.1.0).
 
-Runs under D:\\.venvs\\video-tools\\Scripts\\python.exe (Pillow 11.3 + NumPy + WebP).
+Upgrades over v3.0.0:
+- Defaults to assets/v3/v31_asset_manifest.json
+- True supersampled downsampling (512/768px -> exact 2x High & 1x Medium via LANCZOS + RGB-safe UnsharpMask)
+- Preserves exact projected foodAnchors ([dx, dy]) inside public/assets/v3/atlases.json
 """
 import argparse
 import json
 import math
 import os
 from datetime import datetime
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT_DIR = r"D:\Projects\NhaHangVuiVe"
 V3_DIR = os.path.join(ROOT_DIR, "assets", "v3")
-MANIFEST_PATH = os.path.join(V3_DIR, "v3_asset_manifest.json")
+DEFAULT_MANIFEST = os.path.join(V3_DIR, "v31_asset_manifest.json")
 AUDIT_DIR = os.path.join(V3_DIR, "audit")
 PUBLIC_V3_DIR = os.path.join(ROOT_DIR, "public", "assets", "v3")
 
 
-def load_manifest() -> dict:
-    if os.path.exists(MANIFEST_PATH):
-        with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
+def load_manifest(manifest_path: str = DEFAULT_MANIFEST) -> dict:
+    if os.path.exists(manifest_path):
+        with open(manifest_path, "r", encoding="utf-8") as f:
             return json.load(f)
     return {
-        "version": "3.0.0",
-        "style": "Style C - Cozy Toy Diorama + Hand-Painted Brush + Warm Thin LineArt (#3D281E)",
+        "version": "3.1.0",
+        "style": "AgX Medium High Contrast + PBR Wood/Marble/Glass + Compositor Albedo/Normal Denoise + Crisp #2E1C14 LineArt",
         "updatedAt": datetime.now().isoformat(),
         "assets": {},
     }
 
 
-def save_manifest(manifest: dict) -> None:
-    os.makedirs(os.path.dirname(MANIFEST_PATH), exist_ok=True)
+def save_manifest(manifest: dict, manifest_path: str = DEFAULT_MANIFEST) -> None:
+    os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
     manifest["updatedAt"] = datetime.now().isoformat()
-    with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
+    with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
+
+
+def sharpen_rgba_rgb_only(im: Image.Image, radius: float = 0.8, percent: int = 60, threshold: int = 2) -> Image.Image:
+    """Apply UnsharpMask cleanly on RGB channels only so transparent borders never get halo artifacts."""
+    r, g, b, a = im.split()
+    rgb = Image.merge("RGB", (r, g, b)).filter(
+        ImageFilter.UnsharpMask(radius=radius, percent=percent, threshold=threshold)
+    )
+    sr, sg, sb = rgb.split()
+    return Image.merge("RGBA", (sr, sg, sb, a))
 
 
 def make_checker_tile(w: int, h: int, cell: int = 16) -> Image.Image:
@@ -46,8 +59,15 @@ def make_checker_tile(w: int, h: int, cell: int = 16) -> Image.Image:
     return bg
 
 
-def generate_contact_sheets(lot: int, max_per_page: int = 48, cols: int = 8, cell_w: int = 210, cell_h: int = 232) -> list[str]:
-    manifest = load_manifest()
+def generate_contact_sheets(
+    lot: int,
+    manifest_path: str = DEFAULT_MANIFEST,
+    max_per_page: int = 48,
+    cols: int = 8,
+    cell_w: int = 216,
+    cell_h: int = 238,
+) -> list[str]:
+    manifest = load_manifest(manifest_path)
     items = [
         (aid, meta)
         for aid, meta in manifest["assets"].items()
@@ -74,9 +94,9 @@ def generate_contact_sheets(lot: int, max_per_page: int = 48, cols: int = 8, cel
         hdr_h = 44
         sheet_w = cols * cell_w + 16
         sheet_h = hdr_h + rows * cell_h + 16
-        sheet = Image.new("RGBA", (sheet_w, sheet_h), (62, 42, 30, 255))
+        sheet = Image.new("RGBA", (sheet_w, sheet_h), (48, 31, 22, 255))
         draw = ImageDraw.Draw(sheet)
-        title = f"LOT {lot} CONTACT SHEET (Page {p + 1}/{pages} — {len(chunk)}/{len(items)} sprites) | Blender Cycles v3.0.0"
+        title = f"LOT {lot} CONTACT SHEET (Page {p + 1}/{pages} — {len(chunk)}/{len(items)} sprites) | Blender Cycles AgX v3.1.0"
         draw.text((14, 11), title, fill=(255, 245, 224, 255), font=font_hdr)
 
         for idx, (aid, meta) in enumerate(chunk):
@@ -91,12 +111,15 @@ def generate_contact_sheets(lot: int, max_per_page: int = 48, cols: int = 8, cel
 
             try:
                 im = Image.open(meta["pngPath"]).convert("RGBA")
-                # Trim lightly only for display scaling so full silhouette is crystal clear
                 max_w = cell_w - 14
                 max_h = img_box_h - 10
                 scale = min(max_w / im.width, max_h / im.height, 1.0)
                 if scale < 1.0:
-                    im = im.resize((max(1, int(im.width * scale)), max(1, int(im.height * scale))), Image.Resampling.LANCZOS)
+                    im = im.resize(
+                        (max(1, int(im.width * scale)), max(1, int(im.height * scale))),
+                        Image.Resampling.LANCZOS,
+                    )
+                    im = sharpen_rgba_rgb_only(im, radius=0.7, percent=50, threshold=2)
                 px = x0 + 3 + (cell_w - 6 - im.width) // 2
                 py = y0 + 2 + (img_box_h - 4 - im.height) // 2
                 sheet.alpha_composite(im, (px, py))
@@ -105,21 +128,27 @@ def generate_contact_sheets(lot: int, max_per_page: int = 48, cols: int = 8, cel
 
             st = meta.get("status", "pending")
             badge_col = (22, 163, 74, 255) if st == "audited_pass" else (234, 88, 12, 255) if st == "needs_redo" else (202, 138, 4, 255)
-            draw.rectangle([x0 + 3, y0 + img_box_h, x0 + cell_w - 4, y0 + cell_h - 3], fill=(44, 28, 20, 255))
+            draw.rectangle([x0 + 3, y0 + img_box_h, x0 + cell_w - 4, y0 + cell_h - 3], fill=(38, 24, 17, 255))
             draw.rectangle([x0 + 5, y0 + img_box_h + 4, x0 + 11, y0 + cell_h - 7], fill=badge_col)
             label = aid if len(aid) <= 27 else aid[:24] + "..."
             draw.text((x0 + 16, y0 + img_box_h + 4), label, fill=(254, 243, 199, 255), font=font)
 
         suffix = "" if pages == 1 else f"_p{p + 1}"
-        out_path = os.path.join(AUDIT_DIR, f"contact_sheet_lot_{lot}{suffix}.png")
+        out_path = os.path.join(AUDIT_DIR, f"contact_sheet_v31_lot_{lot}{suffix}.png")
         sheet.convert("RGB").save(out_path, "PNG", optimize=True)
         out_paths.append(out_path)
         print(f"[AUDIT] Saved {out_path} ({sheet_w}x{sheet_h}, {len(chunk)} sprites)")
     return out_paths
 
 
-def mark_lot_status(lot: int, status: str, ids: list[str] | None = None, note: str = "") -> None:
-    manifest = load_manifest()
+def mark_lot_status(
+    lot: int,
+    status: str,
+    ids: list[str] | None = None,
+    note: str = "",
+    manifest_path: str = DEFAULT_MANIFEST,
+) -> None:
+    manifest = load_manifest(manifest_path)
     count = 0
     for aid, meta in manifest["assets"].items():
         if meta.get("lot") != lot:
@@ -130,13 +159,18 @@ def mark_lot_status(lot: int, status: str, ids: list[str] | None = None, note: s
         if note:
             meta["auditNote"] = note
         count += 1
-    save_manifest(manifest)
+    save_manifest(manifest, manifest_path)
     print(f"[MANIFEST] Marked {count} assets in Lot {lot} -> {status}")
 
 
-def pack_dual_tier_webp_atlases(max_sheet_dim: int = 2048, webp_quality_high: int = 88, webp_quality_med: int = 84) -> None:
-    """Pack all audited_pass sprites into 2x High and 1x Medium (Lanczos) WebP Sprite Atlases."""
-    manifest = load_manifest()
+def pack_dual_tier_webp_atlases(
+    manifest_path: str = DEFAULT_MANIFEST,
+    max_sheet_dim: int = 2048,
+    webp_quality_high: int = 90,
+    webp_quality_med: int = 86,
+) -> None:
+    """Downsample supersampled (512/768px) audited_pass sprites via LANCZOS + UnsharpMask into 2x High & 1x Medium WebP Atlases."""
+    manifest = load_manifest(manifest_path)
     all_assets = list(manifest["assets"].items())
     not_passed = [aid for aid, m in all_assets if m.get("status") != "audited_pass"]
     if not_passed:
@@ -147,26 +181,45 @@ def pack_dual_tier_webp_atlases(max_sheet_dim: int = 2048, webp_quality_high: in
     os.makedirs(high_dir, exist_ok=True)
     os.makedirs(med_dir, exist_ok=True)
 
-    # Group sprites by semantic sheet group for lazy-loading & clean atlas budgets
+    # Clean stale webp sheets from previous versions before writing fresh sheets
+    for d in (high_dir, med_dir):
+        for fn in os.listdir(d):
+            if fn.endswith(".webp"):
+                os.remove(os.path.join(d, fn))
+
     groups: dict[str, list[tuple[str, dict]]] = {}
     for aid, meta in sorted(all_assets, key=lambda kv: kv[0]):
         grp = meta.get("atlasGroup", f"lot{meta.get('lot', 0)}")
         groups.setdefault(grp, []).append((aid, meta))
 
     atlas_index: dict = {
-        "version": "3.0.0",
+        "version": "3.1.0",
         "sheets": {},
         "frames": {},
+        "foodAnchors": {},
     }
 
     total_high_bytes = 0
     total_med_bytes = 0
 
     for grp, entries in groups.items():
-        # Pre-load & tight-crop every 2x sprite so zero wasted alpha enters atlas
         prepared = []
         for aid, meta in entries:
             im = Image.open(meta["pngPath"]).convert("RGBA")
+            src_w, src_h = im.width, im.height
+
+            # Downsample supersampled render (e.g. 512/768px) to crisp 2x logical Retina via LANCZOS + UnsharpMask(0.8, 60)
+            target_full_w = max(8, int(round(meta["logicalW"] * 2.0)))
+            target_full_h = max(8, int(round(meta["logicalH"] * 2.0)))
+            if target_full_w % 2 == 1:
+                target_full_w += 1
+            if target_full_h % 2 == 1:
+                target_full_h += 1
+
+            if src_w != target_full_w or src_h != target_full_h:
+                im = im.resize((target_full_w, target_full_h), Image.Resampling.LANCZOS)
+                im = sharpen_rgba_rgb_only(im, radius=0.8, percent=60, threshold=2)
+
             bbox = im.getbbox()
             if bbox is None:
                 bbox = (0, 0, min(16, im.width), min(16, im.height))
@@ -175,7 +228,8 @@ def pack_dual_tier_webp_atlases(max_sheet_dim: int = 2048, webp_quality_high: in
             y0 = max(0, bbox[1] - pad)
             x1 = min(im.width, bbox[2] + pad)
             y1 = min(im.height, bbox[3] + pad)
-            # Ensure even dimensions at 2x so 1x downscale is exact half!
+
+            # Guarantee even dimensions at 2x so 1x Medium downscale is exact half!
             cw = x1 - x0
             ch = y1 - y0
             if cw % 2 == 1:
@@ -192,14 +246,15 @@ def pack_dual_tier_webp_atlases(max_sheet_dim: int = 2048, webp_quality_high: in
                 ch = y1 - y0
             crop = im.crop((x0, y0, x1, y1))
 
-            # Logical scale factor from render pixels to game logical px
             scale_x = meta["logicalW"] / im.width
             scale_y = meta["logicalH"] / im.height
-            # Adjusted logical pivot relative to cropped top-left
             piv_x = meta["pivotX"] - x0 * scale_x
             piv_y = meta["pivotY"] - y0 * scale_y
             log_w = cw * scale_x
             log_h = ch * scale_y
+
+            if "foodAnchor" in meta and meta["foodAnchor"] is not None:
+                atlas_index["foodAnchors"][aid] = meta["foodAnchor"]
 
             prepared.append({
                 "id": aid,
@@ -212,11 +267,10 @@ def pack_dual_tier_webp_atlases(max_sheet_dim: int = 2048, webp_quality_high: in
                 "py": round(piv_y, 2),
             })
 
-        # Shelf bin-pack sorted by height descending -> super dense packing!
         prepared.sort(key=lambda e: (-e["h"], -e["w"], e["id"]))
         pages: list[dict] = []
         cur_page = {"items": [], "x": 2, "y": 2, "row_h": 0, "used_w": 0, "used_h": 0}
-        gap = 4  # even gap so 1x medium has clean 2px gap with zero bleeding
+        gap = 4
 
         for item in prepared:
             iw, ih = item["w"], item["h"]
@@ -239,7 +293,6 @@ def pack_dual_tier_webp_atlases(max_sheet_dim: int = 2048, webp_quality_high: in
 
         for p_idx, page in enumerate(pages):
             sheet_id = f"{grp}_{p_idx}"
-            # Even sheet dims for exact 2:1 Medium Lanczos downscale
             sw = page["used_w"] + (page["used_w"] % 2)
             sh = page["used_h"] + (page["used_h"] % 2)
             sheet_high = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
@@ -262,8 +315,8 @@ def pack_dual_tier_webp_atlases(max_sheet_dim: int = 2048, webp_quality_high: in
             hb = os.path.getsize(high_path)
             total_high_bytes += hb
 
-            # Exact 1x Lanczos crisp downscale for Medium tier!
             sheet_med = sheet_high.resize((sw // 2, sh // 2), Image.Resampling.LANCZOS)
+            sheet_med = sharpen_rgba_rgb_only(sheet_med, radius=0.6, percent=35, threshold=2)
             med_path = os.path.join(med_dir, f"{sheet_id}.webp")
             sheet_med.save(med_path, "WEBP", quality=webp_quality_med, method=5)
             mb = os.path.getsize(med_path)
@@ -276,19 +329,19 @@ def pack_dual_tier_webp_atlases(max_sheet_dim: int = 2048, webp_quality_high: in
                 "highBytes": hb,
                 "medBytes": mb,
             }
-            print(f"[ATLAS] {sheet_id}: {sw}x{sh} ({len(page['items'])} sprites) | High={hb/1024:.1f}KB | Med={mb/1024:.1f}KB")
+            print(f"[ATLAS v3.1] {sheet_id}: {sw}x{sh} ({len(page['items'])} sprites) | High={hb/1024:.1f}KB | Med={mb/1024:.1f}KB")
 
     idx_path = os.path.join(PUBLIC_V3_DIR, "atlases.json")
     with open(idx_path, "w", encoding="utf-8") as f:
         json.dump(atlas_index, f, separators=(",", ":"))
     print(
-        f"[ATLAS PACK COMPLETE] {len(atlas_index['frames'])} sprites in {len(atlas_index['sheets'])} sheets | "
-        f"High={total_high_bytes/1048576:.2f}MB | Medium={total_med_bytes/1048576:.2f}MB"
+        f"[ATLAS PACK v3.1 COMPLETE] {len(atlas_index['frames'])} sprites ({len(atlas_index['foodAnchors'])} foodAnchors) "
+        f"in {len(atlas_index['sheets'])} sheets | High={total_high_bytes/1048576:.2f}MB | Medium={total_med_bytes/1048576:.2f}MB"
     )
 
 
-def merge_meta_files(glob_dir: str, prefix: str) -> None:
-    manifest = load_manifest()
+def merge_meta_files(glob_dir: str, prefix: str, manifest_path: str = DEFAULT_MANIFEST) -> None:
+    manifest = load_manifest(manifest_path)
     merged = 0
     for fn in sorted(os.listdir(glob_dir)):
         if fn.startswith(prefix) and fn.endswith(".json"):
@@ -297,18 +350,19 @@ def merge_meta_files(glob_dir: str, prefix: str) -> None:
             for aid, meta in data.items():
                 prev = manifest["assets"].get(aid)
                 if prev and prev.get("status") == "audited_pass" and meta.get("status") == "rendered":
-                    # Preserve audited_pass unless explicitly redone (newer mtime)
-                    if os.path.getmtime(meta["pngPath"]) <= os.path.getmtime(prev["pngPath"]) + 0.5:
-                        meta["status"] = "audited_pass"
+                    if os.path.exists(meta["pngPath"]) and os.path.exists(prev["pngPath"]):
+                        if os.path.getmtime(meta["pngPath"]) <= os.path.getmtime(prev["pngPath"]) + 0.5:
+                            meta["status"] = "audited_pass"
                 manifest["assets"][aid] = meta
                 merged += 1
-    save_manifest(manifest)
+    save_manifest(manifest, manifest_path)
     print(f"[MANIFEST] Merged {merged} entries from {glob_dir}/{prefix}*.json (total={len(manifest['assets'])})")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("cmd", choices=["sheet", "mark", "pack", "summary", "merge"])
+    parser.add_argument("--manifest", type=str, default=DEFAULT_MANIFEST)
     parser.add_argument("--lot", type=int, default=1)
     parser.add_argument("--status", type=str, default="audited_pass")
     parser.add_argument("--note", type=str, default="")
@@ -319,21 +373,21 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.cmd == "sheet":
-        generate_contact_sheets(args.lot, max_per_page=args.max_per_page)
+        generate_contact_sheets(args.lot, manifest_path=args.manifest, max_per_page=args.max_per_page)
     elif args.cmd == "mark":
-        mark_lot_status(args.lot, args.status, args.ids, args.note)
+        mark_lot_status(args.lot, args.status, args.ids, args.note, manifest_path=args.manifest)
     elif args.cmd == "pack":
-        pack_dual_tier_webp_atlases()
+        pack_dual_tier_webp_atlases(manifest_path=args.manifest)
     elif args.cmd == "merge":
-        merge_meta_files(args.dir, args.prefix)
+        merge_meta_files(args.dir, args.prefix, manifest_path=args.manifest)
     elif args.cmd == "summary":
-        m = load_manifest()
+        m = load_manifest(args.manifest)
         by_lot: dict[int, dict[str, int]] = {}
         for _, meta in m["assets"].items():
             lt = meta.get("lot", 0)
             st = meta.get("status", "pending")
             by_lot.setdefault(lt, {})[st] = by_lot.get(lt, {}).get(st, 0) + 1
-        print(json.dumps({"total": len(m["assets"]), "byLot": by_lot}, indent=2))
+        print(json.dumps({"version": m.get("version"), "total": len(m["assets"]), "byLot": by_lot}, indent=2))
 
 
 if __name__ == "__main__":

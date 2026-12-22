@@ -1,3 +1,4 @@
+import type { ArchitectBlueprint, ArchitectLayout } from '../types/architect';
 import type {
   AudioSettings,
   AutoCookFilterMode,
@@ -70,6 +71,8 @@ export interface PersistedSavePayload {
   celestialCycleSec?: number;
   autoCookEnabled?: boolean;
   autoCookFilter?: AutoCookFilterMode;
+  architectLayout?: ArchitectLayout;
+  savedBlueprints?: ArchitectBlueprint[];
   lastSavedAt: number;
 }
 
@@ -115,6 +118,8 @@ export function extractPersistedPayload(state: GameStoreState): PersistedSavePay
     celestialCycleSec: state.celestialCycleSec,
     autoCookEnabled: state.autoCookEnabled,
     autoCookFilter: state.autoCookFilter,
+    architectLayout: state.architectLayout,
+    savedBlueprints: state.savedBlueprints,
     lastSavedAt: Date.now(),
   };
 }

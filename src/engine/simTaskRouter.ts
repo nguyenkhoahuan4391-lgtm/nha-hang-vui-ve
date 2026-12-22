@@ -1,7 +1,9 @@
 import { CATALOG_MAP, getDoorSpan } from '../constants/starterData';
 import { RECIPE_MAP } from '../data/recipes';
+import type { ArchitectLayout } from '../types/architect';
 import type { FloorHazard, GridSize, PlacedFurniture, SceneAgent, TutorialStep } from '../types/game';
 import { pickRandomWalkableTile } from './agentFactory';
+import { getArchitectTile } from './architect/architectGrid';
 import { getStockedCuisineSet } from './customerReviews';
 import {
   collectFairFreeChairs, computeChairFacingTowardTable,
@@ -15,6 +17,7 @@ import {
   applyEatDurationWithTablePassive, findAvailableCounterForRecipe,
   handleStaffArrivalAtTarget, routeStaffToFurnitureList,
 } from './simStaffActions';
+import { evaluateWeatherAt } from './weather/weatherSystem';
 
 export {
   applyEatDurationWithTablePassive, computeChairFacingTowardTable,
@@ -197,12 +200,25 @@ function pickUnclaimedDirty(dirty: readonly PlacedFurniture[], agent: SceneAgent
 export function assignAgentNextTask(
   navGrid: NavigationGrid, agent: SceneAgent, allAgents: readonly SceneAgent[], gridSize: GridSize,
   furniture: readonly PlacedFurniture[], hazards: readonly FloorHazard[], cb: SimulationCallbacks,
-  toRemove: Set<string>, tutorialStep: TutorialStep
+  toRemove: Set<string>, tutorialStep: TutorialStep, architectLayout?: ArchitectLayout | null
 ): void {
   const doorGx = getDoorSpan(gridSize).leftGx;
 
   if (agent.kind === 'customer') {
     let freeChairs = collectFairFreeChairs(allAgents, furniture, gridSize);
+    // Khi trời đang Mưa (pha 25%): ưu tiên ghế trong nhà (có mái) thay vì sân vườn / vỉa hè ngoài trời
+    if (freeChairs.length > 1 && evaluateWeatherAt(Date.now()).isRaining) {
+      const isCovered = (c: PlacedFurniture) => {
+        if (architectLayout?.customized) {
+          return getArchitectTile(architectLayout, c.gx, c.gy)?.zone === 'indoor';
+        }
+        return c.gy < gridSize;
+      };
+      const indoorChairs = freeChairs.filter(isCovered);
+      if (indoorChairs.length > 0) {
+        freeChairs = [...indoorChairs, ...freeChairs.filter((c) => !isCovered(c))];
+      }
+    }
     if (agent.preferredTableUid && freeChairs.length > 1) {
       const prefChairs = freeChairs.filter((c) => findAdjacentTable(furniture, c.gx, c.gy, gridSize)?.uid === agent.preferredTableUid);
       if (prefChairs.length > 0) freeChairs = [...prefChairs, ...freeChairs.filter((c) => !prefChairs.includes(c))];

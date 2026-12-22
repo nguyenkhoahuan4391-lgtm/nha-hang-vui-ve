@@ -1,4 +1,103 @@
 import type { OrbitalAuraPresetId } from '../../types/game';
+import { type CachedCanvas, createOffscreenOrCanvas } from '../fxSpriteCache';
+
+const haloSpriteCache = new Map<string, CachedCanvas>();
+const glyphSpriteCache = new Map<string, CachedCanvas>();
+
+function getOrBakeHaloSprite(spec: AuraThemeSpec, detailed: boolean): CachedCanvas {
+  const key = `${spec.glyph}|${spec.haloMotif}|${spec.ringColor}|${detailed ? 1 : 0}`;
+  const hit = haloSpriteCache.get(key);
+  if (hit) return hit;
+  const size = 96;
+  const half = 48;
+  const r = 40;
+  const c = createOffscreenOrCanvas(size, size);
+  const g = c.getContext('2d') as CanvasRenderingContext2D | null;
+  if (g) {
+    g.translate(half, half);
+    g.fillStyle = spec.haloFill;
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = spec.ringColor;
+    g.lineWidth = 2.4;
+    g.globalAlpha = 0.56;
+    g.beginPath();
+    g.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+    g.stroke();
+    if (detailed) {
+      g.strokeStyle = spec.accent;
+      g.lineWidth = 1.6;
+      g.globalAlpha = 0.44;
+      if (spec.haloMotif === 'lotus') {
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          g.beginPath();
+          g.ellipse(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72, r * 0.21, r * 0.1, a, 0, Math.PI * 2);
+          g.stroke();
+        }
+      } else {
+        g.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          const rad = i % 2 === 0 ? r * 0.88 : r * 0.54;
+          if (i === 0) g.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        g.closePath();
+        g.stroke();
+      }
+    }
+  }
+  haloSpriteCache.set(key, c);
+  return c;
+}
+
+function getOrBakeGlyphSprite(spec: AuraThemeSpec, tintAlt: boolean): CachedCanvas {
+  const key = `${spec.glyph}|${tintAlt ? spec.secondary : spec.primary}|${spec.accent}`;
+  const hit = glyphSpriteCache.get(key);
+  if (hit) return hit;
+  const size = 28;
+  const half = 14;
+  const c = createOffscreenOrCanvas(size, size);
+  const g = c.getContext('2d') as CanvasRenderingContext2D | null;
+  if (g) {
+    g.translate(half, half);
+    g.scale(2, 2);
+    g.fillStyle = tintAlt ? spec.secondary : spec.primary;
+    g.strokeStyle = spec.accent;
+    g.lineWidth = 0.85;
+    if (spec.glyph === 'star4') {
+      g.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        const r = i % 2 === 0 ? 4.6 : 1.3;
+        if (i === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      g.closePath(); g.fill(); g.stroke();
+    } else if (spec.glyph === 'petal') {
+      g.beginPath();
+      g.moveTo(0, -3.8);
+      g.bezierCurveTo(3.4, -2.4, 3.2, 2.4, 0, 3.6);
+      g.bezierCurveTo(-3.2, 2.4, -3.4, -2.4, 0, -3.8);
+      g.fill(); g.stroke();
+    } else if (spec.glyph === 'crystal' || spec.glyph === 'ice_shard') {
+      const h = spec.glyph === 'ice_shard' ? 4.8 : 4.1;
+      g.beginPath(); g.moveTo(0, -h); g.lineTo(2.3, 0); g.lineTo(0, h); g.lineTo(-2.3, 0); g.closePath();
+      g.fill(); g.stroke();
+    } else if (spec.glyph === 'stardust') {
+      g.beginPath(); g.arc(0, 0, 2.2, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = spec.primary;
+      g.beginPath(); g.moveTo(-4.1, 0); g.lineTo(4.1, 0); g.moveTo(0, -4.1); g.lineTo(0, 4.1); g.stroke();
+    } else {
+      g.beginPath(); g.moveTo(0, -4.4); g.quadraticCurveTo(2.8, 0, 0, 3.6); g.quadraticCurveTo(-2.8, 0, 0, -4.4);
+      g.fill(); g.stroke();
+    }
+  }
+  glyphSpriteCache.set(key, c);
+  return c;
+}
 
 // ============================================================================
 // CẤU HÌNH 6 PRESET HÀO QUANG BAY 2.5D & HÌNH VẼ VECTOR CANVAS 2D (TÁCH < 350)
@@ -79,46 +178,13 @@ export function drawGroundHaloVector(
   timeSec: number,
   compactOrFar: boolean
 ): void {
+  const sprite = getOrBakeHaloSprite(spec, !compactOrFar);
   ctx.save();
   ctx.translate(cx, footY);
   ctx.scale(1, 0.5);
-
-  ctx.fillStyle = spec.haloFill;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.fill();
-
   ctx.rotate(timeSec * 0.42);
-  ctx.strokeStyle = spec.ringColor;
-  ctx.lineWidth = 1.6;
-  ctx.globalAlpha = 0.52;
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.94, 0, Math.PI * 2);
-  ctx.stroke();
-
-  if (!compactOrFar) {
-    ctx.strokeStyle = spec.accent;
-    ctx.lineWidth = 1.15;
-    ctx.globalAlpha = 0.42;
-    if (spec.haloMotif === 'lotus') {
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        ctx.beginPath();
-        ctx.ellipse(Math.cos(a) * radius * 0.72, Math.sin(a) * radius * 0.72, radius * 0.21, radius * 0.1, a, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    } else {
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        const r = i % 2 === 0 ? radius * 0.88 : radius * 0.54;
-        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      ctx.closePath();
-      ctx.stroke();
-    }
-  }
+  const drawR = radius * 1.15;
+  ctx.drawImage(sprite, -drawR, -drawR, drawR * 2, drawR * 2);
   ctx.restore();
 }
 
@@ -226,67 +292,10 @@ export function drawOrbitalParticleGlyph(
   p: PooledOrbitalParticle
 ): void {
   if (p.alpha <= 0.04) return;
-  const s = p.scale;
-  ctx.save();
-  ctx.globalAlpha = Math.min(0.92, p.alpha);
-  ctx.translate(p.x, p.y);
-  ctx.fillStyle = p.tintAlt ? spec.secondary : spec.primary;
-  ctx.strokeStyle = spec.accent;
-  ctx.lineWidth = 0.85;
-
-  if (spec.glyph === 'star4') {
-    const rO = 4.6 * s;
-    const rI = 1.3 * s;
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      const r = i % 2 === 0 ? rO : rI;
-      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (spec.glyph === 'petal') {
-    ctx.rotate(p.rot);
-    ctx.beginPath();
-    ctx.moveTo(0, -3.8 * s);
-    ctx.bezierCurveTo(3.4 * s, -2.4 * s, 3.2 * s, 2.4 * s, 0, 3.6 * s);
-    ctx.bezierCurveTo(-3.2 * s, 2.4 * s, -3.4 * s, -2.4 * s, 0, -3.8 * s);
-    ctx.fill();
-    ctx.stroke();
-  } else if (spec.glyph === 'crystal' || spec.glyph === 'ice_shard') {
-    ctx.rotate(p.rot * 0.5);
-    const h = (spec.glyph === 'ice_shard' ? 4.8 : 4.1) * s;
-    const w = 2.3 * s;
-    ctx.beginPath();
-    ctx.moveTo(0, -h);
-    ctx.lineTo(w, 0);
-    ctx.lineTo(0, h);
-    ctx.lineTo(-w, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (spec.glyph === 'stardust') {
-    const r = 2.2 * s;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = spec.primary;
-    ctx.beginPath();
-    ctx.moveTo(-r * 1.9, 0);
-    ctx.lineTo(r * 1.9, 0);
-    ctx.moveTo(0, -r * 1.9);
-    ctx.lineTo(0, r * 1.9);
-    ctx.stroke();
-  } else {
-    ctx.rotate(Math.sin(p.rot) * 0.45);
-    ctx.beginPath();
-    ctx.moveTo(0, -4.4 * s);
-    ctx.quadraticCurveTo(2.8 * s, 0, 0, 3.6 * s);
-    ctx.quadraticCurveTo(-2.8 * s, 0, 0, -4.4 * s);
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.restore();
+  const sprite = getOrBakeGlyphSprite(spec, p.tintAlt);
+  const drawSize = 14 * p.scale;
+  const prevAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = prevAlpha * Math.min(0.92, p.alpha);
+  ctx.drawImage(sprite, Math.round(p.x - drawSize * 0.5), Math.round(p.y - drawSize * 0.5), drawSize, drawSize);
+  ctx.globalAlpha = prevAlpha;
 }

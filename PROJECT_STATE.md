@@ -1,9 +1,9 @@
-# PROJECT STATE — Nhà Hàng Vui Vẻ v3.0.0 (`D:\Projects\NhaHangVuiVe`)
+# PROJECT STATE — Nhà Hàng Vui Vẻ v3.1.0 (`D:\Projects\NhaHangVuiVe`)
 
 - **GitHub Repo:** https://github.com/nguyenkhoahuan4391-lgtm/nha-hang-vui-ve
 - **Live GitHub Pages:** https://nguyenkhoahuan4391-lgtm.github.io/nha-hang-vui-ve/
 - **Sổ Cái Cân Bằng Hòm (Anti-Power-Creep & Luật Tier `+5.000 Xu`):** `D:\Projects\NhaHangVuiVe\GACHA_LEDGER.md`
-- **Checkpoint Manifest Tài Sản Blender Cycles v3.0.0:** `D:\Projects\NhaHangVuiVe\assets\v3\v3_asset_manifest.json` (`1.260/1.260 audited_pass`)
+- **Checkpoint Manifest Tài Sản Blender Cycles AgX v3.1.0:** `D:\Projects\NhaHangVuiVe\assets\v3\v31_asset_manifest.json` (`1.280/1.280 audited_pass`, `327` 3D `FoodSocket` anchors)
 
 ## Quy Tắc Cố Định Dự Án (Bắt Buộc Cho Mọi Phiên Bản Sau)
 - **Cập nhật Bảng Tin Màn Hình Chào (`src/data/releaseNotes.ts`):** Mọi bản cập nhật về sau **BẮT BUỘC** cập nhật đủ cả 3 trường trong `LATEST_RELEASE`: `version` (vd. `'v3.0.0'`), `date` (định dạng `DD/MM/YYYY` theo ngày phát hành thực tế), và `changes: string[]` (danh sách thay đổi ngắn gọn, dễ đọc), đồng bộ `version` trong `package.json`.
@@ -13,9 +13,28 @@
 - **Quy tắc Asset Pipeline Blender Cycles v3.0.0 (`scripts/v3/`):** Toàn bộ file `.blend`, PNG render gốc, Contact Sheet audit và `catalog_dump.json` nằm trên ổ `D:` và được `.gitignore` loại khỏi Git; chỉ commit `assets/v3/v3_asset_manifest.json` và `public/assets/v3/` (`atlases.json` + `high/*.webp` + `medium/*.webp`).
 - **Kỷ luật mã nguồn:** Mọi file trong `src/` `< 350` dòng, `0 any`, không viết tắt, toàn bộ cache/build đặt trên ổ `D:`.
 
-## Trạng thái Phiên bản v3.0.0 (HOÀN THÀNH 100% — 22/12/2026)
+## Trạng thái Phiên bản v3.1.0 (HOÀN THÀNH 100% — 22/12/2026)
 
-- **[HOÀN THÀNH] Major Visual Overhaul v3.0.0 — Đại Tu 100% Đồ Họa Pre-rendered 2.5D Vẽ Tay Bằng Blender Cycles (Phong Cách C: Cozy Toy Diorama + Gouache Brush + Viền Mảnh `#3D281E`), Hệ Thống Thời Tiết Tự Động 75% Nắng / 25% Mưa & Tùy Chọn Chất Lượng `Medium` / `High`:**
+- **[HOÀN THÀNH] Major Upgrade v3.1.0 — Đại Tu Chất Lượng Texture Blender Cycles `AgX - Medium High Contrast` (512–768px + Compositor 3 Kênh), Khắc Phục Triệt Để 3 Lỗi Hình Ảnh, Tối Ưu Khóa Cứng 60 FPS Toàn Cảnh `46×46` (20 NV) & Chế Độ Kiến Trúc Sư (`+1` Nền Giật Cấp, Cầu Thang 3 Bậc, 5 Bản Vẽ):**
+  - **Pipeline Blender 4.2.3 LTS Headless `AgX` + Compositor 3 Kênh (`scripts/v3/`, `assets/v3/v31_asset_manifest.json`, `public/assets/v3/`):**
+    - Cấu hình lại `master_studio.blend` chuẩn **`AgX` + `AgX - Medium High Contrast`**, ánh sáng World gọn trong, Compositor `Denoise` nối đủ 3 kênh **`Image` + `Denoising Albedo` + `Denoising Normal` (`ACCURATE`)**, tách riêng nét mực **`Freestyle` `#2E1C14`** ghép sau khử nhiễu (`AlphaOver`) giữ 100% vân gỗ `NG_WoodPlankPBR`, gân đá `NG_StoneMarblePBR`, kính tủ trưng bày trong suốt sáng (open-front crystal showcase + porcelain deck) và đường nét sắc như in.
+    - Render & duyệt thị giác qua Contact Sheet đủ **6 Lô — `1.280/1.280` sprite đạt `audited_pass` (`100%`)**: Lô 1 Kiến trúc + Quay Hòm đồng nhất + toàn bộ khối Kiến trúc sư (`90`), Lô 2 Chibi `320×384px` (`368`), Lô 3 Toàn bộ `164` nội thất `448–768px` kèm `327` tọa độ `FoodSocket` 3D (`518`), Lô 4 Toàn bộ `270` món ăn `320px` (`270`), Lô 5 `6` Quà Bạch Kim `512–768px` 56-sample (`18`), Lô 6 `16` Icon bản đồ/UI (`16`).
+    - Hạ mẫu **Lanczos + RGB-only Unsharp Mask** (`radius=0.8, percent=60` cho `High 2x`; `radius=0.6, percent=35` cho `Medium 1x`) đóng gói thành **20 Dual-Tier WebP Atlases** (`public/assets/v3/atlases.json` v3.1.0: **`High 2x = 16.75 MB`**, **`Medium 1x = 4.69 MB`**, **`327 foodAnchors`**).
+  - **Khắc phục triệt để 3 lỗi hình ảnh của v3.0.0 (`weatherSystem.ts`, `seasonalAtmosphereRenderer.ts`, `wallRenderer.ts`, `furnitureOverlays.ts`, `gachaBoothRenderer.ts`, `streetRenderer.ts`):**
+    1. *Hết sạch mờ sương trời Nắng:* Xóa hoàn toàn lớp phủ trắng/vàng nắng (`sunbeams` wash, `def.overlayTint`, floor haze) và làm tròn tọa độ `Math.round` khi blit sprite.
+    2. *Khóa cứng 3D `FoodSocket` & bỏ kính xanh 2D cũ:* Neo đĩa 100% theo `foodAnchors` xuất trực tiếp từ `world_to_camera_view`, bóng tiếp xúc mềm elip bằng sprite cache, gỡ bỏ lớp kính xanh 2D cũ và đặt nhãn `×N` gọn ở đáy tủ không che thức ăn.
+    3. *Gian hàng Quay Hòm 1 lớp đồng nhất 3D:* Gỡ bỏ bục bầu dục 2D, vòng phát sáng và dây đèn/cành thông 2D đè lên tường/phố Blender 3D.
+  - **Đại tu hiệu năng Canvas 2D khóa cứng `60.0 FPS` (`staticLayerCache.ts`, `v3AtlasLoader.ts`, `fxSpriteCache.ts`, `orbitalAuraShapes.ts`, `furnitureRenderer.ts`, `characterRenderer.ts`, `GameCanvas.tsx`):**
+    - Bake toàn bộ lớp tĩnh (sàn, tường, bậc nền `+1`, cầu thang, phố) vào **1 `ImageBitmap` duy nhất** (`1` lệnh `drawImage/frame`), pre-decode WebP Atlas sang **`ImageBitmap`**, loại bỏ `OffscreenCanvas` cross-context stall trên Windows D3D11, bỏ `drawGachaLuxurySurfaceMotif` vector 2D thừa trên đồ Blender 3D, pre-bake sprite hào quang & bóng tiếp xúc (giảm từ `293 fills / 178 strokes` xuống **`4 fills / 0 strokes`** mỗi frame, `0 ctx.filter`, `0 shadowBlur`).
+    - Đo live Chrome DevTools với **`20/20` nhân viên trên mặt bằng cực đại `46×46`**: **`60.0 FPS`** (`High` Play Zoom `1280×720` — tăng từ `56.5`), **`59.7 FPS`** (`High` Toàn cảnh `46×46` — tăng **`+49.3%`** từ `40.0`), **`60.0 FPS`** (`Medium` Toàn cảnh `46×46` — tăng từ `51.2`), **`60.0 FPS`** (Mobile Landscape `844×390` ở mức `High 2x`).
+  - **Chế độ Kiến trúc sư (`Architect Mode`) & Nền giật cấp `+1` + Cầu thang 3 bậc (`src/types/architect.ts`, `src/engine/architect/*`, `src/store/architectActions.ts`, `src/components/architect/*`, `astarKernel.ts`, `pathfinding.ts`, `sceneSimulation.ts`, `simTaskRouter.ts`):**
+    - Khuôn viên thiết kế tự do `28×28` gắn ngân sách ô theo mốc mở rộng, **xóa ô 100% miễn phí (`0đ`) hoàn quỹ ô**, phân khu Trong nhà / Sân vườn tự sinh hàng rào (ưu tiên bàn trong nhà khi trời mưa `25%`) / Nhà bếp, Cọ gạch & Đổ vùng Flood-Fill đa vật liệu, Vách ngăn / Vách lửng / Vách kính / Cửa vòm / Cửa sổ / Cửa chính kèm Smart Cutaway.
+    - **Nền giật cấp `+1` (`16px`)** với bậc đế Đá chẻ / Gỗ trầm và **Cầu thang 3 bậc 4 hướng** (Gỗ/Đá): A* bắt buộc chuyển cao độ `0 <-> 1` duy nhất qua cầu thang, Chibi nội suy `zOffset` mượt khi bước lên/xuống bậc thang; **Blueprint Validator** tô đỏ nhấp nháy & báo lỗi tiếng Việt rõ ràng nếu thiếu cửa chính/vượt quỹ ô/cô lập nền `+1`; lưu tối đa **5 Bản vẽ (`savedBlueprints`)** bền vững trong `localStorage` & Save `.json` (`SAVE_SCHEMA_VERSION = 7`, auto-migrate 100% từ Save v6 `v3.0.0` trở xuống).
+  - **Nghiệm thu toàn dự án:** `npx tsc --noEmit` (`0 Error`), `npm run validate` (`PASS 100%`), `npm run build` (`0 Error`), `0` file `src/` `>= 350` dòng, `0 any`, `0 Error / 0 Warning Console`, đủ 6 ảnh nghiệm thu live.
+
+## Lịch Sử Các Bản Trước (Đã Hoàn Thành & Giữ Nguyên)
+
+- **[HOÀN THÀNH] Major Visual Overhaul v3.0.0 (22/12/2026) — Đại Tu 100% Đồ Họa Pre-rendered 2.5D Vẽ Tay Bằng Blender Cycles (Phong Cách C: Cozy Toy Diorama + Gouache Brush + Viền Mảnh `#3D281E`), Hệ Thống Thời Tiết Tự Động 75% Nắng / 25% Mưa & Tùy Chọn Chất Lượng `Medium` / `High`:**
   - **Pipeline Blender 4.2.3 LTS Headless Cycles + OIDN & Checkpoint Audit 6 Lô (`scripts/v3/`, `assets/v3/v3_asset_manifest.json`, `public/assets/v3/`):**
     - Khóa Master Studio Scene (`master_studio.blend`) chuẩn camera trực giao Isometric `2:1` (`88×44px`), shader cọ gouache `NG_HandPaintedBrush`, nét viền ấm `#3D281E` Freestyle (`use_smoothness=False`, mặt phẳng giữ flat-shaded triệt tiêu nét chéo).
     - Hoàn tất render & duyệt thị giác qua Contact Sheet đủ **6 Lô — `1.260/1.260` sprite đạt `audited_pass` (`100%`)**: Lô 1 Kiến trúc (`70`, redo `5` mẫu cây/vỉa hè/sàn biển), Lô 2 Nhân vật Chibi tỉ lệ đầu to `1:2.1` (`368`, redo `32` mẫu sửa tóc xuyên nón lá & mũ lưỡi trai), Lô 3 Toàn bộ `164` nội thất 4 góc xoay (`518`, sửa trục tay vịn ghế T4 & redo `9` mẫu Mekong/Harp/Piñata), Lô 4 Toàn bộ `270` món ăn 3D (`270`), Lô 5 `6` Quà Bạch Kim `96-sample` (`18`) và Lô 6 `16` Icon bản đồ/bẫy (`16`, redo `4` icon hướng camera).

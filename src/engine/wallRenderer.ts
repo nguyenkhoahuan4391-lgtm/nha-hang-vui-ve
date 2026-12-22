@@ -6,7 +6,7 @@ import { gridToWorld, WALL_HEIGHT } from './isoMath';
 import { drawKitchenBackWallExtension } from './kitchenRenderer';
 import { drawSeasonalWallStaticDecor } from './seasonalAtmosphereRenderer';
 import { drawExtrudedSignboard3D, drawRecessedWindow3D } from './wallFixturesRenderer';
-import { drawWallWainscotingPanels, drawWinterWallSnowCaps } from './wallSeasonArt';
+import { drawWallWainscotingPanels } from './wallSeasonArt';
 
 // ============================================================================
 // TƯỜNG HẬU 2.5D CÓ ĐỘ DÀY KHỐI THẬT (TOP CAP, CỘT TRỤ GÓC, LEN CHÂN TƯỜNG & AO)
@@ -135,9 +135,6 @@ export function drawVolumetricBackWalls(
   if (!drawV3Sprite(ctx, 'arch_corner_pillar', pKitchenSplit.wx, pKitchenSplit.wy)) drawCornerPillar3D(ctx, gridSize - wt * 0.5, -wt, wt, H + 4, wallItem);
   if (!drawV3Sprite(ctx, 'arch_corner_pillar', pKitchenEnd.wx, pKitchenEnd.wy)) drawCornerPillar3D(ctx, gridSize + KITCHEN_DEPTH - wt, -wt, wt, H + 4, wallItem);
 
-  if (seasonId === 'christmas') {
-    drawWinterWallSnowCaps(ctx, gridSize, wt);
-  }
   drawSeasonalWallStaticDecor(ctx, gridSize, seasonId);
 
   ctx.restore();
@@ -146,7 +143,7 @@ export function drawVolumetricBackWalls(
 export function drawWallAmbientOcclusion(
   ctx: CanvasRenderingContext2D,
   gridSize: GridSize,
-  seasonId: SeasonId | null = null
+  _seasonId: SeasonId | null = null
 ): void {
   const apex = gridToWorld(0, 0);
   const leftEnd = gridToWorld(0, gridSize);
@@ -192,47 +189,7 @@ export function drawWallAmbientOcclusion(
   ctx.ellipse(apex.wx, apex.wy + 10, 52, 26, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Ánh nắng xiên dịu rõ nét hắt từ các ô cửa sổ tường trái xuống sàn quán
-  drawWindowSunlightShafts(ctx, gridSize, seasonId);
   ctx.restore();
-}
-
-function drawWindowSunlightShafts(
-  ctx: CanvasRenderingContext2D,
-  gridSize: GridSize,
-  seasonId: SeasonId | null
-): void {
-  const beamColor =
-    seasonId === 'halloween'
-      ? 'rgba(216, 180, 254, 0.14)'
-      : seasonId === 'christmas'
-        ? 'rgba(255, 250, 225, 0.22)'
-        : seasonId === 'valentine'
-          ? 'rgba(255, 228, 230, 0.20)'
-          : 'rgba(255, 246, 198, 0.24)';
-  const winPositions = gridSize === 8 ? [1.4, 5.15] : [];
-  if (gridSize !== 8) {
-    for (let pos = 1.4; pos <= gridSize - 2.3; pos += 3.6) winPositions.push(pos);
-  }
-  const span = 1.24;
-  for (const gy of winPositions) {
-    const p1 = gridToWorld(0.06, gy + 0.04);
-    const p2 = gridToWorld(0.06, gy + span - 0.04);
-    const d1 = gridToWorld(2.95, gy + 0.52);
-    const d2 = gridToWorld(2.95, gy + span + 0.42);
-    const grad = ctx.createLinearGradient(p1.wx, p1.wy, d2.wx, d2.wy);
-    grad.addColorStop(0, beamColor);
-    grad.addColorStop(0.55, beamColor.replace(/0\.\d+\)/, '0.09)'));
-    grad.addColorStop(1, 'rgba(255, 248, 210, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(p1.wx, p1.wy);
-    ctx.lineTo(p2.wx, p2.wy);
-    ctx.lineTo(d2.wx, d2.wy);
-    ctx.lineTo(d1.wx, d1.wy);
-    ctx.closePath();
-    ctx.fill();
-  }
 }
 
 function drawVolumetricBaseboard(

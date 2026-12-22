@@ -109,6 +109,8 @@ export function renderSceneAgent(
   orbitalAuraQuality: OrbitalAuraQuality = 'high'
 ): void {
   const world = tileCenterToWorld(agent.gx + offsetGx, agent.gy + offsetGy);
+  const elevY = agent.zOffset ?? 0;
+  const groundY = world.wy - elevY;
   const isWalking = agent.state === 'walking' || agent.state === 'leaving';
   const isSitting = agent.state === 'sitting' || agent.state === 'eating';
   const bobY = isWalking
@@ -118,7 +120,7 @@ export function renderSceneAgent(
   const sitOffset = isSitting ? (seatAnchor ? seatAnchor.dy : 5) : 0;
 
   const baseX = world.wx + sitDx;
-  const baseY = world.wy + sitOffset;
+  const baseY = groundY + sitOffset;
   const bodyY = baseY - 14 - bobY;
 
   ctx.save();
@@ -129,32 +131,26 @@ export function renderSceneAgent(
       : null;
 
   if (orbitalAuraPreset && orbitalAuraQuality !== 'off') {
-    // Lớp 1 & 2 Hào Quang 2.5D Hàng Rong HD: Ground Halo + Back-Layer (vẽ TRƯỚC nhân vật)
     drawOrbitalAuraGroundAndBack(
       ctx,
       orbitalAuraPreset,
       baseX,
-      world.wy + 4,
+      groundY + 4,
       bodyY,
       timeSec,
       camZoom,
       orbitalAuraQuality
     );
   } else if (staffAuraTier) {
-    // Nhân viên Độc quyền (18 Hòm & Thành tựu): Vòng hào quang xoay Luxury kiểu Hàng Rong
-    drawExclusiveStaffLuxuryAura(ctx, staffAuraTier, baseX, world.wy + 4, timeSec);
+    drawExclusiveStaffLuxuryAura(ctx, staffAuraTier, baseX, groundY + 4, timeSec);
   } else {
-    // Nhân viên Shop thường & Chủ quán: Vòng chân Isometric bán trong suốt dịu (0 vẽ cho khách)
-    drawSubtleStaffFootRing(ctx, agent, baseX, world.wy + 4);
+    drawSubtleStaffFootRing(ctx, agent, baseX, groundY + 4);
     if (agent.kind === 'owner') {
-      drawRadialSprite(ctx, getRarityAuraSprite('owner'), baseX, world.wy + 4, 19, 9.5);
+      drawRadialSprite(ctx, getRarityAuraSprite('owner'), baseX, groundY + 4, 19, 9.5);
     } else if (agent.isNobleCustomer) {
-      drawRadialSprite(ctx, getRarityAuraSprite('blue'), baseX, world.wy + 4, 21, 10.5);
+      drawRadialSprite(ctx, getRarityAuraSprite('blue'), baseX, groundY + 4, 21, 10.5);
     }
   }
-
-  const shR = isSitting ? 12.5 : 15.5;
-  drawRadialSprite(ctx, getCharacterShadowSprite(), baseX, world.wy + 4, shR, shR * 0.48);
 
   const facingRight = agent.facing === 0 || agent.facing === 3;
   const isRearAngle = agent.facing === 2 || agent.facing === 3;
@@ -175,6 +171,8 @@ export function renderSceneAgent(
   }
   const drewV3Chibi = drawV3Sprite(ctx, v3ChibiId, baseX, baseY - bobY + (isSitting ? 4 : 3), 0.96);
   if (!drewV3Chibi) {
+    const shR = isSitting ? 12.5 : 15.5;
+    drawRadialSprite(ctx, getCharacterShadowSprite(), baseX, groundY + 4, shR, shR * 0.48);
     ctx.fillStyle = '#4A2E1B';
     ctx.beginPath();
     ctx.ellipse(baseX - 4.5 + stride * 0.6, baseY - 2, 4, 2.8, 0, 0, Math.PI * 2);
@@ -190,27 +188,24 @@ export function renderSceneAgent(
   if (walkTilt !== 0) ctx.restore();
 
   if (orbitalAuraPreset && orbitalAuraQuality !== 'off') {
-    // Lớp 3 Hào Quang 2.5D Hàng Rong HD: Front-Layer (vẽ SAU nhân vật, giữ rõ khuôn mặt)
-    drawOrbitalAuraFront(ctx, orbitalAuraPreset, baseX, world.wy + 4, timeSec, camZoom, orbitalAuraQuality);
+    drawOrbitalAuraFront(ctx, orbitalAuraPreset, baseX, groundY + 4, timeSec, camZoom, orbitalAuraQuality);
   }
 
   if (agent.kind === 'owner') {
     drawCachedOwnerNameplate(ctx, baseX, headY - 29, agent.name);
   }
 
-  // Bong bóng chờ 30s / Emote pop-up nhẹ -> nhường nhau gọn gàng
   const drewOverlay = drawAgentEmoteOverlay(ctx, agent, baseX, headY, nowMs);
   if (!drewOverlay && agent.bubble) {
     const bubbleY = agent.kind === 'owner' ? headY - 49 : headY - 33;
     drawMoodBubble(ctx, baseX, bubbleY, agent.bubble, timeSec);
   }
 
-  // Lớp 3 nhận diện NV: Micro role badge + thanh thể lực < 40%
   drawStaffMicroHud(
     ctx,
     agent,
     baseX,
-    world.wy + 4,
+    groundY + 4,
     headY,
     drewOverlay || Boolean(agent.bubble),
     camZoom

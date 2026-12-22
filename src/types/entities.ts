@@ -136,6 +136,8 @@ export interface SceneAgent {
   animPhase: number;
   stamina: number;
   carryingColor?: string;
+  /** Độ cao nội suy mượt khi leo cầu thang giữa nền 0 và nền giật cấp +1 (0..16px) */
+  zOffset?: number;
 }
 
 export interface FloatingText {
