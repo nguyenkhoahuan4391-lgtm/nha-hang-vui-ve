@@ -1,4 +1,5 @@
 import type { AudioSettings, SeasonId } from '../types/game';
+import { rainAudioEngine } from './weather/rainAudio';
 
 // ============================================================================
 // HỆ THỐNG ÂM THANH V2.2.3: NHẠC NỀN MP3 HÀNG RONG + SFX WEB AUDIO SẮC NÉT
@@ -92,6 +93,7 @@ class WebAudioEngine {
 
   public syncSettings(next: AudioSettings): void {
     this.settings = next;
+    rainAudioEngine.syncMasterAudio(next.sfxEnabled, next.sfxVolume);
     if (!next.bgmEnabled || this.getTargetBgmVolume() <= 0.002) {
       this.stopBgmLoop();
       return;
@@ -118,6 +120,8 @@ class WebAudioEngine {
       if (this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
+      rainAudioEngine.unlockWithContext(this.ctx);
+      rainAudioEngine.syncMasterAudio(this.settings.sfxEnabled, this.settings.sfxVolume);
     }
     this.unlocked = true;
     if (this.settings.bgmEnabled && (typeof document === 'undefined' || !document.hidden)) {

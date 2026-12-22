@@ -4,8 +4,17 @@ import { createDefaultHardTrackers } from '../data/hardAchievements';
 import { createInitialStaffRoster, DEFAULT_OWNER_PROFILE } from '../data/staffCandidates';
 import { soundEngine } from '../engine/audio';
 import { simulateOfflineProgress } from '../engine/cookingEngine';
+import { detectRecommendedGraphicsQuality } from '../engine/graphics/qualityPreset';
+import { setV3AtlasQualityTier } from '../engine/graphics/v3AtlasLoader';
 import { getActiveRealSeason } from '../engine/seasonEngine';
-import type { AudioSettings, ConsumableId, GridSize, OrbitalAuraQuality, TutorialStep } from '../types/game';
+import type {
+  AudioSettings,
+  ConsumableId,
+  GraphicsQualityPreset,
+  GridSize,
+  OrbitalAuraQuality,
+  TutorialStep,
+} from '../types/game';
 import { enforceActiveStaffCap, migrateStaffRosterWithSalaries } from './financeAndPayroll';
 import { migrateLegacyStovesToKitchen } from './kitchenMigration';
 import {
@@ -44,14 +53,17 @@ export {
 // ============================================================================
 
 export function createFreshGameState(nowMs: number = Date.now()): GameStoreState {
+  const recommendedGfx = detectRecommendedGraphicsQuality();
   const defaultAudio: AudioSettings = {
     bgmEnabled: true,
     sfxEnabled: true,
     bgmVolume: 0.42,
     sfxVolume: 0.65,
     orientationHintEnabled: true,
-    orbitalAuraQuality: 'high',
+    orbitalAuraQuality: recommendedGfx === 'high' ? 'high' : 'compact',
+    graphicsQuality: recommendedGfx,
   };
+  setV3AtlasQualityTier(recommendedGfx);
   soundEngine.syncSettings(defaultAudio);
   soundEngine.setSeasonTheme(getActiveRealSeason(new Date(nowMs)));
 
@@ -179,7 +191,16 @@ export function applyPersistedPayloadToState(
   const rawQuality = parsed.audio?.orbitalAuraQuality;
   const validQuality: OrbitalAuraQuality =
     rawQuality === 'high' || rawQuality === 'compact' || rawQuality === 'off' ? rawQuality : 'high';
-  const audio: AudioSettings = { ...base.audio, ...(parsed.audio ?? {}), orbitalAuraQuality: validQuality };
+  const rawGfx = parsed.audio?.graphicsQuality;
+  const validGfx: GraphicsQualityPreset =
+    rawGfx === 'medium' || rawGfx === 'high' ? rawGfx : detectRecommendedGraphicsQuality();
+  const audio: AudioSettings = {
+    ...base.audio,
+    ...(parsed.audio ?? {}),
+    orbitalAuraQuality: validQuality,
+    graphicsQuality: validGfx,
+  };
+  setV3AtlasQualityTier(validGfx);
   soundEngine.syncSettings(audio);
   soundEngine.setSeasonTheme(getActiveRealSeason(new Date(nowMs)));
 

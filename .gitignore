@@ -31,3 +31,13 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# v3.0.0 Blender source files, raw PNG renders & audit contact sheets (keep manifest & public WebP atlases)
+*.blend
+*.blend1
+assets/v3/blender/
+assets/v3/renders/
+assets/v3/audit/
+assets/v3/catalog_dump.json
+__pycache__/
+*.pyc

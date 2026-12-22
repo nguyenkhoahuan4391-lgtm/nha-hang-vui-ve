@@ -51,6 +51,8 @@ export type OrbitalAuraPresetId =
 
 export type OrbitalAuraQuality = 'high' | 'compact' | 'off';
 
+export type GraphicsQualityPreset = 'medium' | 'high';
+
 export interface HardAchievementTrackers {
   twentyDishHoldSec: number;
   twentyDishBestSec: number;

@@ -8,6 +8,7 @@ import type { FloatingText, FurnitureCatalogItem, PlacedFurniture } from '../typ
 import { ART_PALETTE, strokeHandDrawn } from './artPalette';
 import { drawDishOnWorldSurface } from './dishRenderer';
 import { drawCachedGoldenBellBadge, drawCachedStatusBubble } from './fxSpriteCache';
+import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W, tileCenterToWorld } from './isoMath';
 
 // Cache chuỗi đồng hồ theo giây nguyên + blit pill cache -> 0 fillText trong vòng lặp 60 FPS
@@ -33,7 +34,8 @@ export function renderFurnitureGameplayOverlay(
   nowMs: number,
   timeSec: number,
   isHovered = false,
-  isSeoulSpotlight = false
+  isSeoulSpotlight = false,
+  enableFoodSteam = true
 ): void {
   const topOrigin = gridToWorld(placed.gx, placed.gy);
 
@@ -51,7 +53,7 @@ export function renderFurnitureGameplayOverlay(
     const { spanX, spanY } = getRotatedSpan(catalog.width, catalog.depth, placed.rotation);
     const tableCx = topOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
     const tableCy = topOrigin.wy + (spanX + spanY - 2) * (HALF_H * 0.5);
-    renderTableOverlay(ctx, tableCx, tableCy, placed, spanX, spanY, timeSec);
+    renderTableOverlay(ctx, tableCx, tableCy, placed, spanX, spanY, timeSec, enableFoodSteam);
   }
 }
 
@@ -213,7 +215,8 @@ function renderTableOverlay(
   placed: PlacedFurniture,
   spanX: number,
   spanY: number,
-  timeSec: number
+  timeSec: number,
+  enableFoodSteam = true
 ): void {
   const dishes = placed.activeDishes ?? [];
   if (dishes.length > 0) {
@@ -223,17 +226,17 @@ function renderTableOverlay(
       const rec = RECIPE_MAP.get(shown[i].recipeId);
       if (!rec) continue;
       const [ox, oy] = offsets[i];
-      // Bóng đĩa tiếp xúc mềm + hơi ấm nhẹ bay lên từ đĩa món nóng trên bàn
+      // Bóng đĩa tiếp xúc mềm + hơi ấm nhẹ bay lên từ đĩa món nóng trên bàn (bật ở mức High)
       ctx.fillStyle = 'rgba(58, 33, 16, 0.22)';
       ctx.beginPath();
       ctx.ellipse(wx + ox, wy + oy + size * 0.22, size * 0.38, size * 0.18, 0, 0, Math.PI * 2);
       ctx.fill();
       drawDishOnWorldSurface(ctx, rec, wx + ox, wy + oy, size, false);
-      if (rec.visual.steamLevel > 0) {
+      if (enableFoodSteam && rec.visual.steamLevel > 0) {
         const sp = (timeSec * 0.7 + i * 0.37) % 1;
         const prevA = ctx.globalAlpha;
         ctx.fillStyle = '#FFFCF5';
-        ctx.globalAlpha = prevA * Math.sin(sp * Math.PI) * 0.4;
+        ctx.globalAlpha = prevA * Math.sin(sp * Math.PI) * 0.42;
         ctx.beginPath();
         ctx.arc(wx + ox + Math.sin(timeSec * 2 + i) * 2.5, wy + oy - 7 - sp * 11, 2.2 + sp * 1.8, 0, Math.PI * 2);
         ctx.fill();
@@ -247,28 +250,17 @@ function renderTableOverlay(
   if (dirty > 0) {
     ctx.save();
     const stackCount = Math.min(4, dirty);
-    for (let i = 0; i < stackCount; i++) {
-      ctx.fillStyle = i === stackCount - 1 ? '#F8FAFC' : '#E2E8F0';
-      ctx.beginPath();
-      ctx.ellipse(wx, wy - 3 - i * 2.8, 10.2, 5.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      strokeHandDrawn(ctx, 1.35, ART_PALETTE.outlineDark);
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.ellipse(wx, wy - 3 - i * 2.8, 6.2, 3, 0, 0, Math.PI * 2);
-      ctx.stroke();
+    if (!drawV3Sprite(ctx, 'ui_dirty_plates', wx, wy + 2, 0.56)) {
+      for (let i = 0; i < stackCount; i++) {
+        ctx.fillStyle = i === stackCount - 1 ? '#F8FAFC' : '#E2E8F0';
+        ctx.beginPath();
+        ctx.ellipse(wx, wy - 3 - i * 2.8, 10.2, 5.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        strokeHandDrawn(ctx, 1.35, ART_PALETTE.outlineDark);
+      }
     }
     const bob = Math.sin(timeSec * 5 + placed.gx) * 1.6;
-    drawStatusBubble(
-      ctx,
-      wx,
-      wy - 17 - stackCount * 1.4 + bob,
-      `Dọn ×${dirty}`,
-      '#E0F2FE',
-      '#0369A1',
-      '#0284C7'
-    );
+    drawStatusBubble(ctx, wx, wy - 17 - stackCount * 1.4 + bob, `Dọn ×${dirty}`, '#E0F2FE', '#0369A1', '#0284C7');
     ctx.restore();
   }
 }

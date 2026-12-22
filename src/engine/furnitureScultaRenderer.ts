@@ -5,9 +5,7 @@ import { FURN_ANCHOR_X, FURN_ANCHOR_Y } from './furnitureCoreShapes';
 import { drawRadialSprite, getFurnitureShadowSprite } from './fxSpriteCache';
 import { getRotatedSpan, HALF_H, HALF_W } from './isoMath';
 
-// ============================================================================
-// BỘ NẠP & CACHE SPRITE SVG ISOMETRIC XUẤT TỪ SCULTA-3D (60 FPS + FALLBACK AN TOÀN)
-// ============================================================================
+// Bộ nạp & cache sprite SVG Isometric từ Sculta-3D (fallback an toàn khi chưa nạp Atlas v3)
 
 export const SCULTA_SPRITE_LOGICAL_SIZE = 196;
 const SCULTA_BAKE_SIZE = 392; // Bake 2x để giữ độ sắc nét tuyệt đối trên màn hình DPR 3

@@ -1,5 +1,6 @@
 import type { FloorHazard } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, strokeHandDrawn } from './artPalette';
+import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import { tileCenterToWorld } from './isoMath';
 
 // ============================================================================
@@ -24,11 +25,18 @@ export function renderFloorHazard(
   }
 
   if (hazard.kind === 'trash') {
-    drawTrashPile(ctx, pos.wx, pos.wy, timeSec + hazard.seed);
+    if (!drawV3Sprite(ctx, 'ui_trash', pos.wx, pos.wy + 3, 0.72)) {
+      drawTrashPile(ctx, pos.wx, pos.wy, timeSec + hazard.seed);
+    }
   } else {
-    ctx.save();
-    drawScurryingRoach(ctx, pos.wx, pos.wy, timeSec + hazard.seed);
-    ctx.restore();
+    const ph = timeSec + hazard.seed;
+    const dx = Math.cos(ph * 3.6) * 5.5;
+    const dy = Math.sin(ph * 3.6) * 2.8;
+    if (!drawV3Sprite(ctx, 'ui_roach', pos.wx + dx, pos.wy + dy + 2, 0.56)) {
+      ctx.save();
+      drawScurryingRoach(ctx, pos.wx, pos.wy, ph);
+      ctx.restore();
+    }
   }
 
   // Biểu tượng chổi nhỏ nhắc chạm dọn rác/gián

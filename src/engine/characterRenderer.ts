@@ -9,6 +9,8 @@ import {
   drawOrbitalAuraFront,
   drawOrbitalAuraGroundAndBack,
 } from './vfx/orbitalAuraVfx';
+import { drawV3Sprite } from './graphics/v3AtlasLoader';
+import { resolveChibiV3SpriteId } from './graphics/v3SpriteResolver';
 import {
   drawAgentEmoteOverlay,
   drawExpressiveChibiFace,
@@ -161,25 +163,9 @@ export function renderSceneAgent(
   const dirSign = facingRight ? 1 : -1;
 
   const stride = isWalking ? Math.sin(agent.animPhase * 9) * 4.5 : 0;
-  ctx.fillStyle = '#4A2E1B';
-  ctx.beginPath();
-  ctx.ellipse(baseX - 4.5 + stride * 0.6, baseY - 2, 4, 2.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(baseX + 4.5 - stride * 0.6, baseY - 2, 4, 2.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-
   const headY = bodyY - 20;
   const walkTilt = isWalking ? Math.sin(agent.animPhase * 9) * 0.045 : 0;
-  const expr = resolveAgentExpressionKey(agent, nowMs);
-  const charSprite = getOrBakeCharacterUpperSprite(
-    agent,
-    showRearBackOnly,
-    isSideSeated,
-    dirSign,
-    seasonId,
-    expr
-  );
+  const v3ChibiId = resolveChibiV3SpriteId(agent, seasonId);
 
   if (walkTilt !== 0) {
     ctx.save();
@@ -187,15 +173,20 @@ export function renderSceneAgent(
     ctx.rotate(walkTilt);
     ctx.translate(-baseX, -(bodyY + 8));
   }
-  ctx.drawImage(
-    charSprite,
-    baseX - CHAR_ANCHOR_X,
-    bodyY - CHAR_ANCHOR_BODY_Y,
-    CHAR_SPRITE_W,
-    CHAR_SPRITE_H
-  );
-  // Lớp 1 nhận diện NV: đạo cụ cầm tay cố định theo vai trò
-  drawStaffHandheldProp(ctx, agent, baseX, bodyY, dirSign, showRearBackOnly, isWalking, timeSec);
+  const drewV3Chibi = drawV3Sprite(ctx, v3ChibiId, baseX, baseY - bobY + (isSitting ? 4 : 3), 0.96);
+  if (!drewV3Chibi) {
+    ctx.fillStyle = '#4A2E1B';
+    ctx.beginPath();
+    ctx.ellipse(baseX - 4.5 + stride * 0.6, baseY - 2, 4, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(baseX + 4.5 - stride * 0.6, baseY - 2, 4, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const expr = resolveAgentExpressionKey(agent, nowMs);
+    const charSprite = getOrBakeCharacterUpperSprite(agent, showRearBackOnly, isSideSeated, dirSign, seasonId, expr);
+    ctx.drawImage(charSprite, baseX - CHAR_ANCHOR_X, bodyY - CHAR_ANCHOR_BODY_Y, CHAR_SPRITE_W, CHAR_SPRITE_H);
+    drawStaffHandheldProp(ctx, agent, baseX, bodyY, dirSign, showRearBackOnly, isWalking, timeSec);
+  }
   if (walkTilt !== 0) ctx.restore();
 
   if (orbitalAuraPreset && orbitalAuraQuality !== 'off') {

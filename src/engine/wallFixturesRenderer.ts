@@ -1,5 +1,6 @@
 import type { FurnitureCatalogItem } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, shadeHex, strokeHandDrawn } from './artPalette';
+import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import { gridToWorld } from './isoMath';
 
 // ============================================================================
@@ -14,6 +15,10 @@ export function drawRecessedWindow3D(
   wallItem: FurnitureCatalogItem,
   span: number
 ): void {
+  const midPos = isLeftWall ? gridToWorld(gx, gy + span * 0.5) : gridToWorld(gx + span * 0.5, gy);
+  if (drawV3Sprite(ctx, isLeftWall ? 'arch_window_l' : 'arch_window_r', midPos.wx, midPos.wy)) {
+    return;
+  }
   const p1 = gridToWorld(gx, gy);
   const p2 = isLeftWall ? gridToWorld(gx, gy + span) : gridToWorld(gx + span, gy);
   const botOff = 27;
@@ -216,6 +221,7 @@ export function drawExtrudedSignboard3D(
 }
 
 export function drawDoorPillar(ctx: CanvasRenderingContext2D, wx: number, wy: number): void {
+  if (drawV3Sprite(ctx, 'arch_door_pillar', wx, wy + 2)) return;
   ctx.fillStyle = ART_PALETTE.shadowAmbient;
   ctx.beginPath();
   ctx.ellipse(wx, wy + 2, 8, 4, 0, 0, Math.PI * 2);
@@ -240,6 +246,7 @@ export function drawSidewalkLampWithPedestal(
   wx: number,
   wy: number
 ): void {
+  if (drawV3Sprite(ctx, 'arch_street_lamp', wx, wy + 2)) return;
   ctx.save();
   ctx.fillStyle = 'rgba(45, 33, 22, 0.34)';
   ctx.beginPath();

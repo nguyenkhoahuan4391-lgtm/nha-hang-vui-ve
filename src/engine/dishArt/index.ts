@@ -1,5 +1,7 @@
 import type { RecipeDef } from '../../types/game';
 import { drawGlossHighlight, getCachedSprite } from '../artPalette';
+import { drawV3SpriteFit } from '../graphics/v3AtlasLoader';
+import { resolveDishV3SpriteId } from '../graphics/v3SpriteResolver';
 import { drawEndgameDishArtA } from './endgameDishArtA';
 import { drawEndgameDishArtB } from './endgameDishArtB';
 import { drawEndgameDishArtC } from './endgameDishArtC';
@@ -123,8 +125,11 @@ export function drawDishOnWorldSurface(
   displaySize = 36,
   isSpoiled = false
 ): void {
-  // Dùng mipmap 64×64 sắc nét (2× Retina cho đĩa 19–32px trên sàn) -> giảm 9× băng thông pixel mỗi frame
-  const sprite = displaySize <= 40 ? getDishFloorMipSprite(recipe, isSpoiled) : getDishSprite(recipe, isSpoiled);
   const half = displaySize * 0.5;
+  if (!isSpoiled && drawV3SpriteFit(ctx, resolveDishV3SpriteId(recipe.id), wx - half, wy - half - 2, displaySize, displaySize, 0.04)) {
+    return;
+  }
+  // Fallback tạm trong vài mili-giây chờ WebP Atlas tải xong
+  const sprite = displaySize <= 40 ? getDishFloorMipSprite(recipe, isSpoiled) : getDishSprite(recipe, isSpoiled);
   ctx.drawImage(sprite, wx - half, wy - half - 2, displaySize, displaySize);
 }

@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   computeCustomerEatDurationSec,
@@ -139,7 +139,15 @@ import {
   shiftSidewalkFurnitureOnResize,
 } from '../src/store/placementHelpers';
 import { computeSplitBatchPlatingPlan } from '../src/store/platingHelpers';
-import { validateAndParseImportedSave } from '../src/store/saveExportImport';
+import { validateAndParseImportedSave, SAVE_SCHEMA_VERSION } from '../src/store/saveExportImport';
+import { getGraphicsQualityConfig, resolveEffectiveAuraQuality } from '../src/engine/graphics/qualityPreset';
+import {
+  evaluateWeatherAt,
+  setWeatherAuditOverrideSec,
+  WEATHER_CYCLE_TOTAL_SEC,
+  WEATHER_RAIN_DURATION_SEC,
+  WEATHER_SUNNY_DURATION_SEC,
+} from '../src/engine/weather/weatherSystem';
 import {
   applyPersistedPayloadToState,
   computeLuxuryScore,
@@ -186,8 +194,8 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v2.2.6', `version releaseNotes phải là v2.2.6, hiện là ${LATEST_RELEASE.version}`);
-  assert(LATEST_RELEASE.date === '21/12/2026', `date releaseNotes phải là 21/12/2026, hiện là ${LATEST_RELEASE.date}`);
+  assert(LATEST_RELEASE.version === 'v3.0.0', `version releaseNotes phải là v3.0.0, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.date === '22/12/2026', `date releaseNotes phải là 22/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
     LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
     'Danh sách changes trong releaseNotes.ts không được rỗng'
@@ -1062,14 +1070,117 @@ function runFinalValidation(): void {
     'Auto-migrate Save v4 -> v5 (v2.2.6) phải bảo toàn dữ liệu và mở khóa đúng Hào Quang + 20 NV Shop'
   );
 
+  // 13. Kiểm định V3.0.0: Blender Cycles Manifest 100% audited_pass, Dual-Tier WebP Atlases, Thời tiết 75/25, Medium/High & Save v5 -> v6
+  assert(SAVE_SCHEMA_VERSION === 6, `SAVE_SCHEMA_VERSION phải là 6, hiện là ${SAVE_SCHEMA_VERSION}`);
+  assert(
+    WEATHER_CYCLE_TOTAL_SEC === 720 && WEATHER_SUNNY_DURATION_SEC === 540 && WEATHER_RAIN_DURATION_SEC === 180,
+    'Chu kỳ thời tiết phải khóa đúng 75% Nắng (540s) / 25% Mưa (180s) = 720s'
+  );
+  const wStagesSeen = new Set<string>();
+  for (let s = 0; s < WEATHER_CYCLE_TOTAL_SEC; s += 5) {
+    setWeatherAuditOverrideSec(s);
+    const snap = evaluateWeatherAt(0);
+    wStagesSeen.add(snap.stage);
+    assert(snap.cloudVeil >= 0 && snap.cloudVeil <= 1, `cloudVeil ngoài [0..1] tại ${s}s`);
+    assert(snap.rainIntensity >= 0 && snap.rainIntensity <= 1, `rainIntensity ngoài [0..1] tại ${s}s`);
+  }
+  setWeatherAuditOverrideSec(null);
+  for (const st of ['sunny', 'rain_onset_heavy', 'rain_moderate', 'rain_tapering', 'rain_clearing']) {
+    assert(wStagesSeen.has(st), `Thiếu pha thời tiết ${st} trong chu kỳ 720s`);
+  }
+
+  const medCfg = getGraphicsQualityConfig('medium');
+  const highCfg = getGraphicsQualityConfig('high');
+  assert(
+    medCfg.atlasTier === 'medium' && medCfg.maxDpr === 2.0 && !medCfg.enableSunbeams && !medCfg.enableFoodSteam,
+    'Preset Medium phải dùng atlas 1x, maxDpr 2.0, tắt tia nắng/khói'
+  );
+  assert(
+    highCfg.atlasTier === 'high' && highCfg.maxDpr === 3.0 && highCfg.enableSunbeams && highCfg.enableFoodSteam,
+    'Preset High phải dùng atlas 2x, maxDpr 3.0, bật tia nắng/khói'
+  );
+  assert(
+    resolveEffectiveAuraQuality('medium', 'high') === 'compact' && resolveEffectiveAuraQuality('high', 'high') === 'high',
+    'resolveEffectiveAuraQuality phải giới hạn Medium xuống compact và giữ High đầy đủ'
+  );
+
+  const migratedFromV5 = applyPersistedPayloadToState(
+    {
+      schemaVersion: 5,
+      isPlayerInitialized: true,
+      restaurantName: 'Quán Cũ v2.2.6',
+      level: 50,
+      exp: 250,
+      coins: 80_000,
+      zingStars: 40,
+      popularity: 98,
+      gridSize: 28,
+      furniture: fresh.furniture,
+      staff: createInitialStaffRoster().slice(0, 12).map((m) => ({ ...m, hired: true, isReserve: false })),
+      claimedAchievements: ['ach_01', 'fame_04', 'fame_20'],
+      stats: fresh.stats,
+      audio: { bgmEnabled: true, sfxEnabled: true, bgmVolume: 0.4, sfxVolume: 0.6, orientationHintEnabled: true, orbitalAuraQuality: 'high' },
+    },
+    now,
+    false
+  );
+  assert(
+    migratedFromV5.audio.graphicsQuality === 'medium' || migratedFromV5.audio.graphicsQuality === 'high',
+    'Auto-migrate Save v5 (v2.2.6) -> v6 (v3.0.0) phải gán graphicsQuality hợp lệ và giữ nguyên toàn bộ save'
+  );
+
+  const manifestPath = resolve(process.cwd(), 'assets/v3/v3_asset_manifest.json');
+  assert(existsSync(manifestPath), 'Thiếu assets/v3/v3_asset_manifest.json');
+  const v3Manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as {
+    assets: Record<string, { lot: number; status: string }>;
+  };
+  const v3Entries = Object.entries(v3Manifest.assets);
+  assert(v3Entries.length >= 1200, `Manifest v3 quá ít tài sản (${v3Entries.length})`);
+  const notPassed = v3Entries.filter(([, entry]) => entry.status !== 'audited_pass');
+  assert(notPassed.length === 0, `Còn ${notPassed.length} tài sản v3 chưa audited_pass: ${notPassed.slice(0, 5).map(([k]) => k).join(', ')}`);
+
+  const atlasPath = resolve(process.cwd(), 'public/assets/v3/atlases.json');
+  assert(existsSync(atlasPath), 'Thiếu public/assets/v3/atlases.json');
+  const atlasData = JSON.parse(readFileSync(atlasPath, 'utf-8')) as {
+    sheets: Record<string, { group: string; w: number; h: number; highBytes: number; medBytes: number }>;
+    frames: Record<string, readonly unknown[]>;
+  };
+  let highTotalBytes = 0;
+  let medTotalBytes = 0;
+  for (const sheetId of Object.keys(atlasData.sheets)) {
+    const hf = resolve(process.cwd(), 'public/assets/v3/high', `${sheetId}.webp`);
+    const mf = resolve(process.cwd(), 'public/assets/v3/medium', `${sheetId}.webp`);
+    assert(existsSync(hf) && existsSync(mf), `Thiếu file WebP cho sheet ${sheetId}`);
+    const hs = statSync(hf).size;
+    const ms = statSync(mf).size;
+    assert(hs > 500 && hs < 5 * 1024 * 1024, `File High ${sheetId}.webp kích thước bất thường (${hs} bytes)`);
+    assert(ms > 300 && ms < 5 * 1024 * 1024, `File Medium ${sheetId}.webp kích thước bất thường (${ms} bytes)`);
+    highTotalBytes += hs;
+    medTotalBytes += ms;
+  }
+  for (const r of ALL_EXTENDED_RECIPES) {
+    assert(Boolean(atlasData.frames[`dish_${r.id}`]), `Thiếu sprite món ăn v3: dish_${r.id}`);
+  }
+  for (const pf of PLATINUM_FAME_FURNITURE) {
+    assert(Boolean(atlasData.frames[`plat_${pf.id}_r0`]), `Thiếu sprite Quà Bạch Kim v3: plat_${pf.id}_r0`);
+  }
+  for (const f of ALL_FURNITURE_ITEMS) {
+    if (f.category === 'floor' || f.category === 'wall' || f.id.startsWith('plat_fame_')) continue;
+    assert(Boolean(atlasData.frames[`furn_${f.id}_r0`]), `Thiếu sprite nội thất v3: furn_${f.id}_r0`);
+  }
+  for (const iconKey of ['ui_coin', 'ui_star', 'ui_trash', 'ui_roach', 'ui_dirty_plates', 'ui_ready_bell']) {
+    assert(Boolean(atlasData.frames[iconKey]), `Thiếu sprite icon Lot 6: ${iconKey}`);
+  }
+
   process.stdout.write(
     [
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
+      `- Blender Cycles v3.0.0: ${v3Entries.length}/${v3Entries.length} assets audited_pass | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
+      `- Thời tiết & Chất lượng: Khóa 75% Nắng (540s) / 25% Mưa (180s) 4 pha mượt | Medium (1x, DPR<=2) & High (2x, DPR<=3) PASS`,
       `- Ghế bành T2–T5 & Nhân sự 20 NV: Chuẩn hóa 4 góc xoay + z-index | 20 mốc maxStaff (3 ➔ 20 NV) | 20 NV Shop PASS`,
-      `- Vỉa hè 4 ô & A*: Dọn bàn ×111 + Cluster Reach + Smart 2-Way Router + A* budget 20 NV PASS`,
-      `- Thực đơn: 230 món cơ bản + 21 mùa + 18 Hòm + 1 Bạch Kim = 270 món | Tinh Luyện 3 nhánh + Brittany Galaxy PASS`,
-      `- Thành tựu & Danh vọng: 90 mốc (8 tab, 20 Thử thách Danh vọng) | 6 Quà Bạch Kim Canvas 2D (unsellable) | 6 Preset Hào Quang 2.5D PASS`,
-      `- Save Migration v4 ➔ v5 & Hòm Kho Báu: Auto-migrate 100% PASS | 18 Hòm | ${svgCount} SVG | MP3 PASS`,
+      `- Thực đơn: 230 món cơ bản + 21 mùa + 18 Hòm + 1 Bạch Kim = 270 món (100% Blender Cycles 3D) PASS`,
+      `- Thành tựu & Danh vọng: 90 mốc (8 tab, 20 Thử thách Danh vọng) | 6 Quà Bạch Kim 96-sample | 6 Preset Hào Quang 2.5D PASS`,
+      `- Save Migration v4/v5 ➔ v6 & Hòm Kho Báu: Auto-migrate 100% PASS | 18 Hòm | MP3 PASS`,
       '',
     ].join('\n')
   );

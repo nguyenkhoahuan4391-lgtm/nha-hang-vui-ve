@@ -5,6 +5,7 @@ import { strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
 import { renderStaticRestaurantWorld } from './environmentRenderer';
 import { type CachedCanvas, createOffscreenOrCanvas } from './fxSpriteCache';
+import { getV3AtlasQualityTier, isV3SheetLoaded } from './graphics/v3AtlasLoader';
 import { gridToWorld, HALF_H, HALF_W, isWorldPointInViewport, TILE_H } from './isoMath';
 import { drawFrontStreetAndPerimeter } from './streetRenderer';
 
@@ -99,9 +100,11 @@ export function drawCachedStaticWorldLayer(
   viewW: number,
   viewH: number
 ): void {
-  // Khóa bakeScale sắc nét theo DPR & kích thước map: giữ nét tuyệt đối, tránh phình VRAM ở 46×46
-  const bakeScale = dpr >= 1.5 ? (gridSize >= 32 ? 1.5 : 2) : 1;
-  const sig = `v226|${gridSize}|${floorId}|${wallId}|${restaurantName}|${seasonId ?? 'none'}|s${bakeScale}`;
+  // Khóa bakeScale sắc nét theo DPR, chất lượng đồ họa & riêng sheet kiến trúc lot1_arch_0 (tránh rebake khi tải món/nhân vật)
+  const tier = getV3AtlasQualityTier();
+  const bakeScale = tier === 'medium' ? 1 : (dpr >= 1.5 ? (gridSize >= 32 ? 1.25 : 2) : 1);
+  const archReady = isV3SheetLoaded('lot1_arch_0') ? 1 : 0;
+  const sig = `v300|${tier}|arch${archReady}|${gridSize}|${floorId}|${wallId}|${restaurantName}|${seasonId ?? 'none'}|s${bakeScale}`;
 
   if (sig !== activeSignature) {
     activeSignature = sig;

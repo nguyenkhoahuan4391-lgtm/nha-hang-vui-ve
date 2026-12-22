@@ -1,10 +1,11 @@
 import {
-  AlertTriangle, Calendar, Download, Home, Music,
+  AlertTriangle, Calendar, Download, Home, Monitor, Music,
   RotateCcw, Settings, Sparkles, Upload, Volume2,
 } from 'lucide-react';
 import React, { useRef, useState } from 'react';
+import { getGraphicsQualityConfig } from '../../engine/graphics/qualityPreset';
 import { gameActions, useGameStore } from '../../store/useGameStore';
-import type { OrbitalAuraQuality } from '../../types/game';
+import type { GraphicsQualityPreset, OrbitalAuraQuality } from '../../types/game';
 import { LandscapeModal } from './LandscapeModal';
 
 // ============================================================================
@@ -146,7 +147,39 @@ export const SettingsModal: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white p-3.5 border-2 border-[#5C3A21]/30 space-y-2">
+          <div className="rounded-2xl bg-white p-3 border-2 border-[#5C3A21]/30 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-extrabold text-xs sm:text-sm text-[#4A2E1B] flex items-center gap-1.5">
+                <Monitor className="w-4 h-4 text-[#EA580C]" /> Chất lượng đồ họa (Blender Cycles)
+              </span>
+              <span className="text-[10px] font-bold text-[#7C5134]">Chuyển mượt ngay</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(['medium', 'high'] as readonly GraphicsQualityPreset[]).map((preset) => {
+                const active = (audio.graphicsQuality ?? 'high') === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    data-testid={`graphics-quality-${preset}`}
+                    onClick={() => gameActions.updateAudioSettings({ graphicsQuality: preset })}
+                    className={`min-h-8 rounded-xl border text-xs font-extrabold cursor-pointer ${
+                      active
+                        ? 'bg-[#EA580C] text-white border-[#4A2E1B]'
+                        : 'bg-[#FFF8EC] text-[#4A2E1B] border-[#5C3A21]/35 hover:bg-[#FEF3C7]'
+                    }`}
+                  >
+                    {preset === 'medium' ? 'Medium (1x • 60 FPS)' : 'High (Retina 2x)'}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="text-[11px] font-medium text-[#5C3A21] leading-snug">
+              {getGraphicsQualityConfig(audio.graphicsQuality ?? 'high').description}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white p-3 border-2 border-[#5C3A21]/30 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="font-extrabold text-xs sm:text-sm text-[#4A2E1B] flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-[#10B981]" /> Hiệu ứng Hào Quang bay (2.5D)
@@ -154,45 +187,30 @@ export const SettingsModal: React.FC = () => {
               <span className="text-[10px] font-bold text-[#7C5134]">Tối ưu 60 FPS</span>
             </div>
             <div className="grid grid-cols-3 gap-1.5">
-              {(
-                [
-                  ['high', 'Cao'],
-                  ['compact', 'Tinh gọn'],
-                  ['off', 'Tắt'],
-                ] as readonly [OrbitalAuraQuality, string][]
-              ).map(([qVal, qLabel]) => {
-                const activeQ = (audio.orbitalAuraQuality ?? 'high') === qVal;
-                return (
-                  <button
-                    key={qVal}
-                    type="button"
-                    data-testid={`aura-quality-${qVal}`}
-                    onClick={() => gameActions.updateAudioSettings({ orbitalAuraQuality: qVal })}
-                    className={`min-h-8 rounded-xl border text-xs font-extrabold cursor-pointer ${
-                      activeQ
-                        ? 'bg-[#047857] text-white border-[#022C22]'
-                        : 'bg-[#FFF8EC] text-[#4A2E1B] border-[#5C3A21]/35 hover:bg-[#FEF3C7]'
-                    }`}
-                  >
-                    {qLabel}
-                  </button>
-                );
-              })}
+              {([['high', 'Cao'], ['compact', 'Tinh gọn'], ['off', 'Tắt']] as readonly [OrbitalAuraQuality, string][]).map(([qVal, qLabel]) => (
+                <button
+                  key={qVal}
+                  type="button"
+                  data-testid={`aura-quality-${qVal}`}
+                  onClick={() => gameActions.updateAudioSettings({ orbitalAuraQuality: qVal })}
+                  className={`min-h-8 rounded-xl border text-xs font-extrabold cursor-pointer ${
+                    (audio.orbitalAuraQuality ?? 'high') === qVal
+                      ? 'bg-[#047857] text-white border-[#022C22]'
+                      : 'bg-[#FFF8EC] text-[#4A2E1B] border-[#5C3A21]/35 hover:bg-[#FEF3C7]'
+                  }`}
+                >
+                  {qLabel}
+                </button>
+              ))}
             </div>
           </div>
 
           <label className="rounded-2xl bg-white p-3 border-2 border-[#5C3A21]/30 flex items-center justify-between gap-2 cursor-pointer">
-            <span className="text-xs font-extrabold text-[#4A2E1B]">
-              Tự động nhắc xoay ngang trên điện thoại cầm dọc
-            </span>
+            <span className="text-xs font-extrabold text-[#4A2E1B]">Tự động nhắc xoay ngang trên điện thoại cầm dọc</span>
             <input
-              id="orientation-hint-toggle"
-              name="orientationHintEnabled"
-              type="checkbox"
+              id="orientation-hint-toggle" name="orientationHintEnabled" type="checkbox"
               checked={audio.orientationHintEnabled}
-              onChange={(e) =>
-                gameActions.updateAudioSettings({ orientationHintEnabled: e.target.checked })
-              }
+              onChange={(e) => gameActions.updateAudioSettings({ orientationHintEnabled: e.target.checked })}
               className="w-5 h-5 accent-[#EA580C] cursor-pointer"
             />
           </label>

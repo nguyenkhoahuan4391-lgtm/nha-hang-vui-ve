@@ -7,6 +7,7 @@ import {
 } from '../engine/camera';
 import { getUnlockedCuisineList } from '../engine/customerReviews';
 import { isWorldPointOnGachaBooth } from '../engine/gachaBoothRenderer';
+import { getGraphicsQualityConfig } from '../engine/graphics/qualityPreset';
 import { findHazardAtTile } from '../engine/hazardRenderer';
 import { tileCenterToWorld, worldToGridTile } from '../engine/isoMath';
 import { findFurnitureAtTile, renderFullRestaurantScene } from '../engine/sceneRenderer';
@@ -117,7 +118,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
       lastTime = now;
       const canvas = canvasRef.current;
       if (canvas) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const st = getGameState();
+        const gfxCfg = getGraphicsQualityConfig(st.audio.graphicsQuality ?? 'high');
+        const dpr = Math.min(window.devicePixelRatio || 1, gfxCfg.maxDpr);
         const viewW = canvas.clientWidth;
         const viewH = canvas.clientHeight;
         const targetW = Math.floor(viewW * dpr);
@@ -129,7 +132,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
 
         const ctx = canvas.getContext('2d');
         if (ctx && viewW > 0 && viewH > 0) {
-          const st = getGameState();
           const sim = simRef.current;
           const nowWall = Date.now();
           const isGoldenHour = st.goldenHourUntil > nowWall;
@@ -163,7 +165,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     };
 
     rafId = window.requestAnimationFrame(frame);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {

@@ -1,5 +1,5 @@
 import type { OrderedDishItem } from './game';
-import type { OrbitalAuraPresetId, OrbitalAuraQuality } from './v21';
+import type { GraphicsQualityPreset, OrbitalAuraPresetId, OrbitalAuraQuality } from './v21';
 
 // ============================================================================
 // KIỂU DỮ LIỆU V2.1.5: MÀN HÌNH CHÀO, TUTORIAL, 60 THÀNH TỰU & INSPECT ĐỒ SÀN
@@ -107,4 +107,5 @@ export interface AudioSettings {
   sfxVolume: number; // 0..1
   orientationHintEnabled: boolean;
   orbitalAuraQuality?: OrbitalAuraQuality;
+  graphicsQuality?: GraphicsQualityPreset;
 }

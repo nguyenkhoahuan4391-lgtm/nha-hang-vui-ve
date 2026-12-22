@@ -8,10 +8,12 @@ import { renderFloatingTexts } from './furnitureOverlays';
 import { renderBuildGhost, renderPlacedFurniture } from './furnitureRenderer';
 import { renderOutdoorGachaBooth } from './gachaBoothRenderer';
 import { renderFloorHazard } from './hazardRenderer';
+import { getGraphicsQualityConfig, resolveEffectiveAuraQuality } from './graphics/qualityPreset';
 import { getFurnitureDepthKey, getRotatedSpan, gridToWorld, isWorldPointInViewport, tileCenterToWorld } from './isoMath';
 import type { RestaurantSimulation } from './sceneSimulation';
 import { drawSeasonalAmbientOverlayAndParticles, drawSeasonalWallTwinkleBulbs } from './seasonalAtmosphereRenderer';
 import { getEffectiveVisualSeason, getSeasonDef } from './seasonEngine';
+import { updateAndRenderWeather } from './weather/weatherSystem';
 import { drawCachedStaticWorldLayer, renderBuildGridOverlay } from './worldLayerCache';
 
 // ============================================================================
@@ -289,7 +291,9 @@ export function renderFullRestaurantScene(
     drawPool[j + 1] = cur;
   }
 
-  const auraQuality = st.audio.orbitalAuraQuality ?? 'high';
+  const graphicsQuality = st.audio.graphicsQuality ?? 'high';
+  const gfxCfg = getGraphicsQualityConfig(graphicsQuality);
+  const auraQuality = resolveEffectiveAuraQuality(graphicsQuality, st.audio.orbitalAuraQuality);
   for (let i = 0; i < drawCount; i++) {
     const e = drawPool[i];
     if (e.kind === 0 && e.hazard) {
@@ -299,7 +303,7 @@ export function renderFullRestaurantScene(
         isSelected: e.isSelected, isHovered: e.isHovered, isTutorialTarget: e.isTutorialTarget,
         isGoldenHour, isSeoulSpotlight: activeSpotlightUid === e.placed.uid,
         offsetGx: e.offGx, offsetGy: e.offGy, effectiveRotation: e.effRot,
-        camZoom: cam.zoom, orbitalAuraQuality: auraQuality,
+        camZoom: cam.zoom, orbitalAuraQuality: auraQuality, enableFoodSteam: gfxCfg.enableFoodSteam,
       });
     } else if (e.kind === 2 && e.agent) {
       const anchor = e.seatedChairMeta ? getChairSeatAnchorOffset(e.seatedChairMeta.visualVariant, e.seatedChairRot) : undefined;
@@ -338,5 +342,6 @@ export function renderFullRestaurantScene(
   ctx.restore();
 
   drawSeasonalAmbientOverlayAndParticles(ctx, viewW, viewH, seasonId, timeSec);
+  updateAndRenderWeather(ctx, viewW, viewH, cam, st.gridSize, timeSec, nowMs, graphicsQuality);
   ctx.restore();
 }

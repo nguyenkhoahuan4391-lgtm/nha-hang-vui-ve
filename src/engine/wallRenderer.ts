@@ -1,6 +1,7 @@
 import { KITCHEN_DEPTH } from '../constants/balance';
 import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, shadeHex, strokeHandDrawn } from './artPalette';
+import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import { gridToWorld, WALL_HEIGHT } from './isoMath';
 import { drawKitchenBackWallExtension } from './kitchenRenderer';
 import { drawSeasonalWallStaticDecor } from './seasonalAtmosphereRenderer';
@@ -93,9 +94,15 @@ export function drawVolumetricBackWalls(
   ctx.fill();
   strokeHandDrawn(ctx, 1.9, ART_PALETTE.outlineDark);
 
-  // Lam gỗ ốp chân tường (wainscoting) + phào ngang trước khi đặt len chân tường & cửa sổ
+  // Lam gỗ ốp chân tường (wainscoting) + phủ tường Cycles 3D từng nhịp 1 ô mượt liền mạch
   drawWallWainscotingPanels(ctx, gridSize, wallItem.primaryColor, wallItem.accentColor);
   drawVolumetricBaseboard(ctx, inLeftEnd, inApex, inRightEnd, wallItem);
+  for (let i = 0; i < gridSize; i++) {
+    const pL = gridToWorld(0, i + 0.5);
+    drawV3Sprite(ctx, `arch_${wallItem.id}_l`, pL.wx, pL.wy);
+    const pR = gridToWorld(i + 0.5, 0);
+    drawV3Sprite(ctx, `arch_${wallItem.id}_r`, pR.wx, pR.wy);
+  }
 
   const signCenterGx = gridSize * 0.5;
   const winSpan = 1.24;
@@ -116,13 +123,17 @@ export function drawVolumetricBackWalls(
   const signPos = gridToWorld(signCenterGx, 0);
   drawExtrudedSignboard3D(ctx, signPos.wx, signPos.wy - 58, restaurantName);
 
-  // Vẽ tiếp tường hậu Nhà bếp liền mạch NGAY TRƯỚC khi phủ cột trụ, tuyết & dây trang trí 7 mùa
+  // Vẽ tiếp tường hậu Nhà bếp liền mạch (đã tích hợp lớp Cycles 3D trước bảng hiệu NHÀ BẾP)
   drawKitchenBackWallExtension(ctx, gridSize, wallItem, wt);
 
-  drawCornerPillar3D(ctx, -wt, -wt, wt, H + 5, wallItem);
-  drawCornerPillar3D(ctx, -wt, gridSize - wt, wt, H + 4, wallItem);
-  drawCornerPillar3D(ctx, gridSize - wt * 0.5, -wt, wt, H + 4, wallItem);
-  drawCornerPillar3D(ctx, gridSize + KITCHEN_DEPTH - wt, -wt, wt, H + 4, wallItem);
+  const pApex = gridToWorld(0, 0);
+  const pLeftEnd = gridToWorld(0, gridSize);
+  const pKitchenSplit = gridToWorld(gridSize, 0);
+  const pKitchenEnd = gridToWorld(gridSize + KITCHEN_DEPTH, 0);
+  if (!drawV3Sprite(ctx, 'arch_corner_pillar', pApex.wx, pApex.wy)) drawCornerPillar3D(ctx, -wt, -wt, wt, H + 5, wallItem);
+  if (!drawV3Sprite(ctx, 'arch_corner_pillar', pLeftEnd.wx, pLeftEnd.wy)) drawCornerPillar3D(ctx, -wt, gridSize - wt, wt, H + 4, wallItem);
+  if (!drawV3Sprite(ctx, 'arch_corner_pillar', pKitchenSplit.wx, pKitchenSplit.wy)) drawCornerPillar3D(ctx, gridSize - wt * 0.5, -wt, wt, H + 4, wallItem);
+  if (!drawV3Sprite(ctx, 'arch_corner_pillar', pKitchenEnd.wx, pKitchenEnd.wy)) drawCornerPillar3D(ctx, gridSize + KITCHEN_DEPTH - wt, -wt, wt, H + 4, wallItem);
 
   if (seasonId === 'christmas') {
     drawWinterWallSnowCaps(ctx, gridSize, wt);

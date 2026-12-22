@@ -10,12 +10,12 @@ export interface ReleaseNoteInfo {
 }
 
 export const LATEST_RELEASE: ReleaseNoteInfo = {
-  version: 'v2.2.6',
-  date: '21/12/2026',
+  version: 'v3.0.0',
+  date: '22/12/2026',
   changes: [
-    'Sửa triệt để lỗi định hướng 4 góc xoay, tọa độ neo đệm và thứ tự đè tựa lưng (z-index) cho ghế bành Tầng 2–5: khách ngồi hướng chuẩn vào bàn và không bị quay lưng hay lệch đệm.',
-    'Nâng trần nhân sự từ 10 lên tối đa 20 nhân viên (mở khóa dần theo 20 mốc mặt bằng 8×8 ➔ 46×46), bổ sung 20 ứng viên Shop và tối ưu lịch A* giữ vững 60 FPS khi đủ 20 nhân viên hoạt động.',
-    'Nâng cấp Quản lý Nhân viên: thêm thanh lọc 4 vai trò kèm bộ đếm (Tất cả / Đầu bếp / Phục vụ / Dọn dẹp), tính năng Sa thải giải phóng sạch đơn/bàn không kẹt, và Menu Hoán đổi có mục tiêu so sánh trực quan 2 nhân viên.',
-    'Ra mắt tab "Thử thách Danh vọng" với 20 Thành tựu cấp cao, 6 Phần thưởng Bạch Kim vẽ Canvas 2D khóa bán cứng (unsellable) và 6 Preset Hào Quang bay 2.5D "Hàng Rong HD" tách lớp trước–sau sắc nét kèm tùy chọn Cao / Tinh gọn / Tắt.',
+    'Đại tu 100% đồ họa toàn game sang Pre-rendered 2.5D vẽ tay bằng Blender Cycles (phong cách Cozy Toy Diorama + cọ gouache ấm + viền nâu mảnh #3D281E) cho toàn bộ sàn tường, nhân vật Chibi đầu to siêu dễ thương, 164 nội thất 4 góc xoay, 270 món ăn, 6 phần thưởng Bạch Kim & icon bản đồ.',
+    'Ra mắt hệ thống Thời tiết tự động 75% Nắng / 25% Mưa chuyển pha mượt (chuyển mây & mưa lớn ➔ mưa vừa ➔ mưa nhỏ dần ➔ tạnh & hửng nắng) kèm gợn nước văng rìa quán và tiếng mưa tự nhiên bằng Web Audio.',
+    'Bổ sung tùy chọn Chất lượng đồ họa Medium (WebP 1x, tối ưu 60 FPS máy tầm trung) & High (WebP Retina 2x Ultra-HD, tia nắng ấm, hạt bụi sáng, khói món ăn nóng, mưa đa lớp & Hào Quang đầy đủ), chuyển đổi tức thì không gián đoạn.',
+    'Tự động nâng cấp mượt file Save từ v2.2.6 trở xuống lên v3.0.0, giữ nguyên 100% logic 20 mốc mặt bằng, 20 nhân viên, ghế bành Tầng 2–5, 90 thành tựu & Hào Quang Hàng Rong HD.',
   ],
 };

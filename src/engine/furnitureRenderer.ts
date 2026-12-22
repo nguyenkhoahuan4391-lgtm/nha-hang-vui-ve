@@ -20,6 +20,8 @@ import {
   getLanternGlowSprite,
 } from './fxSpriteCache';
 import { drawGachaLuxurySurfaceMotif } from './gachaLuxuryMotifs';
+import { drawV3Sprite } from './graphics/v3AtlasLoader';
+import { resolveFurnitureV3SpriteId } from './graphics/v3SpriteResolver';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 import { drawPlatinumFameFurniture, isPlatinumCanvas2DVariant } from './platinumCanvasArt';
 import { drawPlatinumItemOrbitalGlow } from './vfx/orbitalAuraVfx';
@@ -44,6 +46,7 @@ export interface FurnitureRenderOptions {
   effectiveRotation?: Direction;
   camZoom?: number;
   orbitalAuraQuality?: OrbitalAuraQuality;
+  enableFoodSteam?: boolean;
 }
 
 export function renderPlacedFurniture(
@@ -87,7 +90,8 @@ export function renderPlacedFurniture(
 
   const drawX = drawOrigin.wx - FURN_ANCHOR_X;
   const drawY = drawOrigin.wy - FURN_ANCHOR_Y;
-  if (!drawScultaFurnitureTrimmed(ctx, catalog, rot, drawX, drawY)) {
+  const v3FurnId = resolveFurnitureV3SpriteId(catalog, rot);
+  if (!drawV3Sprite(ctx, v3FurnId, footCx, footCy) && !drawScultaFurnitureTrimmed(ctx, catalog, rot, drawX, drawY)) {
     const spriteKey = `furn_v213:${catalog.id}:rot${rot}`;
     const sprite = getCachedSprite(spriteKey, SPRITE_W * SPRITE_HI_DPI, SPRITE_H * SPRITE_HI_DPI, (sCtx) => {
       sCtx.save();
@@ -111,11 +115,12 @@ export function renderPlacedFurniture(
     );
   }
 
+  const allowSteam = opts.enableFoodSteam ?? true;
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
     drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 1, timeSec);
-    drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 16, timeSec);
-  } else if (catalog.category === 'stove' && placed.stoveState?.status === 'ready') {
-    // Hơi nóng thơm lừng bốc nhẹ trên cả bếp có món chín chờ bưng
+    if (allowSteam) drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 16, timeSec);
+  } else if (allowSteam && catalog.category === 'stove' && placed.stoveState?.status === 'ready') {
+    // Hơi nóng thơm lừng bốc nhẹ trên cả bếp có món chín chờ bưng (bật ở mức High)
     drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 14, timeSec * 0.72);
   } else if (catalog.visualVariant === 'lantern_stand') {
     drawLanternGlow(ctx, drawOrigin.wx, drawOrigin.wy - 46, timeSec);
@@ -128,7 +133,8 @@ export function renderPlacedFurniture(
     nowMs,
     timeSec,
     Boolean(opts.isHovered),
-    Boolean(opts.isSeoulSpotlight)
+    Boolean(opts.isSeoulSpotlight),
+    allowSteam
   );
 }
 
@@ -147,12 +153,15 @@ export function renderBuildGhost(
   drawFootprintOutline(ctx, gx, gy, spanX, spanY, stroke, fill);
 
   const topOrigin = gridToWorld(gx, gy);
+  const footCx = topOrigin.wx + (spanX - spanY) * (HALF_W * 0.5);
+  const footCy = topOrigin.wy + (spanX + spanY) * (HALF_H * 0.5);
   const drawX = topOrigin.wx - FURN_ANCHOR_X;
   const drawY = topOrigin.wy - FURN_ANCHOR_Y;
 
   ctx.save();
   ctx.globalAlpha = isValid ? 0.85 : 0.48;
-  if (!drawScultaFurnitureTrimmed(ctx, catalog, rotation, drawX, drawY)) {
+  const v3GhostId = resolveFurnitureV3SpriteId(catalog, rotation);
+  if (!drawV3Sprite(ctx, v3GhostId, footCx, footCy) && !drawScultaFurnitureTrimmed(ctx, catalog, rotation, drawX, drawY)) {
     const spriteKey = `furn_v213:${catalog.id}:rot${rotation}`;
     const sprite = getCachedSprite(spriteKey, SPRITE_W * SPRITE_HI_DPI, SPRITE_H * SPRITE_HI_DPI, (sCtx) => {
       sCtx.save();

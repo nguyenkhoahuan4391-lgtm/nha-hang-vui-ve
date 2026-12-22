@@ -8,6 +8,7 @@ import {
 import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, getCachedSprite, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
+import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import { gridToWorld, HALF_H, HALF_W, isWorldPointInViewport, TILE_H, TILE_W } from './isoMath';
 import { drawSeasonalOuterSidewalkDecor } from './seasonalAtmosphereRenderer';
 import {
@@ -146,8 +147,17 @@ export function drawFrontStreetAndPerimeter(
       const isPlayerDecorTile = row.kind === 'sidewalk' && inPlayerCols;
       if (!overlayOnly) {
         const tileKind = isPlayerDiningTile ? 'patio' : row.kind === 'patio' ? 'sidewalk' : row.kind;
-        const sprite = getStreetTileSprite(tileKind, (gx + row.gy) % 2 === 0);
-        ctx.drawImage(sprite, top.wx - HALF_W - 4, top.wy + 6);
+        const isEven = (gx + row.gy) % 2 === 0;
+        const v3StreetId =
+          tileKind === 'road_top'
+            ? isEven ? 'arch_street_road_mark' : 'arch_street_road_plain'
+            : tileKind === 'road_bottom'
+              ? 'arch_street_road_plain'
+              : `arch_street_${tileKind}`;
+        if (!drawV3Sprite(ctx, v3StreetId, top.wx, top.wy + HALF_H + 6)) {
+          const sprite = getStreetTileSprite(tileKind, isEven);
+          ctx.drawImage(sprite, top.wx - HALF_W - 4, top.wy + 6);
+        }
       }
 
       if (buildMode && isPlayerDiningTile) {

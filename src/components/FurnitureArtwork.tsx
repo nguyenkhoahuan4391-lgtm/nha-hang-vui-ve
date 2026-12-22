@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FURN_ICON_SIZE, getFurnitureIconSprite } from '../engine/furnitureIconRenderer';
 import { subscribeScultaReady } from '../engine/furnitureScultaRenderer';
+import { drawV3SpriteFit, subscribeV3AtlasReady } from '../engine/graphics/v3AtlasLoader';
+import { resolveFurnitureV3SpriteId } from '../engine/graphics/v3SpriteResolver';
 import type { FurnitureCatalogItem } from '../types/game';
 
 // ============================================================================
-// HÌNH KHỐI NỘI THẤT ISOMETRIC SCULTA-3D 1:1 (ĐỒNG BỘ GIỮA SÀN QUÁN, CỬA HÀNG & KHO)
+// HÌNH KHỐI NỘI THẤT BLENDER CYCLES V3.0.0 (ĐỒNG BỘ SÀN QUÁN, CỬA HÀNG & KHO)
 // ============================================================================
 
 interface FurnitureArtworkProps {
@@ -19,9 +21,16 @@ export const FurnitureArtwork: React.FC<FurnitureArtworkProps> = ({
   className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [scultaTick, setScultaTick] = useState(0);
+  const [atlasTick, setAtlasTick] = useState(0);
 
-  useEffect(() => subscribeScultaReady(() => setScultaTick((t) => t + 1)), []);
+  useEffect(() => {
+    const u1 = subscribeV3AtlasReady(() => setAtlasTick((t) => t + 1));
+    const u2 = subscribeScultaReady(() => setAtlasTick((t) => t + 1));
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -29,9 +38,18 @@ export const FurnitureArtwork: React.FC<FurnitureArtworkProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, FURN_ICON_SIZE, FURN_ICON_SIZE);
+    const v3Id =
+      item.category === 'floor'
+        ? `arch_${item.id}`
+        : item.category === 'wall'
+          ? `arch_${item.id}_l`
+          : resolveFurnitureV3SpriteId(item, 0);
+    if (drawV3SpriteFit(ctx, v3Id, 0, 0, FURN_ICON_SIZE, FURN_ICON_SIZE, 0.06)) {
+      return;
+    }
     const sprite = getFurnitureIconSprite(item);
     ctx.drawImage(sprite, 0, 0, FURN_ICON_SIZE, FURN_ICON_SIZE);
-  }, [item, scultaTick]);
+  }, [item, atlasTick]);
 
   return (
     <canvas

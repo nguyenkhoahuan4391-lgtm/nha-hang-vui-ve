@@ -3,6 +3,7 @@ import { getDoorSpan } from '../constants/starterData';
 import type { FurnitureCatalogItem, GridSize, SeasonId } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, getCachedSprite, shadeHex, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
+import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import {
   gridToWorld,
   HALF_H,
@@ -123,9 +124,11 @@ export function renderStaticRestaurantWorld(
   for (let gy = minGy; gy <= maxGy; gy++) {
     for (let gx = minGx; gx <= maxGx; gx++) {
       const top = gridToWorld(gx, gy);
-      const variantIdx = ((gx + gy) % 2) * 2 + ((gx * 3 + gy * 7) & 1);
-      const sprite = getFloorTileSprite(floorItem, variantIdx);
-      ctx.drawImage(sprite, top.wx - HALF_W - 4, top.wy - 4);
+      if (!drawV3Sprite(ctx, `arch_${floorItem.id}`, top.wx, top.wy + HALF_H)) {
+        const variantIdx = ((gx + gy) % 2) * 2 + ((gx * 3 + gy * 7) & 1);
+        const sprite = getFloorTileSprite(floorItem, variantIdx);
+        ctx.drawImage(sprite, top.wx - HALF_W - 4, top.wy - 4);
+      }
     }
   }
 
@@ -185,7 +188,9 @@ function drawOutdoorParkScenery(
     if (!isWorldPointInViewport(p.wx, p.wy, 80, 90, 60, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;
     }
-    drawParkTreeAndBush(ctx, p.wx, p.wy, t.scale, t.flower, isSnow);
+    if (!drawV3Sprite(ctx, isSnow ? 'arch_park_tree_snow' : 'arch_park_tree', p.wx, p.wy + 4, t.scale)) {
+      drawParkTreeAndBush(ctx, p.wx, p.wy, t.scale, t.flower, isSnow);
+    }
   }
 }
 

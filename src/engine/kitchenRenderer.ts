@@ -3,6 +3,7 @@ import { getKitchenDoorSpan, isKitchenDoorGy } from '../constants/starterData';
 import type { FurnitureCatalogItem, GridSize } from '../types/game';
 import { ART_PALETTE, drawGlossHighlight, getCachedSprite, shadeHex, strokeHandDrawn } from './artPalette';
 import type { CameraState } from './camera';
+import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import {
   gridToWorld, HALF_H, HALF_W, isWorldPointInViewport, TILE_H, TILE_W, WALL_HEIGHT,
 } from './isoMath';
@@ -215,6 +216,12 @@ export function drawKitchenBackWallExtension(
   ctx.fill();
   strokeHandDrawn(ctx, 1.9, ART_PALETTE.outlineDark);
 
+  // 3b. Phủ lớp tường hậu Nhà bếp Blender Cycles v3.0.0 trước lưới thông gió & bảng hiệu NHÀ BẾP
+  for (let k = 0; k < KITCHEN_DEPTH; k++) {
+    const pK = gridToWorld(xStart + k + 0.5, 0);
+    drawV3Sprite(ctx, 'arch_wall_kitchen_r', pK.wx, pK.wy);
+  }
+
   // 4. Lưới thông gió đồng nhỏ gọn đặt tách hẳn sang góc xa bên phải (không đè bảng hiệu)
   const ventPos = gridToWorld(xEnd - 0.72, 0);
   ctx.save();
@@ -257,12 +264,15 @@ export function renderKitchenRoom(
   const xEnd = gridSize + KITCHEN_DEPTH;
   const door = getKitchenDoorSpan(gridSize);
 
-  // 1. Lát gạch men trắng-kem + highlight Sắp xếp quán
+  // 1. Lát gạch men trắng-kem Cycles 3D + highlight Sắp xếp quán
   for (let gy = 0; gy < gridSize; gy++) {
     for (let gx = xStart; gx < xEnd; gx++) {
       const top = gridToWorld(gx, gy);
       if (!isWorldPointInViewport(top.wx, top.wy + HALF_H, HALF_W + 16, HALF_H + 16, HALF_H + 16, cam.x, cam.y, cam.zoom, viewW, viewH)) continue;
-      ctx.drawImage(getKitchenTileSprite((gx + gy) % 2 === 1), top.wx - HALF_W - 4, top.wy - 4);
+      const isAlt = (gx + gy) % 2 === 1;
+      if (!drawV3Sprite(ctx, isAlt ? 'arch_kitchen_tile_b' : 'arch_kitchen_tile_a', top.wx, top.wy + HALF_H)) {
+        ctx.drawImage(getKitchenTileSprite(isAlt), top.wx - HALF_W - 4, top.wy - 4);
+      }
       drawn++;
       if (buildMode) {
         const isDoorEntry = gx === xStart && isKitchenDoorGy(gridSize, gy);

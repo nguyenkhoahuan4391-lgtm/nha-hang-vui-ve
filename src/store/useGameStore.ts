@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { AUTO_SAVE_INTERVAL_MS, getExpRequiredForLevel } from '../constants/balance';
 import { soundEngine } from '../engine/audio';
+import { persistGraphicsQualityChoice } from '../engine/graphics/qualityPreset';
+import { setV3AtlasQualityTier } from '../engine/graphics/v3AtlasLoader';
 import { getEffectiveVisualSeason, getSeasonDef } from '../engine/seasonEngine';
+import { invalidateWorldLayerCache } from '../engine/worldLayerCache';
 import type { AudioSettings, AutoCookFilterMode, ChibiAppearance, GridPos, SeasonId } from '../types/game';
 import { createAwakeningAndSeoulActions } from './awakeningAndSeoulActions';
 import { createBuildAndSimActions } from './buildAndSimActions';
@@ -188,6 +191,11 @@ export const gameActions = {
 
   updateAudioSettings(partial: Partial<AudioSettings>): void {
     const nextAudio = { ...state.audio, ...partial };
+    if (partial.graphicsQuality) {
+      persistGraphicsQualityChoice(partial.graphicsQuality);
+      setV3AtlasQualityTier(partial.graphicsQuality);
+      invalidateWorldLayerCache();
+    }
     soundEngine.syncSettings(nextAudio);
     setState({ audio: nextAudio });
   },

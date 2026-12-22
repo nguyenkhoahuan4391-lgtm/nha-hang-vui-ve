@@ -8,6 +8,7 @@ import {
   getRarityAuraSprite,
 } from './fxSpriteCache';
 import { drawGachaBoothFestiveDetails } from './gachaBoothDecor';
+import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import { gridToWorld } from './isoMath';
 
 export { drawSeasonalDecorSprite } from './seasonalDecorArtwork';
@@ -87,7 +88,9 @@ export function renderOutdoorGachaBooth(
   const scale = isHovered ? 1.18 : 1.12;
   ctx.save();
   ctx.scale(scale, scale);
-  if (sprite) {
+  if (drawV3Sprite(ctx, 'arch_gacha_booth', 0, 8, 1.0)) {
+    // Đã vẽ Gian Hàng Quay Hòm Blender Cycles v3.0.0 sắc nét
+  } else if (sprite) {
     ctx.drawImage(
       sprite,
       -SCULTA_SPRITE_LOGICAL_SIZE * 0.5,
