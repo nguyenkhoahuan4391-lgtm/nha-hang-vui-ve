@@ -141,6 +141,7 @@ import {
 import { computeSplitBatchPlatingPlan } from '../src/store/platingHelpers';
 import { validateAndParseImportedSave, SAVE_SCHEMA_VERSION } from '../src/store/saveExportImport';
 import { getGraphicsQualityConfig, resolveEffectiveAuraQuality } from '../src/engine/graphics/qualityPreset';
+import { detectWaterFeatureKind } from '../src/engine/vfx/livingWaterVfx';
 import {
   archTileKey,
   computeTileBudgetForGridSize,
@@ -205,7 +206,7 @@ function runFinalValidation(): void {
   });
 
   // 1b. Kiểm định Bảng tin cập nhật kèm ngày tại Màn hình chào (src/data/releaseNotes.ts)
-  assert(LATEST_RELEASE.version === 'v3.1.1', `version releaseNotes phải là v3.1.1, hiện là ${LATEST_RELEASE.version}`);
+  assert(LATEST_RELEASE.version === 'v3.1.2', `version releaseNotes phải là v3.1.2, hiện là ${LATEST_RELEASE.version}`);
   assert(LATEST_RELEASE.date === '22/12/2026', `date releaseNotes phải là 22/12/2026, hiện là ${LATEST_RELEASE.date}`);
   assert(
     LATEST_RELEASE.changes.length >= 4 && LATEST_RELEASE.changes.every((c) => c.trim().length > 5),
@@ -1222,7 +1223,17 @@ function runFinalValidation(): void {
     frames: Record<string, readonly unknown[]>;
     foodAnchors?: Record<string, readonly [number, number]>;
   };
-  assert(atlasData.version === '3.1.1', `atlases.json phải là version 3.1.1, hiện là ${atlasData.version ?? 'missing'}`);
+  assert(atlasData.version === '3.1.2', `atlases.json phải là version 3.1.2, hiện là ${atlasData.version ?? 'missing'}`);
+  // Kiểm định Living World VFX v3.1.2 tự nhận diện mọi Đài phun nước / Hồ Koi / Tượng băng
+  const fountainMeta = CATALOG_MAP.get('plat_fame_jade_fountain');
+  const lionMeta = CATALOG_MAP.get('gacha_fountain_lion');
+  const t5FountainMeta = CATALOG_MAP.get('decor_t5_crystal_fountain') ?? ALL_FURNITURE_ITEMS.find((i) => i.visualVariant === 'shop_decor_t5_fountain');
+  assert(
+    Boolean(fountainMeta && detectWaterFeatureKind(fountainMeta) === 'fountain_tall') &&
+      Boolean(t5FountainMeta && detectWaterFeatureKind(t5FountainMeta) === 'fountain_tall') &&
+      (!lionMeta || detectWaterFeatureKind(lionMeta) === 'fountain_tall'),
+    'Living World VFX phải tự động nhận diện Đài phun nước Bạch Kim, T5 và Hòm báu'
+  );
   const foodAnchorCount = Object.keys(atlasData.foodAnchors ?? {}).length;
   assert(foodAnchorCount >= 180, `atlases.json thiếu foodAnchors 3D FoodSocket (hiện có ${foodAnchorCount})`);
   for (const glassKey of [
@@ -1268,7 +1279,7 @@ function runFinalValidation(): void {
   process.stdout.write(
     [
       `=== KẾT QUẢ KIỂM ĐỊNH TOÀN DỰ ÁN ${LATEST_RELEASE.version} (${LATEST_RELEASE.date}): PASS 100% ===`,
-      `- Blender Cycles AgX v3.1.1 (Bright Cozy Daylight + Anti-Grain): ${v3Entries.length}/${v3Entries.length} assets audited_pass | 2-Layer Glass Counters + ${foodAnchorCount} 3D FoodSockets | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
+      `- Blender Cycles AgX v3.1.2 (Full HD Sharp 256-384px Q=94 + Crystal Glass + Living World): ${v3Entries.length}/${v3Entries.length} assets audited_pass | 2-Layer Crystal Counters + World UI Pass + ${foodAnchorCount} 3D FoodSockets | ${Object.keys(atlasData.sheets).length} Dual-Tier Atlases (High ${(highTotalBytes / 1048576).toFixed(2)} MB | Medium ${(medTotalBytes / 1048576).toFixed(2)} MB) PASS`,
       `- Thế giới Ảo Kiến trúc sư (Virtual Blueprint Studio): 28×28, Undo/Redo/Clear, Bóng mờ đồ cũ, A* cầu thang 3 bậc, Auto-Reconcile Kho & 5 Bản vẽ PASS`,
       `- Thời tiết & Chất lượng: Khóa 75% Nắng (540s) / 25% Mưa (180s) 4 pha mượt | Medium (1x, DPR<=2) & High (2x, DPR<=3) PASS`,
       `- Ghế bành T2–T5 & Nhân sự 20 NV: Chuẩn hóa 4 góc xoay + z-index | 20 mốc maxStaff (3 ➔ 20 NV) | 20 NV Shop PASS`,

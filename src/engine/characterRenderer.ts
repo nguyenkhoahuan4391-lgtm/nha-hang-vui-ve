@@ -161,15 +161,24 @@ export function renderSceneAgent(
   const stride = isWalking ? Math.sin(agent.animPhase * 9) * 4.5 : 0;
   const headY = bodyY - 20;
   const walkTilt = isWalking ? Math.sin(agent.animPhase * 9) * 0.045 : 0;
+  // Nhịp thở nhún nhẹ (idle breathing) neo chặt tại bàn chân khi Chibi đứng chờ hoặc ngồi -> không đơ như tượng!
+  const breathWave = !isWalking ? Math.sin(timeSec * 2.8 + agent.gx * 1.4 + agent.gy * 0.8) : 0;
+  const breathScaleY = 1 + breathWave * 0.024;
+  const breathScaleX = 1 - breathWave * 0.013;
   const v3ChibiId = resolveChibiV3SpriteId(agent, seasonId);
 
+  const footY = baseY - bobY + (isSitting ? 4 : 3);
+  ctx.save();
   if (walkTilt !== 0) {
-    ctx.save();
     ctx.translate(baseX, bodyY + 8);
     ctx.rotate(walkTilt);
     ctx.translate(-baseX, -(bodyY + 8));
+  } else if (breathWave !== 0) {
+    ctx.translate(baseX, footY);
+    ctx.scale(breathScaleX, breathScaleY);
+    ctx.translate(-baseX, -footY);
   }
-  const drewV3Chibi = drawV3Sprite(ctx, v3ChibiId, baseX, baseY - bobY + (isSitting ? 4 : 3), 0.96);
+  const drewV3Chibi = drawV3Sprite(ctx, v3ChibiId, baseX, footY, 0.96);
   if (!drewV3Chibi) {
     const shR = isSitting ? 12.5 : 15.5;
     drawRadialSprite(ctx, getCharacterShadowSprite(), baseX, groundY + 4, shR, shR * 0.48);
@@ -185,7 +194,7 @@ export function renderSceneAgent(
     ctx.drawImage(charSprite, baseX - CHAR_ANCHOR_X, bodyY - CHAR_ANCHOR_BODY_Y, CHAR_SPRITE_W, CHAR_SPRITE_H);
     drawStaffHandheldProp(ctx, agent, baseX, bodyY, dirSign, showRearBackOnly, isWalking, timeSec);
   }
-  if (walkTilt !== 0) ctx.restore();
+  ctx.restore();
 
   if (orbitalAuraPreset && orbitalAuraQuality !== 'off') {
     drawOrbitalAuraFront(ctx, orbitalAuraPreset, baseX, groundY + 4, timeSec, camZoom, orbitalAuraQuality);

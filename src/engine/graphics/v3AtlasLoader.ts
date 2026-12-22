@@ -14,7 +14,7 @@ export interface V3SpriteFrame { sheetId: string; ax: number; ay: number; w: num
 interface SheetSlot { highSrc: DrawableSource | null; highMipSrc: DrawableSource | null; medSrc: DrawableSource | null; medMipSrc: DrawableSource | null; highLoading: boolean; medLoading: boolean; }
 
 let activeTier: GraphicsQualityPreset = 'high';
-let currentRenderScale = 1.5;
+let currentCamZoom = 1.0;
 let indexData: RawAtlasIndex | null = null;
 let indexLoading = false;
 const frameMap = new Map<string, V3SpriteFrame>();
@@ -22,8 +22,8 @@ const foodAnchorMap = new Map<string, readonly [number, number]>();
 const sheetSlots = new Map<string, SheetSlot>();
 const readyListeners = new Set<() => void>();
 
-export function setV3RenderScale(scale: number): void {
-  currentRenderScale = scale;
+export function setV3RenderScale(camZoom: number, _dpr = 1): void {
+  currentCamZoom = camZoom;
 }
 
 function notifyListeners(): void {
@@ -196,14 +196,14 @@ function resolveDrawableSheet(sheetId: string): { img: DrawableSource; scaleDiv:
   ensureSheetLoaded(sheetId, activeTier);
   const slot = sheetSlots.get(sheetId);
   if (!slot) return null;
-  // Tự động chọn tầng Mipmap 0.5x khi zoom xa để triệt tiêu hoàn toàn hạt moiré/aliasing!
+  // v3.1.2: KHÓA CHẶT MIPMAP — CHỈ dùng tầng 0.5x khi thực sự thu nhỏ (cam.zoom < 0.70); từ 0.70x trở lên LUÔN dùng Atlas gốc sắc nét!
   if (activeTier === 'high') {
-    if (currentRenderScale < 0.92 && slot.highMipSrc) return { img: slot.highMipSrc, scaleDiv: 2 };
+    if (currentCamZoom < 0.70 && slot.highMipSrc) return { img: slot.highMipSrc, scaleDiv: 2 };
     if (slot.highSrc) return { img: slot.highSrc, scaleDiv: 1 };
     if (slot.medSrc) return { img: slot.medSrc, scaleDiv: 2 };
     return null;
   }
-  if (currentRenderScale < 0.56 && slot.medMipSrc) return { img: slot.medMipSrc, scaleDiv: 4 };
+  if (currentCamZoom < 0.55 && slot.medMipSrc) return { img: slot.medMipSrc, scaleDiv: 4 };
   if (slot.medSrc) return { img: slot.medSrc, scaleDiv: 2 };
   if (slot.highMipSrc) return { img: slot.highMipSrc, scaleDiv: 2 };
   if (slot.highSrc) return { img: slot.highSrc, scaleDiv: 1 };

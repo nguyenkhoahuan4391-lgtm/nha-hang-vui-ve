@@ -173,7 +173,20 @@ function drawOutdoorParkScenery(
     ctx.fill();
   }
 
-  const trees: { gx: number; gy: number; scale: number; flower: string }[] = [
+  // Cây xanh ngoài sân được vẽ động ở renderDynamicSwayingParkTrees để đung đưa theo gió 60 FPS!
+}
+
+export function renderDynamicSwayingParkTrees(
+  ctx: CanvasRenderingContext2D,
+  gridSize: GridSize,
+  timeSec: number,
+  cam: CameraState,
+  viewW: number,
+  viewH: number,
+  seasonId: SeasonId | null
+): void {
+  const isSnow = seasonId === 'christmas';
+  const trees: readonly { gx: number; gy: number; scale: number; flower: string }[] = [
     { gx: -2.4, gy: 1.2, scale: 1.05, flower: '#FB7185' },
     { gx: -2.6, gy: gridSize - 2.2, scale: 0.95, flower: '#FACC15' },
     { gx: 1.5, gy: -2.5, scale: 0.9, flower: '#F472B6' },
@@ -183,14 +196,21 @@ function drawOutdoorParkScenery(
     { gx: gridSize + KITCHEN_DEPTH + 4.5, gy: 4.2, scale: 1.1, flower: '#F472B6' },
   ];
 
-  for (const t of trees) {
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i];
     const p = gridToWorld(t.gx, t.gy);
-    if (!isWorldPointInViewport(p.wx, p.wy, 80, 90, 60, cam.x, cam.y, cam.zoom, viewW, viewH)) {
+    if (!isWorldPointInViewport(p.wx, p.wy, 80, 95, 60, cam.x, cam.y, cam.zoom, viewW, viewH)) {
       continue;
     }
-    if (!drawV3Sprite(ctx, isSnow ? 'arch_park_tree_snow' : 'arch_park_tree', p.wx, p.wy + 4, t.scale)) {
-      drawParkTreeAndBush(ctx, p.wx, p.wy, t.scale, t.flower, isSnow);
+    // Biến đổi shear đung đưa nhẹ neo chặt tại gốc cây (p.wx, p.wy + 4) -> thân không bao giờ trượt khỏi mặt đất!
+    const swayShear = Math.sin(timeSec * 1.45 + i * 1.73) * 0.038 + Math.sin(timeSec * 2.8 + i) * 0.011;
+    ctx.save();
+    ctx.translate(p.wx, p.wy + 4);
+    ctx.transform(1, 0, swayShear, 1, 0, 0);
+    if (!drawV3Sprite(ctx, isSnow ? 'arch_park_tree_snow' : 'arch_park_tree', 0, 0, t.scale)) {
+      drawParkTreeAndBush(ctx, 0, -4, t.scale, t.flower, isSnow);
     }
+    ctx.restore();
   }
 }
 

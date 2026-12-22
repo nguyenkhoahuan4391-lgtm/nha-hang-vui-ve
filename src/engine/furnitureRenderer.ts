@@ -24,8 +24,14 @@ import { drawV3Sprite } from './graphics/v3AtlasLoader';
 import { resolveFurnitureV3SpriteId } from './graphics/v3SpriteResolver';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W } from './isoMath';
 import { drawPlatinumFameFurniture, isPlatinumCanvas2DVariant } from './platinumCanvasArt';
+import { detectWaterFeatureKind, renderWaterFeatureLivingVfx } from './vfx/livingWaterVfx';
+import { drawSilkySteamRibbon, drawStoveCracklingSparks } from './vfx/livingWorldVfx';
 import { drawPlatinumItemOrbitalGlow } from './vfx/orbitalAuraVfx';
 import type { OrbitalAuraQuality } from '../types/game';
+
+const SWAY_FOLIAGE_VARIANTS = new Set<string>([
+  'bonsai_pot', 'blossom_tree', 'gacha_trellis_bougainvillea', 'plat_fame_sakura_arch', 'seasonal_decor',
+]);
 
 // ============================================================================
 // RENDER NỘI THẤT V2.0 + HIGHLIGHT TƯƠNG TÁC + DỊCH GHẾ SÁT BÀN + LỬA BẾP ĐỘNG
@@ -93,53 +99,50 @@ export function renderPlacedFurniture(
   const drawX = drawOrigin.wx - FURN_ANCHOR_X;
   const drawY = drawOrigin.wy - FURN_ANCHOR_Y - elevPx;
   const v3FurnId = resolveFurnitureV3SpriteId(catalog, rot);
-  const drewV3 = drawV3Sprite(ctx, v3FurnId, footCx, footCy);
+  const shouldSway = SWAY_FOLIAGE_VARIANTS.has(catalog.visualVariant);
+  let drewV3 = false;
+  if (shouldSway) {
+    // Đung đưa tán lá nhẹ theo gió, neo chặt tại chân chậu/gốc cây (footCx, footCy) -> không trượt đáy!
+    const sway = Math.sin(timeSec * 1.65 + placed.gx * 1.3 + placed.gy * 0.9) * 0.028;
+    ctx.save();
+    ctx.translate(footCx, footCy);
+    ctx.transform(1, 0, sway, 1, 0, 0);
+    drewV3 = drawV3Sprite(ctx, v3FurnId, 0, 0);
+    ctx.restore();
+  } else {
+    drewV3 = drawV3Sprite(ctx, v3FurnId, footCx, footCy);
+  }
   if (!drewV3 && !drawScultaFurnitureTrimmed(ctx, catalog, rot, drawX, drawY)) {
     const spriteKey = `furn_v213:${catalog.id}:rot${rot}`;
     const sprite = getCachedSprite(spriteKey, SPRITE_W * SPRITE_HI_DPI, SPRITE_H * SPRITE_HI_DPI, (sCtx) => {
-      sCtx.save();
-      sCtx.scale(SPRITE_HI_DPI, SPRITE_HI_DPI);
-      drawFurnitureSprite(sCtx, catalog, rot);
-      sCtx.restore();
+      sCtx.save(); sCtx.scale(SPRITE_HI_DPI, SPRITE_HI_DPI); drawFurnitureSprite(sCtx, catalog, rot); sCtx.restore();
     });
     ctx.drawImage(sprite, drawX, drawY, SPRITE_W, SPRITE_H);
   }
 
-  // v3.1.0: Đồ Blender Cycles đã có đầy đủ chạm khắc/vàng/pha lê 3D -> chỉ vẽ lớp motif vector 2D khi fallback
   if (!drewV3 && (catalog.gachaRarity || catalog.isAchievementExclusive)) {
-    drawGachaLuxurySurfaceMotif(
-      ctx,
-      catalog,
-      footCx,
-      footCy,
-      spanX,
-      spanY,
-      timeSec,
-      Boolean(opts.isGoldenHour)
-    );
+    drawGachaLuxurySurfaceMotif(ctx, catalog, footCx, footCy, spanX, spanY, timeSec, Boolean(opts.isGoldenHour));
+  }
+
+  const isHighGfx = (opts.orbitalAuraQuality ?? 'high') === 'high';
+  const waterKind = detectWaterFeatureKind(catalog);
+  if (waterKind) {
+    renderWaterFeatureLivingVfx(ctx, placed, catalog, waterKind, timeSec, isHighGfx, elevPx);
   }
 
   const allowSteam = opts.enableFoodSteam ?? true;
   if (catalog.category === 'stove' && placed.stoveState?.status === 'cooking') {
     drawAnimatedCookingFlames(ctx, drawOrigin.wx, drawOrigin.wy - 1 - elevPx, timeSec);
-    if (allowSteam) drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 16 - elevPx, timeSec);
+    drawStoveCracklingSparks(ctx, footCx, footCy - 34, timeSec, placed.gx + placed.gy, isHighGfx);
+    if (allowSteam) drawSilkySteamRibbon(ctx, footCx, footCy - 40, timeSec, placed.gx * 1.4 + placed.gy, 1.12, 1.0);
   } else if (allowSteam && catalog.category === 'stove' && placed.stoveState?.status === 'ready') {
-    // Hơi nóng thơm lừng bốc nhẹ trên cả bếp có món chín chờ bưng (bật ở mức High)
-    drawAnimatedStoveSteam(ctx, drawOrigin.wx, drawOrigin.wy - 14 - elevPx, timeSec * 0.72);
+    drawSilkySteamRibbon(ctx, footCx, footCy - 38, timeSec * 0.82, placed.gx * 1.4 + placed.gy, 0.95, 0.85);
   } else if (catalog.visualVariant === 'lantern_stand') {
     drawLanternGlow(ctx, drawOrigin.wx, drawOrigin.wy - 46 - elevPx, timeSec);
   }
 
   renderFurnitureGameplayOverlay(
-    ctx,
-    placed,
-    catalog,
-    nowMs,
-    timeSec,
-    Boolean(opts.isHovered),
-    Boolean(opts.isSeoulSpotlight),
-    allowSteam,
-    elevPx
+    ctx, placed, catalog, nowMs, timeSec, Boolean(opts.isHovered), Boolean(opts.isSeoulSpotlight), allowSteam, elevPx
   );
 }
 
@@ -262,26 +265,6 @@ function drawAnimatedCookingFlames(
     ctx.ellipse(fx, fy, 1.3, 2.1 + flick * 0.25, 0, 0, Math.PI * 2);
   }
   ctx.fill();
-}
-
-function drawAnimatedStoveSteam(
-  ctx: CanvasRenderingContext2D,
-  wx: number,
-  wy: number,
-  timeSec: number
-): void {
-  const prevAlpha = ctx.globalAlpha;
-  ctx.fillStyle = '#FFFDF6';
-  for (let i = 0; i < 4; i++) {
-    const phase = (timeSec * 0.85 + i * 0.25) % 1;
-    const y = wy - 10 - phase * 27;
-    const x = wx + Math.sin(timeSec * 2.6 + i * 1.8) * (4.5 + phase * 3.5);
-    ctx.globalAlpha = prevAlpha * Math.sin(phase * Math.PI) * 0.56;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 4.4 + phase * 4.8, 3.2 + phase * 3.4, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = prevAlpha;
 }
 
 function drawLanternGlow(

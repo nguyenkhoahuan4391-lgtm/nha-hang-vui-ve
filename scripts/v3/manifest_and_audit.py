@@ -1,11 +1,13 @@
-"""Checkpoint Manifest Manager, Contact Sheet Generator & Dual-Tier WebP Atlas Packer (v3.1.1).
+"""Checkpoint Manifest Manager, Contact Sheet Generator & Dual-Tier WebP Atlas Packer (v3.1.2).
 
-Upgrades in v3.1.1:
-- Completely REMOVES UnsharpMask (eliminates dark speckling/aliasing grain when zoomed out)
-- Applies vectorized NumPy Edge-Preserving Bilateral Anti-Grain + Bright Cozy Daylight color grading
-  (lifted warm shadows, softer chocolate outlines, gamma 1.18, soft-shoulder +11% brightness, +16% vibrance)
-- Preserves crystal transparency on 2-layer counter front glass overlays (`isGlassOverlay`)
-- Exports version 3.1.1 + exact 3D foodAnchors into public/assets/v3/atlases.json
+Upgrades in v3.1.2:
+- Crystal-clear front showcase glass (`alpha <= 0.055` center panes + crisp beveled glass edge +
+  delicate diagonal specular gleams + 100% opaque bright chrome/gold frame rails) -> zero milky veil!
+- REMOVES heavy bilateral blur on opaque textures -> restores 100% razor-sharp wood grain, marble veins,
+  Chibi eyes & food details straight from 512/768px Cycles renders (keeps velvety soft-shadow alpha only)
+- Keeps Bright Cozy Daylight color grading (warm shadow lift, luminous gamma 1.16, +10% brightness, +16% vibrance)
+- Increases High Atlas density (up to 256px for 1x1/Chibi/dishes, 384px for large furniture/booths) at WebP Q=94
+- Exports version 3.1.2 + exact 3D foodAnchors into public/assets/v3/atlases.json
 """
 import argparse
 import json
@@ -76,53 +78,92 @@ def _smooth_soft_alpha(alpha: np.ndarray, low: float = 0.02, high: float = 0.45)
     return np.where(soft_mask, alpha * 0.25 + blur * 0.75, alpha)
 
 
+def _process_crystal_glass_overlay(arr: np.ndarray) -> Image.Image:
+    """Transform front vitrine glass into ultra-clear crystal (alpha ~0.055 center + crisp rails + gleams)."""
+    rgb = arr[:, :, :3].copy()
+    alpha = arr[:, :, 3].copy()
+    h, w = alpha.shape
+
+    rail_mask = alpha >= 0.72
+    pane_mask = (alpha > 0.04) & (alpha < 0.72)
+
+    # Detect crisp 2px glass perimeter bevel edge where pane meets empty air
+    pad_p = np.pad(pane_mask.astype(np.uint8), ((2, 2), (2, 2)), mode="constant", constant_values=0)
+    nbr_sum = (
+        pad_p[0:h, 2 : w + 2] + pad_p[4 : h + 4, 2 : w + 2]
+        + pad_p[2 : h + 2, 0:w] + pad_p[2 : h + 2, 4 : w + 4]
+        + pad_p[1 : h + 1, 1 : w + 1] + pad_p[1 : h + 1, 3 : w + 3]
+        + pad_p[3 : h + 3, 1 : w + 1] + pad_p[3 : h + 3, 3 : w + 3]
+    )
+    bevel_edge = pane_mask & (nbr_sum < 8)
+
+    # Synthesize 2 crisp, subtle diagonal specular gleam bands strictly inside the glass silhouette
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    diag = (xx / max(1.0, float(w))) + (yy / max(1.0, float(h))) * 0.62
+    gleam1 = np.exp(-((diag - 0.68) / 0.022) ** 2)
+    gleam2 = np.exp(-((diag - 0.77) / 0.011) ** 2) * 0.85
+    orig_gleam = np.clip((alpha - 0.53) / 0.14, 0.0, 1.0)
+    gleam_strength = np.clip(np.maximum(orig_gleam * 0.65, np.maximum(gleam1, gleam2)), 0.0, 1.0)
+
+    # Center pane ultra-clear (alpha = 0.055) so dish colors stay 100% rich & appetizing!
+    out_rgb = rgb.copy()
+    out_alpha = alpha.copy()
+
+    crystal_tint = np.array([0.96, 0.99, 1.0], dtype=np.float32)[None, None, :]
+    pane_rgb = np.clip(crystal_tint * (0.85 + 0.15 * gleam_strength[:, :, None]), 0.0, 1.0)
+    pane_alpha = np.where(
+        bevel_edge,
+        0.30,
+        0.055 + gleam_strength * 0.21,
+    )
+
+    # Luminous crisp metal rails & corner posts (100% opaque, bright metallic sheen)
+    rail_rgb = np.clip(np.power(np.clip(rgb, 0.0, 1.0), 1.0 / 1.12) * 1.10, 0.0, 1.0)
+
+    out_rgb = np.where(pane_mask[:, :, None], pane_rgb, out_rgb)
+    out_alpha = np.where(pane_mask, pane_alpha, out_alpha)
+    out_rgb = np.where(rail_mask[:, :, None], rail_rgb, out_rgb)
+    out_alpha = np.where(rail_mask, np.clip(alpha * 1.04, 0.0, 1.0), out_alpha)
+
+    out = np.dstack((out_rgb, np.clip(out_alpha, 0.0, 1.0)))
+    return Image.fromarray(np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8))
+
+
 def grade_bright_cozy_daylight_rgba(im: Image.Image, is_glass_overlay: bool = False) -> Image.Image:
-    """Anti-grain bilateral denoise + Bright Cozy Daylight lift (NO UnsharpMask!)."""
+    """Razor-sharp Bright Cozy Daylight color grading (NO heavy bilateral blur, NO UnsharpMask!)."""
     arr = np.asarray(im, dtype=np.float32) / 255.0
-    rgb = arr[:, :, :3]
-    alpha = arr[:, :, 3]
-    mask = alpha > 0.03
-
     if is_glass_overlay:
-        # Smooth semi-transparent glass gleam grain while keeping opaque metal rails crisp & luminous
-        smooth = _bilateral_3x3_rgb(rgb, mask.astype(np.float32), sigma_c=0.14)
-        glass_zone = ((alpha > 0.03) & (alpha < 0.72))[:, :, None]
-        rgb = np.where(glass_zone, rgb * 0.25 + smooth * 0.75, rgb)
-        alpha = _smooth_soft_alpha(alpha, 0.02, 0.65)
-        rgb = np.clip(np.power(np.clip(rgb, 0.0, 1.0), 1.0 / 1.10) * 1.08, 0.0, 1.0)
-        out = np.dstack((rgb, alpha))
-        return Image.fromarray(np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8), "RGBA")
+        return _process_crystal_glass_overlay(arr)
 
-    # 1. Mild edge-preserving bilateral anti-grain pass + velvety soft shadow alpha smoothing
-    smooth = _bilateral_3x3_rgb(rgb, mask.astype(np.float32), sigma_c=0.095)
-    rgb = rgb * 0.38 + smooth * 0.62
-    alpha = _smooth_soft_alpha(alpha, 0.015, 0.42)
-    # Soften overly dark/heavy ground shadow catcher opacity so scenes feel bright and airy
-    shadow_zone = (alpha > 0.02) & (alpha < 0.42) & ((0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]) < 0.28)
+    rgb = arr[:, :, :3].copy()
+    alpha = arr[:, :, 3].copy()
+
+    # 1. Smooth ONLY ground shadow-catcher alpha noise (keep 100% crisp edges on wood/marble/Chibi/food!)
+    alpha = _smooth_soft_alpha(alpha, 0.015, 0.38)
+    shadow_zone = (alpha > 0.02) & (alpha < 0.38) & ((0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]) < 0.28)
     alpha = np.where(shadow_zone, alpha * 0.62, alpha)
 
-    # 2. Lift dark shadows & soften overly heavy black/charcoal ink outlines -> warm sunlit cocoa (#543726)
+    # 2. Lift heavy dark shadows -> warm sunlit cocoa while keeping dark outlines crisp and legible
     luma_raw = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
-    shadow_weight = np.clip((0.36 - luma_raw) / 0.36, 0.0, 1.0)[:, :, None]
-    warm_floor = np.array([0.23, 0.16, 0.12], dtype=np.float32)[None, None, :]
-    rgb = rgb + shadow_weight * (warm_floor * 0.52 + rgb * 0.14)
+    shadow_weight = np.clip((0.34 - luma_raw) / 0.34, 0.0, 1.0)[:, :, None]
+    warm_floor = np.array([0.22, 0.15, 0.11], dtype=np.float32)[None, None, :]
+    rgb = rgb + shadow_weight * (warm_floor * 0.48 + rgb * 0.12)
 
-    # 3. Luminous daylight Gamma (1.18) + soft-shoulder Brightness (+11%) preventing white blowout
-    rgb = np.power(np.clip(rgb, 0.0, 1.0), 1.0 / 1.18)
-    rgb = (rgb * 1.12) / (1.0 + 0.10 * rgb)
+    # 3. Luminous daylight Gamma (1.16) + soft-shoulder Brightness (+10%) preventing white blowout
+    rgb = np.power(np.clip(rgb, 0.0, 1.0), 1.0 / 1.16)
+    rgb = (rgb * 1.10) / (1.0 + 0.09 * rgb)
 
     # 4. Warm Cozy Vibrance (+16% luma-preserving boost: cream stays clean, wood/grass/food pop!)
     luma = (0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2])[:, :, None]
     sat = (np.max(rgb, axis=2) - np.min(rgb, axis=2))[:, :, None]
-    vib_scale = 1.0 + 0.17 * (1.0 - sat * 0.42)
+    vib_scale = 1.0 + 0.16 * (1.0 - sat * 0.42)
     rgb = luma + (rgb - luma) * vib_scale
-    # Subtle morning warmth tint (+2% R, +1% G)
-    rgb[:, :, 0] *= 1.02
-    rgb[:, :, 1] *= 1.01
+    rgb[:, :, 0] *= 1.018
+    rgb[:, :, 1] *= 1.008
     rgb = np.clip(rgb, 0.0, 1.0)
 
     out = np.dstack((rgb, alpha))
-    return Image.fromarray(np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8), "RGBA")
+    return Image.fromarray(np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8))
 
 
 def make_checker_tile(w: int, h: int, cell: int = 16) -> Image.Image:
@@ -242,10 +283,10 @@ def mark_lot_status(
 def pack_dual_tier_webp_atlases(
     manifest_path: str = DEFAULT_MANIFEST,
     max_sheet_dim: int = 2048,
-    webp_quality_high: int = 90,
+    webp_quality_high: int = 94,
     webp_quality_med: int = 86,
 ) -> None:
-    """Downsample supersampled (512/768px) audited_pass sprites via LANCZOS + UnsharpMask into 2x High & 1x Medium WebP Atlases."""
+    """Pack crisp Full HD High (256px-384px cells, Q=94) & Medium 1x WebP Atlases straight from Cycles PNGs."""
     manifest = load_manifest(manifest_path)
     all_assets = list(manifest["assets"].items())
     not_passed = [aid for aid, m in all_assets if m.get("status") != "audited_pass"]
@@ -269,7 +310,7 @@ def pack_dual_tier_webp_atlases(
         groups.setdefault(grp, []).append((aid, meta))
 
     atlas_index: dict = {
-        "version": "3.1.1",
+        "version": "3.1.2",
         "sheets": {},
         "frames": {},
         "foodAnchors": {},
@@ -282,16 +323,24 @@ def pack_dual_tier_webp_atlases(
         prepared = []
         for aid, meta in entries:
             im = Image.open(meta["pngPath"]).convert("RGBA")
-            # v3.1.1: Anti-grain bilateral denoise + Bright Cozy Daylight grading BEFORE Lanczos downscale (NO UnsharpMask!)
+            # v3.1.2: Crystal glass overlay + razor-sharp Bright Cozy Daylight (NO heavy bilateral blur!)
             im = grade_bright_cozy_daylight_rgba(im, is_glass_overlay=bool(meta.get("isGlassOverlay", False)))
             src_w, src_h = im.width, im.height
 
-            target_full_w = max(8, int(round(meta["logicalW"] * 2.0)))
-            target_full_h = max(8, int(round(meta["logicalH"] * 2.0)))
+            # Full HD High density: up to ~256px for 1x1/Chibi/dishes, up to ~384px for large furniture/booths (never upscaling!)
+            is_large = max(meta["logicalW"], meta["logicalH"]) >= 132.0
+            max_cell = 384 if is_large else 256
+            hi_mul = 2.5 if not is_large else 2.4
+            target_full_w = min(src_w, max_cell, max(8, int(round(meta["logicalW"] * hi_mul))))
+            target_full_h = min(src_h, max_cell, max(8, int(round(meta["logicalH"] * hi_mul))))
+            # Maintain exact aspect ratio of source render so pivot & proportions stay mathematically locked
+            aspect_scale = min(target_full_w / max(1, src_w), target_full_h / max(1, src_h))
+            target_full_w = max(8, int(round(src_w * aspect_scale)))
+            target_full_h = max(8, int(round(src_h * aspect_scale)))
             if target_full_w % 2 == 1:
-                target_full_w += 1
+                target_full_w = min(src_w, target_full_w + 1)
             if target_full_h % 2 == 1:
-                target_full_h += 1
+                target_full_h = min(src_h, target_full_h + 1)
 
             if src_w != target_full_w or src_h != target_full_h:
                 im = im.resize((target_full_w, target_full_h), Image.Resampling.LANCZOS)
@@ -404,13 +453,13 @@ def pack_dual_tier_webp_atlases(
                 "highBytes": hb,
                 "medBytes": mb,
             }
-            print(f"[ATLAS v3.1.1] {sheet_id}: {sw}x{sh} ({len(page['items'])} sprites) | High={hb/1024:.1f}KB | Med={mb/1024:.1f}KB")
+            print(f"[ATLAS v3.1.2] {sheet_id}: {sw}x{sh} ({len(page['items'])} sprites) | High={hb/1024:.1f}KB | Med={mb/1024:.1f}KB")
 
     idx_path = os.path.join(PUBLIC_V3_DIR, "atlases.json")
     with open(idx_path, "w", encoding="utf-8") as f:
         json.dump(atlas_index, f, separators=(",", ":"))
     print(
-        f"[ATLAS PACK v3.1.1 COMPLETE] {len(atlas_index['frames'])} sprites ({len(atlas_index['foodAnchors'])} foodAnchors) "
+        f"[ATLAS PACK v3.1.2 COMPLETE] {len(atlas_index['frames'])} sprites ({len(atlas_index['foodAnchors'])} foodAnchors) "
         f"in {len(atlas_index['sheets'])} sheets | High={total_high_bytes/1048576:.2f}MB | Medium={total_med_bytes/1048576:.2f}MB"
     )
 

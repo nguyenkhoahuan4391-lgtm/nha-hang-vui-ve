@@ -128,10 +128,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
     const ro = typeof ResizeObserver !== 'undefined' && canvasRef.current
       ? new ResizeObserver((entries) => {
           const r = entries[0]?.contentRect;
-          if (r) {
-            cachedViewW = Math.round(r.width);
-            cachedViewH = Math.round(r.height);
-          }
+          if (r) { cachedViewW = Math.round(r.width); cachedViewH = Math.round(r.height); }
         })
       : null;
     if (ro && canvasRef.current) ro.observe(canvasRef.current);
@@ -146,14 +143,15 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
         const dpr = Math.min(window.devicePixelRatio || 1, gfxCfg.maxDpr);
         const viewW = cachedViewW || canvas.clientWidth;
         const viewH = cachedViewH || canvas.clientHeight;
-        const targetW = Math.floor(viewW * dpr);
-        const targetH = Math.floor(viewH * dpr);
+        const targetW = Math.round(viewW * dpr);
+        const targetH = Math.round(viewH * dpr);
         if (canvas.width !== targetW || canvas.height !== targetH) {
           canvas.width = targetW;
           canvas.height = targetH;
         }
-
-        if (!cachedCtx) cachedCtx = canvas.getContext('2d', { alpha: false });
+        if (!cachedCtx) {
+          cachedCtx = canvas.getContext('2d', { alpha: false });
+        }
         const ctx = cachedCtx;
         if (ctx && viewW > 0 && viewH > 0) {
           const sim = simRef.current;
@@ -192,11 +190,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ cameraActionRef }) => {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Synthetic hoặc thiết bị không hỗ trợ pointer capture
-    }
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointersRef.current.size === 1) {
       dragStartRef.current = { x: e.clientX, y: e.clientY, moved: false };

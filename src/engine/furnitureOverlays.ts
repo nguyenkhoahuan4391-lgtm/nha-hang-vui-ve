@@ -16,6 +16,7 @@ import {
 import { drawV3Sprite, getV3FoodAnchor } from './graphics/v3AtlasLoader';
 import { resolveFurnitureV3SpriteId } from './graphics/v3SpriteResolver';
 import { getRotatedSpan, gridToWorld, HALF_H, HALF_W, tileCenterToWorld } from './isoMath';
+import { drawSilkySteamRibbon } from './vfx/livingWorldVfx';
 
 // ============================================================================
 // TÍN HIỆU TƯƠNG TÁC TRÊN SÀN QUÁN V3.1.0:
@@ -44,7 +45,7 @@ export function renderFurnitureGameplayOverlay(
   nowMs: number,
   timeSec: number,
   isHovered = false,
-  isSeoulSpotlight = false,
+  _isSeoulSpotlight = false,
   enableFoodSteam = true,
   elevationOffsetPx = 0
 ): void {
@@ -65,7 +66,7 @@ export function renderFurnitureGameplayOverlay(
   if (catalog.category === 'counter') {
     const fx = footCx + (socket ? socket[0] : 0);
     const fy = footCy + (socket ? socket[1] : -33);
-    renderCounterOverlay(ctx, fx, fy, footCx, footCy, placed, spriteId, timeSec, isHovered, isSeoulSpotlight);
+    renderCounterOverlay(ctx, fx, fy, footCx, footCy, placed, spriteId, timeSec, isHovered, enableFoodSteam);
     return;
   }
 
@@ -149,12 +150,11 @@ function renderCounterOverlay(
   v3SpriteId: string,
   timeSec: number,
   isHovered: boolean,
-  isSeoulSpotlight = false
+  enableFoodSteam = true
 ): void {
   const cs = placed.counterState;
   const glassFrontId = `${v3SpriteId}_glass`;
   if (!cs || !cs.recipeId || cs.servingsRemaining <= 0) {
-    // Vẫn vẽ lồng kính mặt trước khi quầy đang trống để khung tủ liền mạch 100%
     drawV3Sprite(ctx, glassFrontId, footCx, footCy);
     if (isHovered) {
       drawStatusBubble(ctx, footCx, footCy - 56, 'Quầy trống', '#FFF8EC', '#7C5134');
@@ -167,20 +167,18 @@ function renderCounterOverlay(
     return;
   }
 
-  // Thứ tự kẹp 2 lớp v3.1.1: counter_back (đã vẽ) -> bóng đáy đĩa + món ăn bên trong -> counter_glass_front đè lên trên -> badge ở đáy chân quầy!
-  drawDishContactShadow(ctx, foodX, foodY + 3.5, 13.5, 6.0);
-  drawDishOnWorldSurface(ctx, recipe, foodX, foodY, 31, false);
+  // v3.1.2: Phóng nhẹ đĩa món lên ~1.11x (34.5px) kèm bóng đáy đĩa rõ nét bên trong lồng kính pha lê trong vắt!
+  // Nhãn số lượng ×N được tách riêng sang World UI Overlay Pass (vẽ sau cùng -> tuyệt đối 0 bao giờ bị che!)
+  drawDishContactShadow(ctx, foodX, foodY + 4.0, 14.8, 6.6);
+  drawDishOnWorldSurface(ctx, recipe, foodX, foodY, 34.5, false);
+  if (enableFoodSteam && recipe.visual.steamLevel > 0) {
+    drawSilkySteamRibbon(ctx, foodX, foodY - 8, timeSec, placed.gx * 1.7 + placed.gy, 0.72, 0.75);
+  }
   drawV3Sprite(ctx, glassFrontId, footCx, footCy);
 
   const dishAura = resolveLuxuryAuraTier(recipe.gachaRarity, recipe.isAchievementExclusive);
   if (dishAura) {
     drawExclusiveDishCounterSparkles(ctx, dishAura, foodX, foodY + 6, timeSec);
-  }
-
-  // Badge số đĩa gọn sát mép chân quầy phía dưới — tuyệt đối không che món hay che mặt kính!
-  drawStatusBubble(ctx, footCx, footCy + 8, `×${cs.servingsRemaining}`, '#4A2B18', '#FEF3C7', '#F59E0B');
-  if (isSeoulSpotlight) {
-    drawStatusBubble(ctx, footCx, foodY - 26, 'NEON ×2.5', '#1E1B4B', '#38BDF8', '#F43F5E');
   }
 }
 
@@ -241,14 +239,7 @@ function renderTableOverlay(
       drawDishContactShadow(ctx, foodX + ox, foodY + oy + size * 0.20, size * 0.40, size * 0.19);
       drawDishOnWorldSurface(ctx, rec, foodX + ox, foodY + oy, size, false);
       if (enableFoodSteam && rec.visual.steamLevel > 0) {
-        const sp = (timeSec * 0.7 + i * 0.37) % 1;
-        const prevA = ctx.globalAlpha;
-        ctx.fillStyle = '#FFFCF5';
-        ctx.globalAlpha = prevA * Math.sin(sp * Math.PI) * 0.42;
-        ctx.beginPath();
-        ctx.arc(foodX + ox + Math.sin(timeSec * 2 + i) * 2.5, foodY + oy - 7 - sp * 11, 2.2 + sp * 1.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = prevA;
+        drawSilkySteamRibbon(ctx, foodX + ox, foodY + oy - 6, timeSec, placed.gx + i * 0.65, 0.78, 0.92);
       }
     }
     return;

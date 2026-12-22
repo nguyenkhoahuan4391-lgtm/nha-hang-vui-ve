@@ -7,6 +7,7 @@ import { renderVirtualBlueprintStudio } from './architect/virtualStudioRenderer'
 import type { CameraState } from './camera';
 import { drawChairFrontBackrestOverlay, getChairSeatAnchorOffset } from './chairOrientation';
 import { renderSceneAgent } from './characterRenderer';
+import { renderDynamicSwayingParkTrees } from './environmentRenderer';
 import { renderFloatingTexts } from './furnitureOverlays';
 import { renderBuildGhost, renderPlacedFurniture } from './furnitureRenderer';
 import { renderOutdoorGachaBooth } from './gachaBoothRenderer';
@@ -17,22 +18,19 @@ import { getFurnitureDepthKey, getRotatedSpan, gridToWorld, isWorldPointInViewpo
 import type { RestaurantSimulation } from './sceneSimulation';
 import { drawSeasonalAmbientOverlayAndParticles, drawSeasonalWallTwinkleBulbs } from './seasonalAtmosphereRenderer';
 import { getEffectiveVisualSeason, getSeasonDef } from './seasonEngine';
+import { renderLivingWorldBackLightsAndShimmer, renderLivingWorldForegroundParticles, renderScreenSpaceWindLeaves } from './vfx/livingWorldVfx';
 import { updateAndRenderWeather } from './weather/weatherSystem';
 import { drawCachedStaticWorldLayer, renderBuildGridOverlay } from './worldLayerCache';
+import { renderWorldCounterBadgesPass } from './worldUiOverlayPass';
 
 // ============================================================================
 // TỔNG HỢP RENDER TOÀN CẢNH 2.5D V2.2.1 (WORLD CACHE + ZERO-CLOSURE POOL 60 FPS)
 // ============================================================================
 
-interface ChairTuckInfo {
-  dGx: number;
-  dGy: number;
-  faceDir: Direction;
-  meta: FurnitureCatalogItem;
-}
+interface ChairTuckInfo { dGx: number; dGy: number; faceDir: Direction; meta: FurnitureCatalogItem; }
 
 interface PooledDrawEntry {
-  kind: 0 | 1 | 2; // 0 = hazard, 1 = furniture, 2 = agent
+  kind: 0 | 1 | 2;
   depth: number;
   hazard: FloorHazard | null;
   hazardHovered: boolean;
@@ -97,10 +95,7 @@ function getCachedChairTableTuckMap(
   }
 
   const dirs: readonly { dx: number; dy: number; rot: Direction }[] = [
-    { dx: 1, dy: 0, rot: 0 },
-    { dx: 0, dy: 1, rot: 1 },
-    { dx: -1, dy: 0, rot: 2 },
-    { dx: 0, dy: -1, rot: 3 },
+    { dx: 1, dy: 0, rot: 0 }, { dx: 0, dy: 1, rot: 1 }, { dx: -1, dy: 0, rot: 2 }, { dx: 0, dy: -1, rot: 3 },
   ];
 
   for (const f of furniture) {
@@ -116,54 +111,36 @@ function getCachedChairTableTuckMap(
         break;
       }
     }
-    if (!paired) {
-      map.set(f.uid, { dGx: 0, dGy: 0, faceDir: f.rotation, meta: m });
-    }
+    if (!paired) map.set(f.uid, { dGx: 0, dGy: 0, faceDir: f.rotation, meta: m });
   }
   cachedTuckMap = map;
   return map;
 }
 
-// Cache sky gradient theo (ctx, viewH, seasonId) -> 0 createLinearGradient/frame
 let cachedSkyCtx: CanvasRenderingContext2D | null = null;
 let cachedSkyH = -1;
 let cachedSkySeason: SeasonId | 'none' = 'none';
 let cachedSkyGrad: CanvasGradient | null = null;
 
-function getSkyGradient(
-  ctx: CanvasRenderingContext2D,
-  viewH: number,
-  seasonId: SeasonId | null
-): CanvasGradient {
+function getSkyGradient(ctx: CanvasRenderingContext2D, viewH: number, seasonId: SeasonId | null): CanvasGradient {
   const sKey: SeasonId | 'none' = seasonId ?? 'none';
-  if (cachedSkyCtx === ctx && cachedSkyH === viewH && cachedSkySeason === sKey && cachedSkyGrad) {
-    return cachedSkyGrad;
-  }
+  if (cachedSkyCtx === ctx && cachedSkyH === viewH && cachedSkySeason === sKey && cachedSkyGrad) return cachedSkyGrad;
   const seasonDef = getSeasonDef(seasonId);
   const bg = ctx.createLinearGradient(0, 0, 0, viewH);
   bg.addColorStop(0, seasonDef?.skyTop ?? '#E9F8D2');
   bg.addColorStop(0.45, seasonDef?.skyMid ?? '#C2EC98');
   bg.addColorStop(1, seasonDef?.skyBottom ?? '#9BD16E');
-  cachedSkyCtx = ctx;
-  cachedSkyH = viewH;
-  cachedSkySeason = sKey;
-  cachedSkyGrad = bg;
+  cachedSkyCtx = ctx; cachedSkyH = viewH; cachedSkySeason = sKey; cachedSkyGrad = bg;
   return bg;
 }
 
-export function findFurnitureAtTile(
-  furniture: readonly PlacedFurniture[],
-  gx: number,
-  gy: number
-): PlacedFurniture | null {
+export function findFurnitureAtTile(furniture: readonly PlacedFurniture[], gx: number, gy: number): PlacedFurniture | null {
   for (let i = furniture.length - 1; i >= 0; i--) {
     const f = furniture[i];
     const meta = CATALOG_MAP.get(f.itemId);
     if (!meta) continue;
     const { spanX, spanY } = getRotatedSpan(meta.width, meta.depth, f.rotation);
-    if (gx >= f.gx && gx < f.gx + spanX && gy >= f.gy && gy < f.gy + spanY) {
-      return f;
-    }
+    if (gx >= f.gx && gx < f.gx + spanX && gy >= f.gy && gy < f.gy + spanY) return f;
   }
   return null;
 }
@@ -173,8 +150,8 @@ export function renderFullRestaurantScene(
   cam: CameraState, st: GameStoreState, sim: RestaurantSimulation,
   timeSec: number, nowMs: number, hoveredGachaBooth = false
 ): void {
-  // Đồng bộ bậc mipmap 1x/0.5x của bộ Atlas v3 theo zoom × DPR (khử hạt moiré khi nhìn toàn cảnh!)
-  setV3RenderScale(cam.zoom * dpr);
+  // Đồng bộ Mipmap Atlas v3 theo đúng cam.zoom (CHỈ dùng 0.5x khi zoom out < 0.70!)
+  setV3RenderScale(cam.zoom, dpr);
 
   // Thế giới Ảo Kiến trúc sư v3.1.1: tách biệt hoàn toàn khỏi sàn quán đang hoạt động!
   if (st.architectMode && st.architectDraft) {
@@ -199,11 +176,14 @@ export function renderFullRestaurantScene(
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
 
-  // 1. Blit lớp thế giới tĩnh từ 1 OffscreenCanvas duy nhất (1 lệnh drawImage / frame!)
+  const graphicsQuality = st.audio.graphicsQuality ?? 'high';
+  // 1. Blit lớp thế giới tĩnh (Direct High-Res Atlas khi zoom cận > 1.25x | Single-Blit khi <= 1.25x)
   const activeArchLayout = st.architectMode && st.architectDraft ? st.architectDraft : st.architectLayout;
-  drawCachedStaticWorldLayer(
-    ctx, dpr, st.gridSize, st.floorId, st.wallId, st.restaurantName, seasonId, cam, viewW, viewH, activeArchLayout
-  );
+  drawCachedStaticWorldLayer(ctx, dpr, st.gridSize, st.floorId, st.wallId, st.restaurantName, seasonId, cam, viewW, viewH, activeArchLayout);
+  if (!activeArchLayout?.customized) {
+    renderDynamicSwayingParkTrees(ctx, st.gridSize, timeSec, cam, viewW, viewH, seasonId);
+  }
+  renderLivingWorldBackLightsAndShimmer(ctx, st.gridSize, timeSec, cam, viewW, viewH, graphicsQuality, Boolean(activeArchLayout?.customized));
   drawSeasonalWallTwinkleBulbs(ctx, st.gridSize, seasonId, timeSec, cam, viewW, viewH);
 
   if (st.buildMode || st.draft.mode !== 'none') {
@@ -297,7 +277,6 @@ export function renderFullRestaurantScene(
     drawPool[j + 1] = cur;
   }
 
-  const graphicsQuality = st.audio.graphicsQuality ?? 'high';
   const gfxCfg = getGraphicsQualityConfig(graphicsQuality);
   const auraQuality = resolveEffectiveAuraQuality(graphicsQuality, st.audio.orbitalAuraQuality);
   for (let i = 0; i < drawCount; i++) {
@@ -335,13 +314,24 @@ export function renderFullRestaurantScene(
     }
   }
 
-  if (st.floatingTexts.length > 0) {
-    renderFloatingTexts(ctx, st.floatingTexts, nowMs);
-  }
+  // World UI Overlay Pass (v3.1.2): vẽ nhãn số lượng Quầy line SAU CÙNG -> không bao giờ bị quầy trước che mất!
+  const hiddenMoveUid = st.draft.mode === 'move_placed' ? st.draft.placedUid : null;
+  renderWorldCounterBadgesPass(ctx, st.furniture, cam, viewW, viewH, activeSpotlightUid, activeArchLayout, hiddenMoveUid);
 
+  if (st.floatingTexts.length > 0) renderFloatingTexts(ctx, st.floatingTexts, nowMs);
   ctx.restore();
 
   drawSeasonalAmbientOverlayAndParticles(ctx, viewW, viewH, seasonId, timeSec);
-  updateAndRenderWeather(ctx, viewW, viewH, cam, st.gridSize, timeSec, nowMs, graphicsQuality);
+  const weatherSnap = updateAndRenderWeather(ctx, viewW, viewH, cam, st.gridSize, timeSec, nowMs, graphicsQuality);
+  // Living World Foreground (bướm trời nắng, tim/nốt nhạc khách ăn ngon, ánh kim Bạch Kim) + lá bay nhẹ theo gió
+  ctx.save();
+  ctx.translate(viewW * 0.5, viewH * 0.5);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.x, -cam.y);
+  renderLivingWorldForegroundParticles(
+    ctx, st.gridSize, agentsToDraw, st.furniture, timeSec, cam, viewW, viewH, graphicsQuality, weatherSnap.isRaining, seasonId
+  );
+  ctx.restore();
+  renderScreenSpaceWindLeaves(ctx, viewW, viewH, timeSec, graphicsQuality, weatherSnap.isRaining, seasonId);
   ctx.restore();
 }

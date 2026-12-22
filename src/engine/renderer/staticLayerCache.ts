@@ -10,18 +10,20 @@ import { getV3AtlasQualityTier, isV3ArchReady } from '../graphics/v3AtlasLoader'
 import { gridToWorld, TILE_H, TILE_W, WALL_HEIGHT } from '../isoMath';
 
 // ============================================================================
-// SINGLE-OFFSCREENCANVAS STATIC LAYER CACHE V3.1.0 -> 1 LỆNH drawImage / FRAME
-// Bake toàn bộ mặt đất, sàn đa vật liệu, bậc nền +1, cầu thang, tường 2.5D & phố
-// Chỉ rebuild khi đổi Kiến trúc / Vật liệu / Medium-High / Atlas tải xong / Resize
+// SINGLE-OFFSCREENCANVAS STATIC LAYER CACHE V3.1.2 — FULL HD ZOOM SẮC NÉT 60 FPS
+// - Zoom cận (> 1.25x): vẽ trực tiếp từ Atlas gốc độ nét cao (0 phóng giãn mờ!)
+// - Zoom toàn cảnh (<= 1.25x): tự thích ứng tỷ lệ zoom*DPR (debounce 120ms) -> 1 drawImage/frame
 // ============================================================================
 
-const MAX_STATIC_TEX_W_HIGH = 3072;
-const MAX_STATIC_TEX_H_HIGH = 1920;
+const MAX_STATIC_TEX_W_HIGH = 4096;
+const MAX_STATIC_TEX_H_HIGH = 2560;
 const MAX_STATIC_TEX_W_MED = 2048;
 const MAX_STATIC_TEX_H_MED = 1408;
+const ZOOM_REBAKE_DEBOUNCE_MS = 120;
 
 interface BakedWorldSurface {
   signature: string;
+  baseSignature: string;
   source: ImageBitmap | CachedCanvas;
   mipSource: ImageBitmap | CachedCanvas | null;
   isBitmap: boolean;
@@ -37,6 +39,8 @@ interface BakedWorldSurface {
 
 let cachedSurface: BakedWorldSurface | null = null;
 let lastRebuildCount = 0;
+let pendingScaleBucket = -1;
+let pendingScaleSinceMs = 0;
 
 function releaseCachedSurface(): void {
   if (cachedSurface?.isBitmap) {
@@ -94,7 +98,8 @@ function computeStaticWorldBounds(gridSize: GridSize, architectLayout?: Architec
 
 function rebuildStaticWorldSurface(
   signature: string,
-  dpr: number,
+  baseSignature: string,
+  targetEffectiveScale: number,
   gridSize: GridSize,
   floorId: string,
   wallId: string,
@@ -106,10 +111,10 @@ function rebuildStaticWorldSurface(
   const tier = getV3AtlasQualityTier();
   const maxTexW = tier === 'medium' ? MAX_STATIC_TEX_W_MED : MAX_STATIC_TEX_W_HIGH;
   const maxTexH = tier === 'medium' ? MAX_STATIC_TEX_H_MED : MAX_STATIC_TEX_H_HIGH;
-  const desiredScale = tier === 'medium' ? 1 : Math.min(2, Math.max(1, dpr));
+  const desiredScale = tier === 'medium' ? Math.min(1.25, targetEffectiveScale) : Math.min(2.0, Math.max(0.75, targetEffectiveScale));
   const fitScaleW = maxTexW / bounds.worldW;
   const fitScaleH = maxTexH / bounds.worldH;
-  const bakeScale = Math.max(0.45, Math.min(desiredScale, fitScaleW, fitScaleH));
+  const bakeScale = Math.max(0.50, Math.min(desiredScale, fitScaleW, fitScaleH));
 
   const pixelW = Math.max(64, Math.ceil(bounds.worldW * bakeScale));
   const pixelH = Math.max(64, Math.ceil(bounds.worldH * bakeScale));
@@ -183,6 +188,7 @@ function rebuildStaticWorldSurface(
   }
   return {
     signature,
+    baseSignature,
     source,
     mipSource,
     isBitmap,
@@ -197,7 +203,7 @@ function rebuildStaticWorldSurface(
   };
 }
 
-// Vẽ toàn bộ lớp thế giới tĩnh bằng DUY NHẤT 1 lệnh ctx.drawImage mỗi khung hình (60 FPS!)
+// Vẽ toàn bộ lớp thế giới tĩnh (Direct High-Res Atlas khi zoom cận > 1.25x | Single-Blit thích ứng khi <= 1.25x)
 export function drawStaticLayerSingleBlit(
   ctx: CanvasRenderingContext2D,
   dpr: number,
@@ -211,27 +217,47 @@ export function drawStaticLayerSingleBlit(
   viewH: number,
   architectLayout?: ArchitectLayout | null
 ): void {
+  // Khi zoom cận (> 1.25x): vẽ trực tiếp từ Atlas gốc High (đã frustum-cull cực ít ô) -> SẮC NÉT 1080p/4K TUYỆT ĐỐI!
+  if (cam.zoom > 1.25) {
+    const floorItem = CATALOG_MAP.get(floorId) ?? CATALOG_MAP.get('floor_vn_terracotta')!;
+    const wallItem = CATALOG_MAP.get(wallId) ?? CATALOG_MAP.get('wall_vn_cream')!;
+    if (architectLayout?.customized) {
+      renderCustomizedArchitectWorld(ctx, architectLayout, gridSize, wallItem, restaurantName, seasonId, cam, viewW, viewH);
+    } else {
+      renderStaticRestaurantWorld(ctx, gridSize, floorItem, wallItem, cam, viewW, viewH, restaurantName, seasonId);
+    }
+    return;
+  }
+
   const tier = getV3AtlasQualityTier();
   const archReady = isV3ArchReady() ? 1 : 0;
   const archKey = architectLayout?.customized ? `c1_r${architectLayout.revision}` : 'c0';
-  const dprBucket = tier === 'medium' ? 1 : dpr >= 1.5 ? 2 : 1;
-  const sig = `v310|${tier}|a${archReady}|g${gridSize}|${floorId}|${wallId}|${restaurantName}|${seasonId ?? 'n'}|${archKey}|d${dprBucket}`;
+  const baseSig = `v312|${tier}|a${archReady}|g${gridSize}|${floorId}|${wallId}|${restaurantName}|${seasonId ?? 'n'}|${archKey}`;
 
-  if (!cachedSurface || cachedSurface.signature !== sig) {
+  const rawEffScale = Math.max(0.75, Math.min(2.0, cam.zoom * dpr));
+  const scaleBucket = Math.round(rawEffScale * 4) / 4;
+  const sig = `${baseSig}|s${scaleBucket.toFixed(2)}`;
+
+  const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const needBaseRebuild = !cachedSurface || cachedSurface.baseSignature !== baseSig;
+  if (needBaseRebuild) {
+    pendingScaleBucket = scaleBucket;
+    pendingScaleSinceMs = nowMs;
     releaseCachedSurface();
-    cachedSurface = rebuildStaticWorldSurface(
-      sig,
-      dpr,
-      gridSize,
-      floorId,
-      wallId,
-      restaurantName,
-      seasonId,
-      architectLayout
-    );
+    cachedSurface = rebuildStaticWorldSurface(sig, baseSig, scaleBucket, gridSize, floorId, wallId, restaurantName, seasonId, architectLayout);
+  } else if (cachedSurface && cachedSurface.signature !== sig) {
+    // Debounce 120ms sau khi ngừng cuộn zoom mới tái tạo cache theo đúng tỷ lệ mới -> kéo zoom mượt 60 FPS!
+    if (pendingScaleBucket !== scaleBucket) {
+      pendingScaleBucket = scaleBucket;
+      pendingScaleSinceMs = nowMs;
+    } else if (nowMs - pendingScaleSinceMs >= ZOOM_REBAKE_DEBOUNCE_MS) {
+      releaseCachedSurface();
+      cachedSurface = rebuildStaticWorldSurface(sig, baseSig, scaleBucket, gridSize, floorId, wallId, restaurantName, seasonId, architectLayout);
+    }
   }
 
   const surf = cachedSurface;
+  if (!surf) return;
   const halfW = (viewW * 0.5) / cam.zoom + 32;
   const halfH = (viewH * 0.5) / cam.zoom + 32;
   const visX0 = Math.max(surf.originWx, cam.x - halfW);
@@ -245,7 +271,8 @@ export function drawStaticLayerSingleBlit(
   const localW = visX1 - visX0;
   const localH = visY1 - visY0;
 
-  const useMip = Boolean(surf.mipSource && cam.zoom * dpr < surf.bakeScale * 0.72);
+  // Khóa chặt Mipmap 0.5x: CHỈ dùng khi thực sự zoom out < 0.70x
+  const useMip = Boolean(surf.mipSource && cam.zoom < 0.70 && cam.zoom * dpr < surf.bakeScale * 0.70);
   const activeSrc = useMip && surf.mipSource ? surf.mipSource : surf.source;
   const activeScale = useMip ? surf.mipScale : surf.bakeScale;
 

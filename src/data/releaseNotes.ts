@@ -10,12 +10,12 @@ export interface ReleaseNoteInfo {
 }
 
 export const LATEST_RELEASE: ReleaseNoteInfo = {
-  version: 'v3.1.1',
+  version: 'v3.1.2',
   date: '22/12/2026',
   changes: [
-    'Tách 2 lớp kính Quầy line chuẩn 3D (counter_back + counter_glass_front trong suốt có vệt lóa sáng chéo): đĩa thức ăn nằm gọn bên trong lồng kính, nhìn xuyên kính thấy rõ món ăn không còn bị cắt đè viền; badge số lượng đặt gọn mép chân quầy.',
-    'Khử hạt mịn bảo toàn cạnh (gỡ bỏ Unsharp Mask) & nâng toàn bộ bảng màu Bright Cozy Daylight sáng trong rực rỡ (nền kem sạch, gỗ mật ong ấm, cây xanh tươi, kéo sáng vùng bóng tối) cùng trời Nắng trong vắt 100%.',
-    'Bổ sung Mipmap 1x/0.5x tự động cho cả Canvas lớp tĩnh lẫn 21 WebP Atlas: zoom xa toàn cảnh 16×16 đến 46×46 vẫn mượt mịn không gợn hạt moiré mà giữ vững 60 FPS.',
-    'Chế độ Kiến trúc sư chuyển sang Thế giới Ảo (Virtual Blueprint Studio) tách biệt hoàn toàn khỏi quán đang chạy: ẩn 100% khách, nhân viên, đồ nội thất, thời tiết để tập trung vẽ mặt bằng 28×28, nền +1 và cầu thang; bổ sung Hoàn tác (Ctrl+Z), Làm lại (Ctrl+Y), Xóa trắng vẽ lại, công tắc tùy chọn Bóng mờ nội thất cũ (mặc định tắt) và tự động cất an toàn đồ ngoài sàn về Kho khi Lưu & Áp dụng.',
+    'Nâng cấp kính pha lê Quầy line trong vắt (alpha tâm kính <= 0.055) giữ 100% độ đậm đà hấp dẫn của đĩa thức ăn (phóng 1.11×) kèm viền sáng vát và vệt lóa chéo tinh tế; tách toàn bộ nhãn số lượng (×56, ×41...) sang lớp World UI Overlay vẽ sau cùng ở góc kính -> tuyệt đối không bị quầy cạnh bên che cắt.',
+    'Khôi phục độ sắc nét chuẩn Full HD 1080p+ & xóa triệt để lỗi mờ khi zoom cận: gỡ bỏ bộ lọc làm mờ bilateral mạnh trên Atlas High (nâng mật độ ô lên 256px–384px, WebP Q=94), khóa Mipmap 0.5× chỉ bật khi thu nhỏ < 0.7× và nâng cấp staticLayerCache vẽ trực tiếp từ Atlas gốc khi zoom > 1.25× (debounce 120ms).',
+    'Ra mắt hệ thống Thế Giới Sống Động (Living World VFX — Object Pooling 60 FPS): tia nước parabol, bọt trắng, gợn sóng đồng tâm & sương lấp lánh cho mọi đài phun nước/hồ Koi; cây xanh & chậu hoa đung đưa nhẹ neo gốc; lá/hoa bay gió & bướm lượn trời nắng.',
+    'Bổ sung không khí ấm cúng từng góc quán: làn khói uốn lượn mềm trên bếp & món nóng, tia lửa lách tách, trái tim/nốt nhạc khi khách ăn ngon, ánh sáng thở ấm quanh đèn đường/bảng hiệu (kèm vệt ánh kim quét ngang bảng hiệu & Quà Bạch Kim), đèn lồng Quầy Quay Hòm đung đưa và nhịp thở nhẹ cho Chibi đứng chờ.',
   ],
 };
